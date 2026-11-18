@@ -27,8 +27,10 @@ export async function sendDirectMessage(recipientId: string, body: string): Prom
   if (error) throw error;
   if (!data) {
     // RLS может не дать прочитать строку сразу после insert — вернём известные поля.
+    // Используем crypto.randomUUID() вместо пустой строки, чтобы кнопка удаления
+    // работала даже до того, как realtime доставит реальную запись.
     return {
-      id: '',
+      id: crypto.randomUUID(),
       sender_id: me.id,
       recipient_id: recipientId,
       body: trimmed,

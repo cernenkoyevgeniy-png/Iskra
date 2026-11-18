@@ -77,7 +77,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
   };
 
   const current = cards[index];
-  const empty = !loading && index >= cards.length && cards.length >= 0;
+  const empty = !loading && index >= cards.length && cards.length > 0;
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-8 sm:px-6">

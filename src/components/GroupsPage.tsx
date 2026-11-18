@@ -365,7 +365,12 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           const m = payload.new as GroupMessage;
           const mems = await listGroupMembers(group.id);
           const mem = mems.find((x) => x.user_id === m.sender_id);
-          setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, { ...m, sender_nickname: mem?.nickname ?? '...' }]));
+          setMessages((prev) => {
+            if (prev.some((x) => x.id === m.id)) return prev;
+            const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.group_id === m.group_id && x.created_at <= m.created_at);
+            if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? { ...m, sender_nickname: mem?.nickname ?? '...' } : x);
+            return [...prev, { ...m, sender_nickname: mem?.nickname ?? '...' }];
+          });
         },
       )
       .subscribe();
@@ -383,10 +388,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
     try {
       const m = await sendGroupMessage(group.id, body);
       setMessages((prev) => {
-        if (prev.some((x) => x.id === m.id && m.id)) return prev;
-        if (prev.some((x) => x.id === '' && x.body === body && x.sender_id === m.sender_id)) {
-          return prev.map((x) => x.id === '' && x.body === body ? { ...m, sender_nickname: 'ты' } : x);
-        }
+        if (prev.some((x) => x.id === m.id)) return prev;
         return [...prev, { ...m, sender_nickname: 'ты' }];
       });
       setText('');
@@ -398,7 +400,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-4.5rem)] max-w-3xl flex-col">
+    <div className="mx-auto flex h-[calc(100dvh-4.5rem)] max-w-3xl flex-col">
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <ArrowLeft className="h-5 w-5" />

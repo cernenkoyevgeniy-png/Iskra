@@ -158,7 +158,12 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         (payload) => {
           const m = payload.new as DirectMessage;
           if (m.sender_id === other.id) {
-            setMessages((prev) => (prev.some((x) => x.id === m.id || (x.id === '' && x.body === m.body && x.sender_id === m.sender_id)) ? prev.map((x) => x.id === '' && x.body === m.body ? m : x) : [...prev, m]));
+            setMessages((prev) => {
+              if (prev.some((x) => x.id === m.id)) return prev;
+              const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.recipient_id === m.recipient_id && x.created_at <= m.created_at);
+              if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? m : x);
+              return [...prev, m];
+            });
             markConversationRead(other.id);
           }
         },
@@ -174,7 +179,12 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         (payload) => {
           const m = payload.new as DirectMessage;
           if (m.recipient_id === other.id) {
-            setMessages((prev) => (prev.some((x) => x.id === m.id || (x.id === '' && x.body === m.body && x.sender_id === m.sender_id)) ? prev.map((x) => x.id === '' && x.body === m.body ? m : x) : [...prev, m]));
+            setMessages((prev) => {
+              if (prev.some((x) => x.id === m.id)) return prev;
+              const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.recipient_id === m.recipient_id && x.created_at <= m.created_at);
+              if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? m : x);
+              return [...prev, m];
+            });
           }
         },
       )
@@ -212,10 +222,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
     try {
       const m = await sendDirectMessage(other.id, body);
       setMessages((prev) => {
-        if (prev.some((x) => x.id === m.id && m.id)) return prev;
-        if (prev.some((x) => x.id === '' && x.body === body && x.sender_id === m.sender_id)) {
-          return prev.map((x) => x.id === '' && x.body === body ? m : x);
-        }
+        if (prev.some((x) => x.id === m.id)) return prev;
         return [...prev, m];
       });
       setText('');
@@ -246,7 +253,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   };
 
   return (
-    <div className="relative mx-auto flex h-[calc(100vh-4.5rem)] max-w-3xl flex-col">
+    <div className="relative mx-auto flex h-[calc(100dvh-4.5rem)] max-w-3xl flex-col">
       {/* Header */}
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">

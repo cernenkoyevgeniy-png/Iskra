@@ -159,7 +159,7 @@ export async function sendGroupMessage(groupId: string, body: string): Promise<G
   if (error) throw error;
   if (!data) {
     return {
-      id: '',
+      id: crypto.randomUUID(),
       group_id: groupId,
       sender_id: me.id,
       body: trimmed,
