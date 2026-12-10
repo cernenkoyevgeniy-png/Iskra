@@ -108,7 +108,7 @@ export async function normalizeImageFile(
 /**
  * Обрезает выбранный файл в квадрат 512×512 (cover-crop по центру).
  */
-export async function cropToSquareBlob(file: File, dim = AVATAR_DIM): Promise<Blob> {
+export async function cropToSquareBlob(file: File): Promise<Blob> {
   const { blob } = await normalizeImageFile(file);
   return blob;
 }

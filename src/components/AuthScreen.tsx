@@ -22,7 +22,7 @@ export default function AuthScreen() {
   const validateNickname = (nick: string) => {
     if (nick.length < 3) return 'Никнейм должен быть не короче 3 символов';
     if (nick.length > 24) return 'Никнейм должен быть не длиннее 24 символов';
-    if (!/^[a-zA-Z0-9_а-яА-ЯёЁ.\-]+$/.test(nick))
+    if (!/^[a-zA-Z0-9_а-яА-ЯёЁ.-]+$/.test(nick))
       return 'Допустимы буквы, цифры, _, . и -';
     return null;
   };

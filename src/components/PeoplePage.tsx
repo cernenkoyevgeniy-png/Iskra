@@ -4,7 +4,7 @@ import type { Profile } from '@/lib/types';
 import { INTEREST_CATEGORIES } from '@/lib/types';
 import { useAuth } from '@/lib/auth';
 import {
-  Search, MessageCircle, Ban, Info, AlertCircle, Loader2,
+  Search, MessageCircle, Info, AlertCircle, Loader2,
   Sparkles, School,
 } from 'lucide-react';
 import Avatar from './Avatar';

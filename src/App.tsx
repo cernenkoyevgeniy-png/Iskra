@@ -22,6 +22,8 @@ import ChatsPage from '@/components/ChatsPage';
 import GroupsPage from '@/components/GroupsPage';
 import ProfilePage from '@/components/ProfilePage';
 
+// Маркетинговая страница — пока не используется в роутинге, оставлена для будущего захода.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function Landing() {
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-ink-950 text-white">

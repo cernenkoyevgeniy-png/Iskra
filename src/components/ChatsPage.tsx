@@ -8,7 +8,7 @@ import { getProfile } from '@/lib/profiles';
 import type { DirectMessage, Profile } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import {
-  Send, ArrowLeft, Loader2, AlertCircle, MessageCircle, Users, Search, Trash2, X,
+  Send, ArrowLeft, Loader2, AlertCircle, MessageCircle, Users, Trash2,
 } from 'lucide-react';
 import SparkMark from './SparkMark';
 import Avatar from './Avatar';
@@ -20,7 +20,6 @@ type Props = {
 };
 
 export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups }: Props) {
-  const { user } = useAuth();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeUser, setActiveUser] = useState<Profile | null>(null);
