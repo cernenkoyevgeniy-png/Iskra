@@ -49,10 +49,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const uid = data.session?.user?.id;
       const done = () => setLoading(false);
       if (uid) {
-        loadProfile(uid).finally(done);
+        loadProfile(uid)
+          .catch((error) => {
+            console.error('profile load failed', error);
+            if (mounted) setProfile(null);
+          })
+          .finally(() => { if (mounted) done(); });
       } else {
         setProfile(null);
         done();
+      }
+    }).catch((error) => {
+      console.error('session load failed', error);
+      if (mounted) {
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+        setLoading(false);
       }
     });
 
@@ -71,12 +84,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(newSession);
         setUser(newSession?.user ?? null);
         const uid = newSession?.user?.id;
-        if (uid) {
-          await loadProfile(uid);
-        } else {
+        try {
+          if (uid) {
+            await loadProfile(uid);
+          } else {
+            setProfile(null);
+          }
+        } catch (error) {
+          console.error('profile load failed after auth change', error);
           setProfile(null);
+        } finally {
+          setLoading(false);
         }
-        setLoading(false);
       })();
     });
 
