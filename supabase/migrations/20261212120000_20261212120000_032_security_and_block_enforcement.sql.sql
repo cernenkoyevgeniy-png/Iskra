@@ -108,6 +108,10 @@ CREATE POLICY "dm_select_participants" ON public.direct_messages
       CASE WHEN sender_id = auth.uid() THEN recipient_id ELSE sender_id END,
       auth.uid()
     )
+    AND NOT private.has_block(
+      auth.uid(),
+      CASE WHEN sender_id = auth.uid() THEN recipient_id ELSE sender_id END
+    )
   );
 
 -- Profile visibility still respects the existing search privacy setting.
@@ -119,6 +123,7 @@ CREATE POLICY "profiles_select_visible" ON public.profiles
     OR (
       hidden_from_search = false
       AND NOT private.has_block(id, auth.uid())
+      AND NOT private.has_block(auth.uid(), id)
     )
   );
 
