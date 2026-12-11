@@ -30,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) {
       // eslint-disable-next-line no-console
       console.error('profile load error', error.message);
+      setProfile(null);
       return;
     }
     setProfile(data as Profile | null);
