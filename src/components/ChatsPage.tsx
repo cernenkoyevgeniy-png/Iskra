@@ -92,7 +92,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
                 nickname: c.other_nickname,
                 avatar_url: c.other_avatar,
                 bio: '', interests: [], hidden_from_search: false, hidden_from_match: false,
-                school: null, grade: null, show_school: false,
+                school: null, grade: null, show_school: false, dm_privacy: 'all',
                 created_at: '', updated_at: '',
               });
               setActiveId(c.other_user_id);
