@@ -8,7 +8,8 @@ This branch is an isolated working copy based on `main`. All work here is additi
 - Direct and group message pagination: 50 newest messages initially, with an explicit control to load older messages. Cursor ordering uses `created_at` and `id`.
 - Consistent client-side message validation and five Node built-in unit tests for trimming, empty input, input type, and length boundaries.
 - Database-side rate-limit migration 033: 12 direct messages/minute, 20 group messages/minute, 5 reports/hour. It stores only activity metadata.
-- Privacy migration 034: `hidden_from_search` and `hidden_from_match` are returned as real values only to the profile owner.
+- Privacy migration 034: `hidden_from_search` and `hidden_from_match` are returned as real values only to the profile owner; profile lookup also respects blocks in both directions.
+- Moderation migration 035: locks report rows during decisions, clears stale resolution timestamps when reopened, bounds notes, and hardens the SECURITY DEFINER RPC.
 - CI workflow: `npm test`, TypeScript typecheck, ESLint, and production build.
 - Profile-load failure UI: retry and sign-out replace the previous indefinite spinner.
 - Group realtime handling no longer fetches the member list for every incoming message.
@@ -18,6 +19,7 @@ This branch is an isolated working copy based on `main`. All work here is additi
 - `032_security_and_block_enforcement`
 - `033_server_side_rate_limits`
 - `034_mask_profile_privacy_preferences`
+- `035_harden_moderation_status_rpc`
 
 These files are committed only to this branch. They have not been run against any Supabase database. The live project remains inaccessible through the current Supabase connection.
 
