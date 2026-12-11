@@ -119,6 +119,9 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
 function ConversationView({ other, onBack }: { other: Profile; onBack: () => void }) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<DirectMessage[]>([]);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const suppressScrollRef = useRef(false);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -133,11 +136,28 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
     try {
       const list = await fetchDirectMessages(other.id);
       setMessages(list);
+      setHasOlder(list.length === 50);
       await markConversationRead(other.id);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Ошибка загрузки');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadOlder = async () => {
+    const first = messages[0];
+    if (!first || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const older = await fetchDirectMessages(other.id, first);
+      suppressScrollRef.current = true;
+      setMessages((prev) => [...older, ...prev]);
+      setHasOlder(older.length === 50);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Не удалось загрузить старые сообщения');
+    } finally {
+      setLoadingOlder(false);
     }
   };
 
@@ -210,6 +230,10 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   }, [other.id, user?.id]);
 
   useEffect(() => {
+    if (suppressScrollRef.current) {
+      suppressScrollRef.current = false;
+      return;
+    }
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
@@ -267,6 +291,13 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
 
       {/* Messages */}
       <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
+        {hasOlder && !loading && (
+          <div className="flex justify-center">
+            <button onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/70 disabled:opacity-50">
+              {loadingOlder ? 'Загрузка…' : 'Загрузить предыдущие сообщения'}
+            </button>
+          </div>
+        )}
         {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
         {err && (
           <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
