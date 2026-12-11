@@ -331,6 +331,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   const [loadingOlder, setLoadingOlder] = useState(false);
   const suppressScrollRef = useRef(false);
   const [members, setMembers] = useState<(GroupMemberLite & { nickname: string; avatar_url: string | null })[]>([]);
+  const memberNamesRef = useRef<Map<string, string>>(new Map());
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -347,6 +348,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
     try {
       const [msgs, mems] = await Promise.all([fetchGroupMessages(group.id), listGroupMembers(group.id)]);
       const memMap = new Map(mems.map((m) => [m.user_id, m.nickname]));
+      memberNamesRef.current = memMap;
       setMessages(msgs.map((m) => ({ ...m, sender_nickname: memMap.get(m.sender_id) ?? '...' })));
       setHasOlder(msgs.length === 50);
       setMembers(mems.map((m) => ({ user_id: m.user_id, is_admin: m.is_admin, nickname: m.nickname, avatar_url: m.avatar_url })));
@@ -383,15 +385,14 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'group_messages', filter: `group_id=eq.${group.id}` },
-        async (payload) => {
+        (payload) => {
           const m = payload.new as GroupMessage;
-          const mems = await listGroupMembers(group.id);
-          const mem = mems.find((x) => x.user_id === m.sender_id);
+          const nickname = memberNamesRef.current.get(m.sender_id) ?? '...';
           setMessages((prev) => {
             if (prev.some((x) => x.id === m.id)) return prev;
             const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.group_id === m.group_id && x.created_at <= m.created_at);
-            if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? { ...m, sender_nickname: mem?.nickname ?? '...' } : x);
-            return [...prev, { ...m, sender_nickname: mem?.nickname ?? '...' }];
+            if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? { ...m, sender_nickname: nickname } : x);
+            return [...prev, { ...m, sender_nickname: nickname }];
           });
         },
       )
