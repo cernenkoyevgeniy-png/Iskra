@@ -158,13 +158,9 @@ export async function sendGroupMessage(groupId: string, body: string): Promise<G
     .maybeSingle();
   if (error) throw error;
   if (!data) {
-    return {
-      id: crypto.randomUUID(),
-      group_id: groupId,
-      sender_id: me.id,
-      body: trimmed,
-      created_at: new Date().toISOString(),
-    } as GroupMessage;
+    // Never invent a database ID: follow-up actions and realtime reconciliation
+    // must use the actual row returned by Supabase.
+    throw new Error('Сообщение отправлено, но сервер не вернул его запись. Обнови чат перед повторной отправкой.');
   }
   return data as GroupMessage;
 }
