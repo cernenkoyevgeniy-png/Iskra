@@ -21,6 +21,7 @@ import MatchPage from '@/components/MatchPage';
 import ChatsPage from '@/components/ChatsPage';
 import GroupsPage from '@/components/GroupsPage';
 import ProfilePage from '@/components/ProfilePage';
+import ModerationPage from '@/components/ModerationPage';
 
 // Маркетинговая страница — пока не используется в роутинге, оставлена для будущего захода.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -42,7 +43,7 @@ function Landing() {
   );
 }
 
-function AppShell() {
+function AppShell({ isModerator }: { isModerator: boolean }) {
   const [tab, setTab] = useState<Tab>('match');
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [showGroups, setShowGroups] = useState(false);
@@ -54,7 +55,7 @@ function AppShell() {
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
-      <AppNav tab={tab} onChange={setTab} />
+      <AppNav tab={tab} onChange={setTab} isModerator={isModerator} />
       <main className="pb-20 md:pb-0">
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
         {tab === 'people' && <PeoplePage onOpenChat={openChat} />}
@@ -67,13 +68,14 @@ function AppShell() {
         )}
         {tab === 'chats' && showGroups && <GroupsPage onBack={() => setShowGroups(false)} />}
         {tab === 'profile' && <ProfilePage />}
+        {tab === 'moderation' && isModerator && <ModerationPage />}
       </main>
     </div>
   );
 }
 
 function Gate() {
-  const { session, profile, loading, recovery } = useAuth();
+  const { session, user, profile, loading, recovery } = useAuth();
 
   if (loading) {
     return (
@@ -103,7 +105,7 @@ function Gate() {
     );
   }
 
-  return <AppShell />;
+  return <AppShell isModerator={user?.app_metadata?.role === 'moderator'} />;
 }
 
 export default function App() {
