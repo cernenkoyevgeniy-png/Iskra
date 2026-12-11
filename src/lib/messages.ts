@@ -1,3 +1,4 @@
+import { normalizeMessageBody } from '@/lib/messageRules.js';
 import { supabase } from '@/lib/supabase';
 import type { DirectMessage } from '@/lib/types';
 
@@ -15,8 +16,7 @@ export async function fetchDirectMessages(otherUserId: string): Promise<DirectMe
 }
 
 export async function sendDirectMessage(recipientId: string, body: string): Promise<DirectMessage> {
-  const trimmed = body.trim();
-  if (!trimmed) throw new Error('Пустое сообщение');
+  const trimmed = normalizeMessageBody(body);
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
   const { data, error } = await supabase
