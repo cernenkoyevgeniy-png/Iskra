@@ -75,7 +75,7 @@ function AppShell({ isModerator }: { isModerator: boolean }) {
 }
 
 function Gate() {
-  const { session, user, profile, loading, recovery } = useAuth();
+  const { session, user, profile, loading, profileError, recovery, refreshProfile, signOut } = useAuth();
 
   if (loading) {
     return (
@@ -93,13 +93,16 @@ function Gate() {
   // Восстановление пароля: сессия есть, но показываем форму нового пароля.
   if (recovery) return <ResetPasswordScreen />;
 
-  // Сессия есть, но профиль мог не успеть создаться — покажем загрузку.
+  // Не оставляем пользователя на бесконечном спиннере при ошибке профиля.
   if (!profile) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-ink-950">
-        <div className="flex flex-col items-center gap-4">
-          <SparkMark className="h-12 w-12" animate />
-          <Loader2 className="h-5 w-5 animate-spin text-white/50" />
+      <div className="flex min-h-screen items-center justify-center bg-ink-950 px-5 text-white">
+        <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center">
+          <SparkMark className="mx-auto h-12 w-12" />
+          <h1 className="mt-4 font-display text-lg font-bold">Не удалось загрузить профиль</h1>
+          <p role="alert" className="mt-2 text-sm text-white/55">{profileError ?? 'Профиль пока недоступен.'}</p>
+          <button onClick={() => void refreshProfile().catch(() => undefined)} className="mt-5 w-full rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-3 text-sm font-semibold">Повторить</button>
+          <button onClick={() => void signOut()} className="mt-2 w-full rounded-full border border-white/15 py-3 text-sm text-white/75">Выйти из аккаунта</button>
         </div>
       </div>
     );
