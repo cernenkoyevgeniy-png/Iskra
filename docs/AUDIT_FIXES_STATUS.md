@@ -25,8 +25,8 @@ These files are committed only to this branch. They have not been run against an
 
 ## Verification status
 
-- The first CI attempt reached and passed the unit-test step, but was cancelled during TypeScript typecheck when newer commits superseded it.
-- A complete successful CI run for the latest branch head has not yet been confirmed.
+- CI on an intermediate branch snapshot installed dependencies and passed all 5 unit tests. Its TypeScript step then found pagination API signatures not yet committed in that snapshot and a missing `dm_privacy` field in a conversation profile object.
+- Both reported code issues were corrected in later commits. A complete successful CI run against the latest branch head has not yet been confirmed.
 - No live-database integration tests have been run.
 - Pagination, moderation RPC access, and rate-limit triggers still require staging-database verification.
 
