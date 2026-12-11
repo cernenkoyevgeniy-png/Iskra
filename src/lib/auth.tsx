@@ -8,6 +8,7 @@ type AuthContextValue = {
   user: User | null;
   profile: Profile | null;
   loading: boolean;
+  profileError: string | null;
   recovery: boolean;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -21,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState(false);
 
   const loadProfile = async (uid: string) => {
@@ -28,16 +30,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // (они не входят в публичный GRANT SELECT на profiles).
     const { data, error } = await supabase.rpc('get_profile_visible', { target_id: uid });
     if (error) {
-      // eslint-disable-next-line no-console
-      console.error('profile load error', error.message);
       setProfile(null);
-      return;
+      setProfileError(error.message);
+      throw error;
     }
-    setProfile(data as Profile | null);
+    if (!data) {
+      setProfile(null);
+      setProfileError('Профиль не найден. Попробуйте загрузить его ещё раз.');
+      throw new Error('Профиль не найден');
+    }
+    setProfileError(null);
+    setProfile(data as Profile);
   };
 
   const refreshProfile = async () => {
-    if (user?.id) await loadProfile(user.id);
+    if (user?.id) {
+      setProfileError(null);
+      await loadProfile(user.id);
+    }
   };
 
   useEffect(() => {
@@ -53,7 +63,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loadProfile(uid)
           .catch((error) => {
             console.error('profile load failed', error);
-            if (mounted) setProfile(null);
+            if (mounted) {
+              setProfile(null);
+              setProfileError(error instanceof Error ? error.message : 'Не удалось загрузить профиль');
+            }
           })
           .finally(() => { if (mounted) done(); });
       } else {
@@ -110,14 +123,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     await supabase.auth.signOut();
     setProfile(null);
+    setProfileError(null);
     setRecovery(false);
   };
 
   const clearRecovery = () => setRecovery(false);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, user, profile, loading, recovery, refreshProfile, signOut, clearRecovery }),
-    [session, user, profile, loading, recovery],
+    () => ({ session, user, profile, loading, profileError, recovery, refreshProfile, signOut, clearRecovery }),
+    [session, user, profile, loading, profileError, recovery],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
