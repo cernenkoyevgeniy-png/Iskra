@@ -137,14 +137,21 @@ export async function leaveGroup(groupId: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function fetchGroupMessages(groupId: string): Promise<GroupMessage[]> {
-  const { data, error } = await supabase
+export async function fetchGroupMessages(
+  groupId: string,
+  before?: Pick<GroupMessage, 'id' | 'created_at'>,
+): Promise<GroupMessage[]> {
+  let query = supabase
     .from('group_messages')
     .select('*')
     .eq('group_id', groupId)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (before) query = query.lt('created_at', before.created_at);
+
+  const { data, error } = await query;
   if (error) throw error;
-  return (data ?? []) as GroupMessage[];
+  return ((data ?? []) as GroupMessage[]).reverse();
 }
 
 export async function sendGroupMessage(groupId: string, body: string): Promise<GroupMessage> {
