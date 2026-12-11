@@ -2,17 +2,24 @@ import { normalizeMessageBody } from '@/lib/messageRules.js';
 import { supabase } from '@/lib/supabase';
 import type { DirectMessage } from '@/lib/types';
 
-export async function fetchDirectMessages(otherUserId: string): Promise<DirectMessage[]> {
+export async function fetchDirectMessages(
+  otherUserId: string,
+  before?: Pick<DirectMessage, 'id' | 'created_at'>,
+): Promise<DirectMessage[]> {
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('direct_messages')
     .select('*')
     .or(`and(sender_id.eq.${me.id},recipient_id.eq.${otherUserId}),and(sender_id.eq.${otherUserId},recipient_id.eq.${me.id})`)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (before) query = query.lt('created_at', before.created_at);
+
+  const { data, error } = await query;
   if (error) throw error;
-  return (data ?? []) as DirectMessage[];
+  return ((data ?? []) as DirectMessage[]).reverse();
 }
 
 export async function sendDirectMessage(recipientId: string, body: string): Promise<DirectMessage> {
