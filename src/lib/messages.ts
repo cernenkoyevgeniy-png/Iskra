@@ -12,10 +12,12 @@ export async function fetchDirectMessages(
   let query = supabase
     .from('direct_messages')
     .select('*')
-    .or(`and(sender_id.eq.${me.id},recipient_id.eq.${otherUserId}),and(sender_id.eq.${otherUserId},recipient_id.eq.${me.id})`)
+    .or(before
+      ? `and(sender_id.eq.${me.id},recipient_id.eq.${otherUserId},or(created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id}))),and(sender_id.eq.${otherUserId},recipient_id.eq.${me.id},or(created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})))`
+      : `and(sender_id.eq.${me.id},recipient_id.eq.${otherUserId}),and(sender_id.eq.${otherUserId},recipient_id.eq.${me.id})`)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(50);
-  if (before) query = query.lt('created_at', before.created_at);
 
   const { data, error } = await query;
   if (error) throw error;
