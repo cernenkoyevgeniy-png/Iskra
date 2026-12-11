@@ -1,3 +1,4 @@
+import { normalizeMessageBody } from '@/lib/messageRules.js';
 import { supabase } from '@/lib/supabase';
 import type { Group, GroupMember, GroupMessage } from '@/lib/types';
 
@@ -147,8 +148,7 @@ export async function fetchGroupMessages(groupId: string): Promise<GroupMessage[
 }
 
 export async function sendGroupMessage(groupId: string, body: string): Promise<GroupMessage> {
-  const trimmed = body.trim();
-  if (!trimmed) throw new Error('Пустое сообщение');
+  const trimmed = normalizeMessageBody(body);
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
   const { data, error } = await supabase
