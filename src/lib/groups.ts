@@ -146,8 +146,11 @@ export async function fetchGroupMessages(
     .select('*')
     .eq('group_id', groupId)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(50);
-  if (before) query = query.lt('created_at', before.created_at);
+  if (before) {
+    query = query.or(`created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`);
+  }
 
   const { data, error } = await query;
   if (error) throw error;
