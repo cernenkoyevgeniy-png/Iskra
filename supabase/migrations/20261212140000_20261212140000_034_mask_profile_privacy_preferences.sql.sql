@@ -34,8 +34,8 @@ BEGIN
   IF EXISTS (
     SELECT 1
     FROM public.blocks b
-    WHERE b.blocker_id = target_id
-      AND b.blocked_id = me
+    WHERE (b.blocker_id = target_id AND b.blocked_id = me)
+       OR (b.blocker_id = me AND b.blocked_id = target_id)
   ) THEN
     RETURN NULL;
   END IF;
