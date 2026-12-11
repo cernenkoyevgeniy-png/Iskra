@@ -26,18 +26,9 @@ export async function sendDirectMessage(recipientId: string, body: string): Prom
     .maybeSingle();
   if (error) throw error;
   if (!data) {
-    // RLS может не дать прочитать строку сразу после insert — вернём известные поля.
-    // Используем crypto.randomUUID() вместо пустой строки, чтобы кнопка удаления
-    // работала даже до того, как realtime доставит реальную запись.
-    return {
-      id: crypto.randomUUID(),
-      sender_id: me.id,
-      recipient_id: recipientId,
-      body: trimmed,
-      read_at: null,
-      deleted_at: null,
-      created_at: new Date().toISOString(),
-    } as DirectMessage;
+    // Never invent a database ID: delete/read actions must target a real row.
+    // The insert may have succeeded, so refresh the conversation before retrying.
+    throw new Error('Сообщение отправлено, но сервер не вернул его запись. Обнови чат перед повторной отправкой.');
   }
   return data as DirectMessage;
 }
