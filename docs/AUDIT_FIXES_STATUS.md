@@ -73,10 +73,10 @@ Supabase Performance Advisor reports 32 RLS init-plan warnings where `auth.uid()
 
 ## Verification status
 
-- Full CI passed on latest branch commit `f52548b` (run 128): unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully.
+- Full CI passed on latest branch commit `214a756` (run 131): unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully. The Vercel preview for this commit is READY and its root URL returned HTTP 200.
 - Migration `036_fix_blocked_rpc_and_dm_immutability` is recorded in the isolated test project's migration history. Read-only privilege verification confirms `list_conversations()` and `list_my_matches()` are executable by `authenticated` but not `anon`; the trigger function is not directly executable by either `anon` or `authenticated`.
 - The isolated test project currently has only one Auth user, so two-account behavior tests for block filtering and DM update rejection could not be run. The fixes are applied but not yet fully behaviorally verified.
-- Vercel preview deployment for latest branch commit `f52548b` is READY: `https://iskra-audit-preview-git-iskra-audit-fixes-iskra15.vercel.app/`; an HTTP GET returned 200 and the page served the Iskra HTML shell. GitHub Pages runs 22 and 24 still fail in the deploy job after successful build/artifact upload; GitHub exposes no deploy-job steps/log URL, so the cause remains unconfirmed. GitHub Pages is not the active preview host; use the verified Vercel preview for manual acceptance.
+- Vercel preview deployment for latest branch commit `214a756` is READY: `https://iskra-audit-preview-git-iskra-audit-fixes-iskra15.vercel.app/`; an HTTP GET returned 200 and the page served the Iskra HTML shell. GitHub Pages runs 22 and 24 still fail in the deploy job after successful build/artifact upload; GitHub exposes no deploy-job steps/log URL, so the cause remains unconfirmed. GitHub Pages is not the active preview host; use the verified Vercel preview for manual acceptance.
 - The six existing automated tests cover only message normalization. They do not prove signup, chat, group, RLS, or moderation flows.
 - No full browser end-to-end session was completed in this task.
 - No production database changes or merges were performed.
