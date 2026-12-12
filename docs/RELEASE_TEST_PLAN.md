@@ -89,10 +89,10 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 
 | Area | Result | Evidence / issue |
 |---|---|---|
-| CI | Pending current commit | GitHub Actions run |
-| Preview deployment | Pending current commit | Vercel deployment |
-| Auth / email delivery | Not yet manually verified | Test account only |
-| RLS / RPC / migrations | Not verified against staging | Staging database required |
-| DM / groups / moderation | Not yet end-to-end tested | Two or more test accounts |
+| CI | PASS for app-code commit `54550c9` | Tests, typecheck, lint, dependency audit and production build all succeeded |
+| Preview deployment | Not confirmed | Latest Vercel status was pending; Vercel API later returned 403 |
+| Auth / email delivery | Not yet manually verified | OTP UI path updated; production delivery still requires SMTP and a real disposable-account test |
+| RLS / RPC / migrations | Metadata audit completed on isolated test project; behavioral tests outstanding | m001–m035 recorded on test project; production not touched |
+| DM / groups / moderation | Not yet end-to-end tested | Use two or more disposable test accounts |
 | Account deletion | Blocked | Secure server-side flow missing |
-| Public launch readiness | Blocked | Legal, email, staging and moderation gates |
+| Public launch readiness | Blocked | Privacy RPC fixes, account deletion, SMTP, legal review and moderation gates |
