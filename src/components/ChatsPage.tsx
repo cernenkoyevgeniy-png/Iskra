@@ -68,11 +68,6 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialUserId]);
 
-  const openConversation = (p: Profile) => {
-    setActiveUser(p);
-    setActiveId(p.id);
-  };
-
   if (activeUser && activeId) {
     return (
       <ConversationView
