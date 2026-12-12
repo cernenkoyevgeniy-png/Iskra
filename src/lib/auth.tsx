@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
@@ -24,11 +24,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState(false);
+  const profileRequestId = useRef(0);
 
   const loadProfile = async (uid: string) => {
+    // A newer auth/profile request wins; a late response for a previous user
+    // must never overwrite the currently authenticated user's profile.
+    const requestId = ++profileRequestId.current;
     // Используем SECURITY DEFINER RPC, чтобы получить school/grade/show_school
     // (они не входят в публичный GRANT SELECT на profiles).
     const { data, error } = await supabase.rpc('get_profile_visible', { target_id: uid });
+    if (requestId !== profileRequestId.current) return;
     if (error) {
       setProfile(null);
       setProfileError(error.message);
@@ -52,9 +57,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
+    let authStateChanged = false;
 
     supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
+      if (!mounted || authStateChanged) return;
       setSession(data.session);
       setUser(data.session?.user ?? null);
       const uid = data.session?.user?.id;
@@ -75,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }).catch((error) => {
       console.error('session load failed', error);
-      if (mounted) {
+      if (mounted && !authStateChanged) {
         setSession(null);
         setUser(null);
         setProfile(null);
@@ -84,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
+      authStateChanged = true;
       (async () => {
         // PASSWORD_RECOVERY: пользователь кликнул по ссылке сброса пароля.
         // Сессия есть, но мы показываем форму установки нового пароля
@@ -102,7 +109,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (uid) {
             await loadProfile(uid);
           } else {
+            profileRequestId.current += 1;
             setProfile(null);
+            setProfileError(null);
           }
         } catch (error) {
           console.error('profile load failed after auth change', error);
@@ -121,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => {
+    profileRequestId.current += 1;
     await supabase.auth.signOut();
     setProfile(null);
     setProfileError(null);
