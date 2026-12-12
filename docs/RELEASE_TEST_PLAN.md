@@ -40,9 +40,9 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 - [ ] Mark incoming messages as read; confirm the read state is visible only to the appropriate participants.
 - [ ] Load older messages repeatedly. Expected: no duplicates or gaps, including messages with identical timestamps.
 - [ ] Delete a sent message. Expected: the other participant sees the deletion marker; they cannot edit or delete the sender's message.
-- [ ] As the sender, attempt to change the body of an existing message and clear `deleted_at` through a direct API request. Expected: both operations are rejected. Known gap in the current test DB trigger: sender-side body edits and undeletes are not yet blocked; treat this as a P1 release blocker until a reviewed migration fixes it.
-- [ ] After blocking another user, inspect the conversation list response directly. Expected: no conversation preview or last-message body is returned for the blocked peer. Known gap: `list_conversations()` only checks one direction of the block relationship; server-side RPC fix required.
-- [ ] After blocking a matched user, inspect `list_my_matches()` directly. Expected: blocked user's profile details are absent. Known gap: current SECURITY DEFINER RPC does not filter blocks; server-side RPC fix required.
+- [ ] As the sender, attempt to change the body of an existing message and clear `deleted_at` through a direct API request. Expected: both operations are rejected. Migration 036 is applied to the isolated test DB; this behavioral test is still required.
+- [ ] After blocking another user, inspect the conversation list response directly. Expected: no conversation preview or last-message body is returned for the blocked peer. Migration 036 adds symmetric block filtering; verify with two disposable accounts.
+- [ ] After blocking a matched user, inspect `list_my_matches()` directly. Expected: blocked user's profile details are absent. Migration 036 adds symmetric block filtering; verify with two disposable accounts.
 - [ ] Try to access a conversation by changing the other user's ID in the client request. Expected: server rejects access.
 - [ ] Trigger the per-user server rate limit. Expected: excess sends are rejected by the database, not merely hidden by the UI.
 
@@ -79,7 +79,7 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 
 - Migrations 032–035 are staged in Git only; they have not been applied to a verified staging database.
 - The private schema must be excluded from Supabase's exposed API schemas; its dashboard setting was not conclusively confirmed by read-only metadata checks.
-- Fix and retest the P1 server-side privacy gaps in `list_conversations()` and `list_my_matches()` after blocks, plus sender edit/undelete in direct messages.
+- Behaviorally retest migration 036 with two disposable accounts: symmetric block filtering in both RPCs, sender content-edit rejection, one-time soft-delete acceptance, and undelete rejection.
 - A secure account-deletion path is not implemented. Do not launch until users can request and complete deletion safely.
 - Production email delivery requires a properly configured SMTP provider and verified sender domain.
 - Russian-user data residency and applicable personal-data / messaging-service obligations need a qualified legal review before a public launch.
@@ -89,10 +89,10 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 
 | Area | Result | Evidence / issue |
 |---|---|---|
-| CI | PASS for app-code commit `54550c9` | Tests, typecheck, lint, dependency audit and production build all succeeded |
+| CI | PASS on latest workflow commit `8370521` (run 124) | Tests, typecheck, lint, dependency audit and production build all succeeded |
 | Preview deployment | Not confirmed | Latest Vercel status was pending; Vercel API later returned 403 |
 | Auth / email delivery | Not yet manually verified | OTP UI path updated; production delivery still requires SMTP and a real disposable-account test |
-| RLS / RPC / migrations | Metadata audit completed on isolated test project; behavioral tests outstanding | m001–m035 recorded on test project; production not touched |
+| RLS / RPC / migrations | Migration 036 applied to isolated test project; behavioral tests outstanding | m001–m036 recorded on test project; production not touched |
 | DM / groups / moderation | Not yet end-to-end tested | Use two or more disposable test accounts |
 | Account deletion | Blocked | Secure server-side flow missing |
 | Public launch readiness | Blocked | Privacy RPC fixes, account deletion, SMTP, legal review and moderation gates |
