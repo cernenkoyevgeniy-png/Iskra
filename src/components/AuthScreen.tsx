@@ -3,12 +3,13 @@ import { supabase, supabaseConfigured } from '@/lib/supabase';
 import SparkMark from '@/components/SparkMark';
 import { Loader2, AlertCircle, Mail, Lock, User, ArrowRight, ArrowLeft } from 'lucide-react';
 
-type Mode = 'signin' | 'signup' | 'reset';
+type Mode = 'signin' | 'signup' | 'reset' | 'verify';
 
 export default function AuthScreen() {
   const [mode, setMode] = useState<Mode>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
   const [nickname, setNickname] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +59,19 @@ export default function AuthScreen() {
     reset();
     setLoading(true);
     try {
+      if (mode === 'verify') {
+        if (!otp.trim()) throw new Error('Введи код из письма');
+        const { error: verifyError } = await supabase.auth.verifyOtp({
+          email: email.trim(),
+          token: otp.trim(),
+          type: 'signup',
+        });
+        if (verifyError) throw verifyError;
+        setInfo('Email подтверждён. Аккаунт готов к использованию.');
+        setOtp('');
+        return;
+      }
+
       if (mode === 'reset') {
         const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: window.location.origin,
@@ -117,9 +131,9 @@ export default function AuthScreen() {
     }
   };
 
-  const title = mode === 'signup' ? 'Создать профиль' : mode === 'signin' ? 'Войти' : 'Восстановить пароль';
+  const title = mode === 'signup' ? 'Создать профиль' : mode === 'signin' ? 'Войти' : mode === 'verify' ? 'Подтвердить email' : 'Восстановить пароль';
   const buttonLabel =
-    mode === 'signup' ? 'Зарегистрироваться' : mode === 'signin' ? 'Войти' : 'Отправить ссылку';
+    mode === 'signup' ? 'Зарегистрироваться' : mode === 'signin' ? 'Войти' : mode === 'verify' ? 'Подтвердить код' : 'Отправить ссылку';
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-ink-950">
@@ -167,7 +181,17 @@ export default function AuthScreen() {
               placeholder="you@example.com"
               autoComplete="email"
             />
-            {mode !== 'reset' && (
+            {mode === 'verify' && (
+              <Field
+                icon={<Mail className="h-4 w-4" />}
+                label="Код из письма"
+                value={otp}
+                onChange={(v) => { setOtp(v.replace(/\\s/g, '')); reset(); }}
+                placeholder="Введи код из письма"
+                autoComplete="one-time-code"
+              />
+            )}
+            {mode !== 'reset' && mode !== 'verify' && (
               <Field
                 icon={<Lock className="h-4 w-4" />}
                 label="Пароль"
@@ -213,6 +237,14 @@ export default function AuthScreen() {
           </form>
 
           <div className="mt-6 space-y-2 text-center text-sm">
+            {mode === 'signin' && (
+              <button
+                onClick={() => { setMode('verify'); reset(); }}
+                className="block w-full text-white/65 transition-colors hover:text-white"
+              >
+                Есть код из письма? Подтвердить email
+              </button>
+            )}
             {mode !== 'signin' && (
               <button
                 onClick={() => { setMode('signin'); reset(); }}
