@@ -1,50 +1,85 @@
 # Iskra audit-fixes branch
 
-This branch is an isolated working copy based on `main`. All work here is additive or targeted edits. Do not merge into `main`, deploy, or apply SQL migrations to the production Supabase project without separate approval.
+This is an isolated working branch based on `main`. All code changes described here are confined to `iskra/audit-fixes`. Do not merge this branch, change the old/live app, or run database migrations against production without separate approval.
 
 ## Implemented in this branch
 
-- Moderator report queue UI, visible only when the authenticated user's trusted `app_metadata.role` is `moderator`. The server-side `list_reports` and `update_report_status` RPCs remain the authorization boundary.
-- Direct and group message pagination: 50 newest messages initially, with an explicit control to load older messages. Cursor ordering uses `created_at` and `id`.
-- Consistent client-side message validation and six Node built-in unit tests for trimming, empty input, input type, and ASCII/Unicode length boundaries.
-- Database-side rate-limit migration 033: 12 direct messages/minute, 20 group messages/minute, 5 reports/hour. It stores only activity metadata.
-- Privacy migration 034: `hidden_from_search`, `hidden_from_match`, `show_school`, and `dm_privacy` are masked for other viewers; the SECURITY DEFINER profile lookup explicitly refuses hidden profiles and respects blocks in both directions.
+- Moderator report queue UI, gated by the authenticated user's trusted `app_metadata.role === 'moderator'`; server-side RPCs remain the authorization boundary.
+- Direct and group message pagination: 50 newest messages initially, with stable cursor ordering using `created_at` and `id`.
+- Client-side message validation and six Node built-in unit tests for trimming, empty input, input type, and ASCII/Unicode length boundaries.
+- Database-side rate-limit migration 033: 12 direct messages/minute, 20 group messages/minute, 5 reports/hour; stores activity metadata only.
+- Privacy migration 034: masks internal profile privacy toggles for other viewers; the SECURITY DEFINER lookup also enforces hidden-profile and block rules.
 - Moderation migration 035: locks report rows during decisions, clears stale resolution timestamps when reopened, bounds notes, and hardens the SECURITY DEFINER RPC.
-- CI workflow: `npm test`, TypeScript typecheck, ESLint, production dependency audit, and production build.
-- Dependency security: pinned the vulnerable transitive `ws` dependency to patched `8.23.1`; `npm audit --omit=dev --audit-level=high` now passes.
-- Profile-load failure UI: retry and sign-out replace the previous indefinite spinner.
-- Auth state is protected against stale session/profile responses during sign-in, sign-out, and password recovery.
-- Chat list and initial conversation lookup failures now show recoverable errors instead of silently appearing as an empty inbox or causing an unhandled rejection.
-- People search ignores stale responses when users quickly switch filters or tabs.
-- Signup trims nicknames consistently and fails closed if the server cannot confirm nickname availability.
-- Message length validation counts Unicode code points, matching PostgreSQL `char_length()`; regression coverage includes emoji at the 4,000-character boundary.
-- Group realtime handling no longer fetches the member list for every incoming message.
+- CI workflow covers `npm test`, TypeScript typecheck, ESLint, production dependency audit, and production build.
+- Vulnerable transitive `ws` dependency pinned to patched `8.23.1`.
+- Profile-load failure screen includes retry and sign-out instead of an indefinite spinner.
+- Auth state uses request sequencing to avoid stale session/profile results after account changes.
+- Chat-list and initial-conversation load failures show recoverable errors.
+- People search ignores stale responses when filters change quickly.
+- Signup trims nicknames and fails closed if nickname availability cannot be confirmed.
+- OTP registration flow: after a non-duplicate signup response, open the email-code screen immediately; the resend action is next to the code field.
+- Signup handles Supabase's obfuscated duplicate-account response (`identities.length === 0`) without falsely claiming a new confirmation email was sent.
+- Sign-in and password-reset emails are trimmed.
+- Message length validation counts Unicode code points; regression coverage includes emoji at the 4,000-character boundary.
+- Group realtime handling avoids fetching the member list for every incoming message.
 
-## SQL migrations staged, not applied
+## Database verification — isolated test project only
 
-- `032_security_and_block_enforcement`
-- `033_server_side_rate_limits`
-- `034_mask_profile_privacy_preferences`
-- `035_harden_moderation_status_rpc`
+Read-only checks on 2026-12-12 confirmed that Supabase project `exvtakhkwvfqhdsuajzk` is ACTIVE_HEALTHY, hosted in `eu-west-1` (Ireland), and has migration history m001–m035 recorded. This is the connected test project, not evidence that the production database has the same schema. No production database was modified by this task.
 
-These files are committed only to this branch. They have not been run against any Supabase database. The live project remains inaccessible through the current Supabase connection.
+Checks performed:
+- Private rate-limit table is RLS-enabled and direct SELECT privileges are revoked from `anon` and `authenticated`.
+- Private helper functions are not executable by `anon`; authenticated execution is granted only for the helpers used by app policies.
+- DM update policies split sender and recipient roles, column-level update grants are limited to `body`, `deleted_at`, and `read_at`, and a trigger prevents participant changes and recipient body/deletion changes.
+- The private schema's PostgREST exposure setting was not conclusively confirmed from the available project metadata. Verify it in the Supabase Dashboard before any deployment that uses these helpers.
+
+## Findings still requiring work
+
+### P1 — sender can edit or restore an existing DM
+
+The current `enforce_dm_update_rules` trigger prevents the recipient from changing message body/deletion state and prevents participant changes, but does not stop the sender from changing the body of an existing message or clearing `deleted_at`. The current UI does not expose editing, but a direct authenticated API request may be able to do so under the sender's UPDATE policy.
+
+Required fix: a reviewed database migration that allows sender-only soft deletion and blocks content edits/undeletes after insert. Do not treat the current trigger as sufficient. This migration has not been authored/applied in this task because a proper local Supabase CLI migration workflow is unavailable here; do not hot-edit past migrations.
+
+### P1 — account deletion missing
+
+No complete secure account-deletion flow is present in the profile UI or current server functions. Do not launch to real users until deletion can revoke sessions, remove/anonymize owned records according to the retention policy, and clean up Storage objects safely.
+
+### P1 — auth email delivery not production-ready
+
+The app's OTP verification UI and Supabase client calls are implemented, but actual delivery depends on the project's Auth SMTP configuration and sender-domain verification. A successful API response from `resend` does not prove that a message was delivered. Test delivery end to end using a disposable account after SMTP setup. Keep email confirmation enabled.
+
+### P1 — security configuration
+
+- Supabase Security Advisor reports leaked-password protection disabled. Enable it in the Auth project settings after checking the project-level effect.
+- `public.check_nickname_available(text)` is a SECURITY DEFINER RPC executable by `anon` and `authenticated`. It returns only a boolean but enables nickname availability probing. Consider rate limiting and abuse controls; do not simply revoke anon because signup currently calls it before authentication.
+- SECURITY DEFINER RPC warnings need function-by-function review; these are not automatically vulnerabilities, but each must enforce authorization internally, use a constrained search path, and return only necessary data.
+- The private schema must be confirmed absent from exposed PostgREST schemas in the dashboard.
+- The private rate-limit table's RLS-enabled/no-policy INFO finding is intentional deny-all, with direct role privileges revoked.
+
+### P2 — performance
+
+Supabase Performance Advisor reports 32 RLS init-plan warnings where `auth.uid()` is evaluated row-by-row, 15 unused indexes, and two multiple-permissive-policy warnings. The database is a low-activity test project, so do not drop unused indexes based on that signal alone. Review/optimize hot-path policies with benchmarks and regression tests.
 
 ## Verification status
 
-- Latest full CI on commit `ebd25be` passed: unit tests (6/6), TypeScript typecheck, ESLint, production dependency audit, and production build. ESLint reports warnings but no errors. An earlier lint failure (`prefer-const` in `src/lib/messages.ts`) and a high-severity production `ws` advisory were fixed.
-- Static review found and fixed an additional privacy regression in migration 034: its SECURITY DEFINER profile lookup bypassed RLS and needed to enforce `hidden_from_search` itself; the profile JSON also needed to return `dm_privacy` to the owner for the settings screen.
-- No live-database integration tests have been run.
-- Pagination, moderation RPC access, and rate-limit triggers still require staging-database verification.
+- A prior full CI run on commit `7e173a6` passed. The newer OTP-flow and duplicate-signup commits require their own CI completion.
+- Latest branch commits are automatically building in Vercel Preview; do not treat a BUILDING deployment as usable or READY.
+- The six existing automated tests cover only message normalization. They do not prove signup, chat, group, RLS, or moderation flows.
+- No full browser end-to-end session was completed in this task.
+- No production database changes or merges were performed.
 
 ## Required before release
 
-1. Obtain access to the actual Supabase project and create a staging environment. The currently connected Supabase project named Iskra is empty (zero public tables/functions and no migration history) and does not match the live project reference previously supplied; no database was modified.
-2. Apply migrations 032–035 to staging only, then test RLS, RPC permissions, trigger behavior, and rollback.
-3. Confirm the `private` schema is not included in Supabase's exposed API schemas. It must remain outside PostgREST exposure.
-4. Configure moderator roles only through trusted server-side Supabase Auth Admin tooling; never from client-editable user metadata.
-5. Add integration tests for signup/profile loading, direct/group pagination, blocks in both directions, report submission/moderation, and per-user rate limits.
-6. Obtain a successful CI run, review the complete diff, and only then consider a separately approved release plan.
+1. Complete CI and verify the latest Vercel Preview deployment reaches READY.
+2. Run the manual acceptance checklist in `docs/RELEASE_TEST_PLAN.md` with at least two disposable test accounts.
+3. Fix and test the sender-edit/undelete gap with a new reviewed migration.
+4. Verify the private schema is not exposed through PostgREST and review all SECURITY DEFINER functions.
+5. Enable leaked-password protection and set up verified custom SMTP; test real email delivery.
+6. Implement secure account deletion and storage cleanup.
+7. Confirm a real moderation rota and incident/escalation process.
+8. Obtain qualified review of Russian personal-data localization and messaging-service obligations before any public release to Russian students.
 
 ## Preservation rule
 
-The `main` branch and production database are not modified by this work. No merge or production migration is authorized by this document.
+`main`, the old live app, and the production database were not modified. No merge or production migration is authorized by this document.
