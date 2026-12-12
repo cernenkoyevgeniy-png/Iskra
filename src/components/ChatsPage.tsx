@@ -24,6 +24,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
   const [loading, setLoading] = useState(true);
   const [activeUser, setActiveUser] = useState<Profile | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [initialProfileError, setInitialProfileError] = useState<string | null>(null);
 
   const loadConversations = async () => {
     try {
@@ -40,11 +41,28 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
 
   useEffect(() => {
     if (!initialUserId) return;
-    (async () => {
-      const p = await getProfile(initialUserId);
-      if (p) openConversation(p);
-      onClearInitial();
-    })();
+    let cancelled = false;
+    setInitialProfileError(null);
+
+    void getProfile(initialUserId)
+      .then((profile) => {
+        if (!cancelled && profile) {
+          setActiveUser(profile);
+          setActiveId(profile.id);
+        } else if (!cancelled) {
+          setInitialProfileError('Профиль пользователя недоступен. Возможно, он удалён или ограничил доступ.');
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setInitialProfileError(error instanceof Error ? error.message : 'Не удалось открыть диалог.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) onClearInitial();
+      });
+
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialUserId]);
 
@@ -75,6 +93,12 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       </div>
 
       <div className="mt-6 space-y-2">
+        {initialProfileError && (
+          <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{initialProfileError}</span>
+          </div>
+        )}
         {loading && <p className="text-sm text-white/45">Загрузка...</p>}
         {!loading && conversations.length === 0 && (
           <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
