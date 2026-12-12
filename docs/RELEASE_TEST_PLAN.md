@@ -39,6 +39,9 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 - [ ] Mark incoming messages as read; confirm the read state is visible only to the appropriate participants.
 - [ ] Load older messages repeatedly. Expected: no duplicates or gaps, including messages with identical timestamps.
 - [ ] Delete a sent message. Expected: the other participant sees the deletion marker; they cannot edit or delete the sender's message.
+- [ ] As the sender, attempt to change the body of an existing message and clear `deleted_at` through a direct API request. Expected: both operations are rejected. Known gap in the current test DB trigger: sender-side body edits and undeletes are not yet blocked; treat this as a P1 release blocker until a reviewed migration fixes it.
+- [ ] After blocking another user, inspect the conversation list response directly. Expected: no conversation preview or last-message body is returned for the blocked peer. Known gap: `list_conversations()` only checks one direction of the block relationship; server-side RPC fix required.
+- [ ] After blocking a matched user, inspect `list_my_matches()` directly. Expected: blocked user's profile details are absent. Known gap: current SECURITY DEFINER RPC does not filter blocks; server-side RPC fix required.
 - [ ] Try to access a conversation by changing the other user's ID in the client request. Expected: server rejects access.
 - [ ] Trigger the per-user server rate limit. Expected: excess sends are rejected by the database, not merely hidden by the UI.
 
@@ -74,7 +77,8 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 ## Release blockers not settled by this code branch
 
 - Migrations 032–035 are staged in Git only; they have not been applied to a verified staging database.
-- The private schema must be excluded from Supabase's exposed API schemas; confirm this in the actual project settings.
+- The private schema must be excluded from Supabase's exposed API schemas; its dashboard setting was not conclusively confirmed by read-only metadata checks.
+- Fix and retest the P1 server-side privacy gaps in `list_conversations()` and `list_my_matches()` after blocks, plus sender edit/undelete in direct messages.
 - A secure account-deletion path is not implemented. Do not launch until users can request and complete deletion safely.
 - Production email delivery requires a properly configured SMTP provider and verified sender domain.
 - Russian-user data residency and applicable personal-data / messaging-service obligations need a qualified legal review before a public launch.
