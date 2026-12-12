@@ -42,17 +42,21 @@ export default function AuthScreen() {
       }
 
       if (mode === 'signup') {
-        const nickErr = validateNickname(nickname);
+        const normalizedNickname = nickname.trim();
+        const nickErr = validateNickname(normalizedNickname);
         if (nickErr) throw new Error(nickErr);
         if (password.length < 6) throw new Error('Пароль должен быть не короче 6 символов');
 
-        const { data: nickAvailable } = await supabase.rpc('check_nickname_available', { p_nickname: nickname.trim() });
+        const { data: nickAvailable, error: nickCheckError } = await supabase.rpc('check_nickname_available', {
+          p_nickname: normalizedNickname,
+        });
+        if (nickCheckError) throw nickCheckError;
         if (nickAvailable === false) throw new Error('Этот никнейм уже занят. Придумай другой.');
 
         const { data, error: err } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { nickname } },
+          options: { data: { nickname: normalizedNickname } },
         });
         if (err) throw err;
         if (!data.user) throw new Error('Не удалось создать аккаунт');
