@@ -60,10 +60,13 @@ export default function UserProfileModal({
 
   const handleBlock = async () => {
     setBlocking(true);
+    setErr(null);
     try {
       if (blocked) await unblockUser(userId);
       else await blockUser(userId);
       setBlocked((v) => !v);
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Не удалось изменить блокировку');
     } finally {
       setBlocking(false);
     }
@@ -73,11 +76,14 @@ export default function UserProfileModal({
     if (!reason) return;
     setReporting(true);
     setMsg(null);
+    setErr(null);
     try {
       await reportUser(userId, reason);
       setMsg('Жалоба отправлена модераторам');
       setReportOpen(false);
       setReason('');
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Не удалось отправить жалобу');
     } finally {
       setReporting(false);
     }

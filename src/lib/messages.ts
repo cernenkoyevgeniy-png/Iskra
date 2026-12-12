@@ -1,22 +1,31 @@
+import { normalizeMessageBody } from '@/lib/messageRules.js';
 import { supabase } from '@/lib/supabase';
 import type { DirectMessage } from '@/lib/types';
 
-export async function fetchDirectMessages(otherUserId: string): Promise<DirectMessage[]> {
+export async function fetchDirectMessages(
+  otherUserId: string,
+  before?: Pick<DirectMessage, 'id' | 'created_at'>,
+): Promise<DirectMessage[]> {
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
 
-  const { data, error } = await supabase
+  const query = supabase
     .from('direct_messages')
     .select('*')
-    .or(`and(sender_id.eq.${me.id},recipient_id.eq.${otherUserId}),and(sender_id.eq.${otherUserId},recipient_id.eq.${me.id})`)
-    .order('created_at', { ascending: true });
+    .or(before
+      ? `and(sender_id.eq.${me.id},recipient_id.eq.${otherUserId},or(created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id}))),and(sender_id.eq.${otherUserId},recipient_id.eq.${me.id},or(created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})))`
+      : `and(sender_id.eq.${me.id},recipient_id.eq.${otherUserId}),and(sender_id.eq.${otherUserId},recipient_id.eq.${me.id})`)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(50);
+
+  const { data, error } = await query;
   if (error) throw error;
-  return (data ?? []) as DirectMessage[];
+  return ((data ?? []) as DirectMessage[]).reverse();
 }
 
 export async function sendDirectMessage(recipientId: string, body: string): Promise<DirectMessage> {
-  const trimmed = body.trim();
-  if (!trimmed) throw new Error('Пустое сообщение');
+  const trimmed = normalizeMessageBody(body);
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
   const { data, error } = await supabase
@@ -26,18 +35,9 @@ export async function sendDirectMessage(recipientId: string, body: string): Prom
     .maybeSingle();
   if (error) throw error;
   if (!data) {
-    // RLS может не дать прочитать строку сразу после insert — вернём известные поля.
-    // Используем crypto.randomUUID() вместо пустой строки, чтобы кнопка удаления
-    // работала даже до того, как realtime доставит реальную запись.
-    return {
-      id: crypto.randomUUID(),
-      sender_id: me.id,
-      recipient_id: recipientId,
-      body: trimmed,
-      read_at: null,
-      deleted_at: null,
-      created_at: new Date().toISOString(),
-    } as DirectMessage;
+    // Never invent a database ID: delete/read actions must target a real row.
+    // The insert may have succeeded, so refresh the conversation before retrying.
+    throw new Error('Сообщение отправлено, но сервер не вернул его запись. Обнови чат перед повторной отправкой.');
   }
   return data as DirectMessage;
 }

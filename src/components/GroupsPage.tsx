@@ -327,7 +327,11 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
 function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<(GroupMessage & { sender_nickname: string })[]>([]);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const suppressScrollRef = useRef(false);
   const [members, setMembers] = useState<(GroupMemberLite & { nickname: string; avatar_url: string | null })[]>([]);
+  const memberNamesRef = useRef<Map<string, string>>(new Map());
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -341,15 +345,36 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
 
   const load = async () => {
     setLoading(true);
+    setErr(null);
     try {
       const [msgs, mems] = await Promise.all([fetchGroupMessages(group.id), listGroupMembers(group.id)]);
       const memMap = new Map(mems.map((m) => [m.user_id, m.nickname]));
+      memberNamesRef.current = memMap;
       setMessages(msgs.map((m) => ({ ...m, sender_nickname: memMap.get(m.sender_id) ?? '...' })));
+      setHasOlder(msgs.length === 50);
       setMembers(mems.map((m) => ({ user_id: m.user_id, is_admin: m.is_admin, nickname: m.nickname, avatar_url: m.avatar_url })));
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Ошибка');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadOlder = async () => {
+    const first = messages[0];
+    if (!first || loadingOlder) return;
+    setLoadingOlder(true);
+    setErr(null);
+    try {
+      const older = await fetchGroupMessages(group.id, first);
+      const names = new Map(members.map((member) => [member.user_id, member.nickname]));
+      suppressScrollRef.current = true;
+      setMessages((prev) => [...older.map((m) => ({ ...m, sender_nickname: names.get(m.sender_id) ?? '...' })), ...prev]);
+      setHasOlder(older.length === 50);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Не удалось загрузить старые сообщения');
+    } finally {
+      setLoadingOlder(false);
     }
   };
 
@@ -361,15 +386,14 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'group_messages', filter: `group_id=eq.${group.id}` },
-        async (payload) => {
+        (payload) => {
           const m = payload.new as GroupMessage;
-          const mems = await listGroupMembers(group.id);
-          const mem = mems.find((x) => x.user_id === m.sender_id);
+          const nickname = memberNamesRef.current.get(m.sender_id) ?? '...';
           setMessages((prev) => {
             if (prev.some((x) => x.id === m.id)) return prev;
             const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.group_id === m.group_id && x.created_at <= m.created_at);
-            if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? { ...m, sender_nickname: mem?.nickname ?? '...' } : x);
-            return [...prev, { ...m, sender_nickname: mem?.nickname ?? '...' }];
+            if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? { ...m, sender_nickname: nickname } : x);
+            return [...prev, { ...m, sender_nickname: nickname }];
           });
         },
       )
@@ -378,7 +402,13 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [group.id]);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+  useEffect(() => {
+    if (suppressScrollRef.current) {
+      suppressScrollRef.current = false;
+      return;
+    }
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
 
   const handleSend = async () => {
     if (!text.trim()) return;
@@ -426,6 +456,13 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
 
       <div className="flex-1 overflow-y-auto px-4 py-4">
         <div className="space-y-2.5">
+          {hasOlder && !loading && (
+            <div className="flex justify-center">
+              <button onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/70 disabled:opacity-50">
+                {loadingOlder ? 'Загрузка…' : 'Загрузить предыдущие сообщения'}
+              </button>
+            </div>
+          )}
           {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
           {err && <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200"><AlertCircle className="h-4 w-4" /> {err}</div>}
           {!loading && messages.length === 0 && <p className="py-10 text-center text-sm text-white/45">Напиши первым в группе</p>}

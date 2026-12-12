@@ -1,3 +1,4 @@
+import { normalizeMessageBody } from '@/lib/messageRules.js';
 import { supabase } from '@/lib/supabase';
 import type { Group, GroupMember, GroupMessage } from '@/lib/types';
 
@@ -136,19 +137,28 @@ export async function leaveGroup(groupId: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function fetchGroupMessages(groupId: string): Promise<GroupMessage[]> {
-  const { data, error } = await supabase
+export async function fetchGroupMessages(
+  groupId: string,
+  before?: Pick<GroupMessage, 'id' | 'created_at'>,
+): Promise<GroupMessage[]> {
+  let query = supabase
     .from('group_messages')
     .select('*')
     .eq('group_id', groupId)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(50);
+  if (before) {
+    query = query.or(`created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`);
+  }
+
+  const { data, error } = await query;
   if (error) throw error;
-  return (data ?? []) as GroupMessage[];
+  return ((data ?? []) as GroupMessage[]).reverse();
 }
 
 export async function sendGroupMessage(groupId: string, body: string): Promise<GroupMessage> {
-  const trimmed = body.trim();
-  if (!trimmed) throw new Error('Пустое сообщение');
+  const trimmed = normalizeMessageBody(body);
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
   const { data, error } = await supabase
@@ -158,13 +168,9 @@ export async function sendGroupMessage(groupId: string, body: string): Promise<G
     .maybeSingle();
   if (error) throw error;
   if (!data) {
-    return {
-      id: crypto.randomUUID(),
-      group_id: groupId,
-      sender_id: me.id,
-      body: trimmed,
-      created_at: new Date().toISOString(),
-    } as GroupMessage;
+    // Never invent a database ID: follow-up actions and realtime reconciliation
+    // must use the actual row returned by Supabase.
+    throw new Error('Сообщение отправлено, но сервер не вернул его запись. Обнови чат перед повторной отправкой.');
   }
   return data as GroupMessage;
 }
