@@ -108,7 +108,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
           </div>
         )}
         {loading && <p className="text-sm text-white/45">Загрузка...</p>}
-        {!loading && conversations.length === 0 && (
+        {!loading && !conversationsError && conversations.length === 0 && (
           <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
             <MessageCircle className="mx-auto h-10 w-10 text-white/30" />
             <p className="mt-3 text-sm text-white/55">Пока нет диалогов</p>
