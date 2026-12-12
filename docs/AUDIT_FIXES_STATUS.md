@@ -41,6 +41,15 @@ The current `enforce_dm_update_rules` trigger prevents the recipient from changi
 
 Required fix: a reviewed database migration that allows sender-only soft deletion and blocks content edits/undeletes after insert. Do not treat the current trigger as sufficient. This migration has not been authored/applied in this task because a proper local Supabase CLI migration workflow is unavailable here; do not hot-edit past migrations.
 
+### P1 — SECURITY DEFINER list RPCs do not apply blocks consistently
+
+Read-only review of the test project's function definitions found two additional privacy gaps:
+
+- `public.list_conversations()` runs as SECURITY DEFINER and its final filter checks only blocks where the other user blocked the current user. It does not symmetrically filter rows where the current user blocked the other user. Because it returns the last message body and peer nickname, it can disclose a conversation preview after the current user has blocked that peer, even though table RLS hides the underlying messages.
+- `public.list_my_matches()` runs as SECURITY DEFINER and returns match profile details without a block filter. A match can therefore continue exposing the other user's nickname, avatar, bio and interests after a block.
+
+Required fix: update both server-side RPCs to enforce blocks in both directions inside the SECURITY DEFINER body; verify with two disposable users and direct RPC calls, not only the UI. Do not rely on client-side filtering.
+
 ### P1 — account deletion missing
 
 No complete secure account-deletion flow is present in the profile UI or current server functions. Do not launch to real users until deletion can revoke sessions, remove/anonymize owned records according to the retention policy, and clean up Storage objects safely.
