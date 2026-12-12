@@ -30,6 +30,7 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 - [ ] Change DM privacy to “matches” and “none”. Expected: the server rejects disallowed first messages even if the client is bypassed.
 - [ ] Block user A from user B. Test both directions. Expected: neither side can DM, view the blocked profile, invite the other, or continue accessing the conversation.
 - [ ] Unblock. Expected: access returns only where the relevant privacy settings allow it.
+- [ ] Open the blocked-users section. Expected: the own block rows load without requiring direct `profiles` table SELECT; a query failure must show an error, not a false empty list. Current UI identifies entries by a shortened user ID until a dedicated privacy-safe server RPC can return display names.
 - [ ] Inspect network responses for profile RPCs. Expected: another user's internal privacy flags are not disclosed.
 - [ ] Inspect all public tables. Expected: RLS is enabled and no cross-user reads or writes are possible.
 
