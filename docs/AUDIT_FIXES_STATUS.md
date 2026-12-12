@@ -8,7 +8,7 @@ This branch is an isolated working copy based on `main`. All work here is additi
 - Direct and group message pagination: 50 newest messages initially, with an explicit control to load older messages. Cursor ordering uses `created_at` and `id`.
 - Consistent client-side message validation and five Node built-in unit tests for trimming, empty input, input type, and length boundaries.
 - Database-side rate-limit migration 033: 12 direct messages/minute, 20 group messages/minute, 5 reports/hour. It stores only activity metadata.
-- Privacy migration 034: `hidden_from_search` and `hidden_from_match` are returned as real values only to the profile owner; profile lookup also respects blocks in both directions.
+- Privacy migration 034: `hidden_from_search`, `hidden_from_match`, `show_school`, and `dm_privacy` are masked for other viewers; the SECURITY DEFINER profile lookup explicitly refuses hidden profiles and respects blocks in both directions.
 - Moderation migration 035: locks report rows during decisions, clears stale resolution timestamps when reopened, bounds notes, and hardens the SECURITY DEFINER RPC.
 - CI workflow: `npm test`, TypeScript typecheck, ESLint, and production build.
 - Profile-load failure UI: retry and sign-out replace the previous indefinite spinner.
@@ -25,8 +25,8 @@ These files are committed only to this branch. They have not been run against an
 
 ## Verification status
 
-- CI on an intermediate branch snapshot installed dependencies and passed all 5 unit tests. Its TypeScript step then found pagination API signatures not yet committed in that snapshot and a missing `dm_privacy` field in a conversation profile object.
-- Both reported code issues were corrected in later commits. A complete successful CI run against the latest branch head has not yet been confirmed.
+- Latest CI on branch head `2a57e1a` passed: unit tests (5/5), TypeScript typecheck, ESLint, and production build. An earlier lint failure (`prefer-const` in `src/lib/messages.ts`) was fixed.
+- Static review found and fixed an additional privacy regression in migration 034: its SECURITY DEFINER profile lookup bypassed RLS and needed to enforce `hidden_from_search` itself; the profile JSON also needed to return `dm_privacy` to the owner for the settings screen.
 - No live-database integration tests have been run.
 - Pagination, moderation RPC access, and rate-limit triggers still require staging-database verification.
 
