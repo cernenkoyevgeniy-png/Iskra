@@ -22,3 +22,12 @@ test('accepts a message at the maximum length', () => {
 test('rejects a message over the maximum length', () => {
   assert.throws(() => normalizeMessageBody('x'.repeat(MAX_MESSAGE_LENGTH + 1)), /4000 символов/);
 });
+
+test('counts Unicode code points instead of UTF-16 code units', () => {
+  const maxEmojiMessage = '😀'.repeat(MAX_MESSAGE_LENGTH);
+  assert.equal(Array.from(normalizeMessageBody(maxEmojiMessage)).length, MAX_MESSAGE_LENGTH);
+  assert.throws(
+    () => normalizeMessageBody('😀'.repeat(MAX_MESSAGE_LENGTH + 1)),
+    /4000 символов/,
+  );
+});
