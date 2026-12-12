@@ -6,7 +6,7 @@ This branch is an isolated working copy based on `main`. All work here is additi
 
 - Moderator report queue UI, visible only when the authenticated user's trusted `app_metadata.role` is `moderator`. The server-side `list_reports` and `update_report_status` RPCs remain the authorization boundary.
 - Direct and group message pagination: 50 newest messages initially, with an explicit control to load older messages. Cursor ordering uses `created_at` and `id`.
-- Consistent client-side message validation and five Node built-in unit tests for trimming, empty input, input type, and length boundaries.
+- Consistent client-side message validation and six Node built-in unit tests for trimming, empty input, input type, and ASCII/Unicode length boundaries.
 - Database-side rate-limit migration 033: 12 direct messages/minute, 20 group messages/minute, 5 reports/hour. It stores only activity metadata.
 - Privacy migration 034: `hidden_from_search`, `hidden_from_match`, `show_school`, and `dm_privacy` are masked for other viewers; the SECURITY DEFINER profile lookup explicitly refuses hidden profiles and respects blocks in both directions.
 - Moderation migration 035: locks report rows during decisions, clears stale resolution timestamps when reopened, bounds notes, and hardens the SECURITY DEFINER RPC.
