@@ -59,7 +59,7 @@ export default function AuthScreen() {
     setLoading(true);
     try {
       if (mode === 'reset') {
-        const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
+        const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: window.location.origin,
         });
         if (err) throw err;
@@ -97,7 +97,7 @@ export default function AuthScreen() {
       }
 
       // signin
-      const { error: err } = await supabase.auth.signInWithPassword({ email, password });
+      const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (err) {
         if (err.message.toLowerCase().includes('not confirmed')) {
           throw new Error('Подтверди email по ссылке из письма перед входом.');
