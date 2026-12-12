@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { searchProfiles, listRecommended, searchBySchool } from '@/lib/profiles';
 import type { Profile } from '@/lib/types';
 import { INTEREST_CATEGORIES } from '@/lib/types';
@@ -26,43 +26,47 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const [profileFallback, setProfileFallback] = useState<Partial<Profile> | undefined>(undefined);
   const [reasonFor, setReasonFor] = useState<string | null>(null);
+  const requestId = useRef(0);
 
   const runSearch = async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
     setErr(null);
     try {
       const list = await searchProfiles({ query, interests: picked });
-      setResults(list.filter((p) => p.id !== user?.id));
+      if (currentRequest === requestId.current) setResults(list.filter((p) => p.id !== user?.id));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка поиска');
+      if (currentRequest === requestId.current) setErr(e instanceof Error ? e.message : 'Ошибка поиска');
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   };
 
   const runSchoolSearch = async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
     setErr(null);
     try {
       const list = await searchBySchool(schoolQuery, gradeQuery);
-      setResults(list as unknown as Profile[]);
+      if (currentRequest === requestId.current) setResults(list as unknown as Profile[]);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка поиска по школе');
+      if (currentRequest === requestId.current) setErr(e instanceof Error ? e.message : 'Ошибка поиска по школе');
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   };
 
   const loadRecommended = async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
     setErr(null);
     try {
       const list = await listRecommended(24);
-      setRecommended(list as unknown as Profile[]);
+      if (currentRequest === requestId.current) setRecommended(list as unknown as Profile[]);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка загрузки рекомендаций');
+      if (currentRequest === requestId.current) setErr(e instanceof Error ? e.message : 'Ошибка загрузки рекомендаций');
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   };
 
