@@ -52,6 +52,7 @@ export default function AuthScreen() {
         });
         if (nickCheckError) throw nickCheckError;
         if (nickAvailable === false) throw new Error('Этот никнейм уже занят. Придумай другой.');
+        if (nickAvailable !== true) throw new Error('Не удалось проверить доступность никнейма. Попробуй ещё раз.');
 
         const { data, error: err } = await supabase.auth.signUp({
           email,
