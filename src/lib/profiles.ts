@@ -55,19 +55,23 @@ export async function unblockUser(blockedId: string) {
   if (error) throw error;
 }
 
-export async function listBlockedUsers(): Promise<Profile[]> {
+export type BlockedUserSummary = {
+  id: string;
+  created_at: string;
+};
+
+export async function listBlockedUsers(): Promise<BlockedUserSummary[]> {
+  // The profiles table is intentionally not directly SELECTable by authenticated
+  // clients. Fetch only the caller's own block rows; do not make a privileged
+  // profile join just to render the unblock controls.
   const { data, error } = await supabase
     .from('blocks')
-    .select('blocked_id, profiles:profiles!blocks_blocked_id_fkey(id, nickname, avatar_url, bio, interests, hidden_from_search, created_at, updated_at)')
+    .select('blocked_id, created_at')
     .order('created_at', { ascending: false });
   if (error) throw error;
-  return ((data ?? []) as unknown as { profiles: Profile }[]).map((r) => ({
-    ...r.profiles,
-    school: null,
-    grade: null,
-    show_school: false,
-    hidden_from_match: false,
-    dm_privacy: 'all',
+  return (data ?? []).map((row) => ({
+    id: row.blocked_id,
+    created_at: row.created_at,
   }));
 }
 
