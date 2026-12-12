@@ -22,16 +22,18 @@ type Props = {
 export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups }: Props) {
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [conversationsError, setConversationsError] = useState<string | null>(null);
   const [activeUser, setActiveUser] = useState<Profile | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [initialProfileError, setInitialProfileError] = useState<string | null>(null);
 
   const loadConversations = async () => {
+    setLoading(true);
+    setConversationsError(null);
     try {
       setConversations(await fetchConversations());
     } catch (e) {
-      // eslint-disable-next-line no-console
-      console.error(e);
+      setConversationsError(e instanceof Error ? e.message : 'Не удалось загрузить список чатов');
     } finally {
       setLoading(false);
     }
@@ -93,6 +95,12 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       </div>
 
       <div className="mt-6 space-y-2">
+        {conversationsError && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+            <span>{conversationsError}</span>
+            <button onClick={() => void loadConversations()} className="shrink-0 rounded-full border border-rose-300/30 px-3 py-1 text-xs font-semibold">Повторить</button>
+          </div>
+        )}
         {initialProfileError && (
           <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
