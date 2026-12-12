@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import {
   updateProfile, checkNicknameTaken, listBlockedUsers, unblockUser,
+  type BlockedUserSummary,
 } from '@/lib/profiles';
 import AvatarEditor from '@/components/AvatarEditor';
-import type { Profile } from '@/lib/types';
 import { INTEREST_CATEGORIES } from '@/lib/types';
 import {
   Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, School, Lock, Heart, MessageCircle,
@@ -25,8 +25,10 @@ export default function ProfilePage() {
   const [dmPrivacy, setDmPrivacy] = useState<'all' | 'matches' | 'none'>(profile?.dm_privacy ?? 'all');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [blocked, setBlocked] = useState<Profile[] | null>(null);
+  const [blocked, setBlocked] = useState<BlockedUserSummary[] | null>(null);
   const [blockedLoading, setBlockedLoading] = useState(false);
+  const [blockedError, setBlockedError] = useState<string | null>(null);
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
 
   // Синхронизируем локальные поля при обновлении профиля из БД (обновление аватара,
   // повторный вход и т. п.), чтобы форма не показывала устаревшие значения.
@@ -109,10 +111,12 @@ export default function ProfilePage() {
 
   const loadBlocked = async () => {
     setBlockedLoading(true);
+    setBlockedError(null);
     try {
       setBlocked(await listBlockedUsers());
-    } catch {
-      setBlocked([]);
+    } catch (err) {
+      setBlocked(null);
+      setBlockedError(err instanceof Error ? err.message : 'Не удалось загрузить список блокировок');
     } finally {
       setBlockedLoading(false);
     }
@@ -303,21 +307,35 @@ export default function ProfilePage() {
             {blockedLoading ? 'Загрузка...' : 'Показать'}
           </button>
         </div>
+        {blockedError && (
+          <p role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+            {blockedError}
+          </p>
+        )}
         {blocked && (
           <div className="mt-4 space-y-2">
             {blocked.length === 0 && <p className="text-sm text-white/45">Список пуст</p>}
             {blocked.map((b) => (
               <div key={b.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-                <Avatar url={b.avatar_url} name={b.nickname} size="xs" />
-                <span className="flex-1 text-sm text-white">{b.nickname}</span>
+                <Avatar url={null} name={`Пользователь ${b.id.slice(0, 8)}`} size="xs" />
+                <span className="flex-1 text-sm text-white">Пользователь {b.id.slice(0, 8)}</span>
                 <button
+                  disabled={unblockingId === b.id}
                   onClick={async () => {
-                    await unblockUser(b.id);
-                    setBlocked((list) => (list ?? []).filter((x) => x.id !== b.id));
+                    setBlockedError(null);
+                    setUnblockingId(b.id);
+                    try {
+                      await unblockUser(b.id);
+                      setBlocked((list) => (list ?? []).filter((x) => x.id !== b.id));
+                    } catch (err) {
+                      setBlockedError(err instanceof Error ? err.message : 'Не удалось разблокировать пользователя');
+                    } finally {
+                      setUnblockingId(null);
+                    }
                   }}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 text-xs text-white/70 transition-colors hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-1 text-xs text-white/70 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <X className="h-3.5 w-3.5" /> Разблокировать
+                  <X className="h-3.5 w-3.5" /> {unblockingId === b.id ? '...' : 'Разблокировать'}
                 </button>
               </div>
             ))}
