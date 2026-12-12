@@ -9,7 +9,7 @@ export async function fetchDirectMessages(
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
 
-  let query = supabase
+  const query = supabase
     .from('direct_messages')
     .select('*')
     .or(before
