@@ -26,7 +26,7 @@ This is an isolated working branch based on `main`. All code changes described h
 
 ## Database verification — isolated test project only
 
-Read-only checks on 2026-12-12 confirmed that Supabase project `exvtakhkwvfqhdsuajzk` is ACTIVE_HEALTHY, hosted in `eu-west-1` (Ireland), and has migration history m001–m035 recorded. This is the connected test project, not evidence that the production database has the same schema. No production database was modified by this task.
+Read-only checks on 2026-12-12 confirmed that Supabase project `exvtakhkwvfqhdsuajzk` is ACTIVE_HEALTHY, hosted in `eu-west-1` (Ireland), and has migration history m001–m036 recorded. This is the connected test project, not evidence that the production database has the same schema. No production database was modified by this task.
 
 Checks performed:
 - Private rate-limit table is RLS-enabled and direct SELECT privileges are revoked from `anon` and `authenticated`.
@@ -73,17 +73,17 @@ Supabase Performance Advisor reports 32 RLS init-plan warnings where `auth.uid()
 
 ## Verification status
 
-- Full CI passed on workflow commit `8370521` (run 124): unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully. The documentation-only follow-up commit `230713e` has CI run 125 queued at the time of this update.
+- Full CI passed on latest branch commit `f52548b` (run 128): unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully.
 - Migration `036_fix_blocked_rpc_and_dm_immutability` is recorded in the isolated test project's migration history. Read-only privilege verification confirms `list_conversations()` and `list_my_matches()` are executable by `authenticated` but not `anon`; the trigger function is not directly executable by either `anon` or `authenticated`.
 - The isolated test project currently has only one Auth user, so two-account behavior tests for block filtering and DM update rejection could not be run. The fixes are applied but not yet fully behaviorally verified.
-- GitHub Pages preview deployment run 22 failed in its `deploy` job even though the `build` job and Pages artifact upload succeeded. GitHub returned no deploy-job steps/log URL, so the exact environment/configuration cause is not yet observable through the connected read-only API. Run 23 for the latest docs commit is queued. Do not treat the preview as READY until a deployment completes successfully.
+- Vercel preview deployment for latest branch commit `f52548b` is READY: `https://iskra-audit-preview-git-iskra-audit-fixes-iskra15.vercel.app/`; an HTTP GET returned 200 and the page served the Iskra HTML shell. GitHub Pages runs 22 and 24 still fail in the deploy job after successful build/artifact upload; GitHub exposes no deploy-job steps/log URL, so the cause remains unconfirmed. GitHub Pages is not the active preview host; use the verified Vercel preview for manual acceptance.
 - The six existing automated tests cover only message normalization. They do not prove signup, chat, group, RLS, or moderation flows.
 - No full browser end-to-end session was completed in this task.
 - No production database changes or merges were performed.
 
 ## Required before release
 
-1. Complete CI and verify the latest Vercel Preview deployment reaches READY.
+1. CI and Vercel Preview are currently verified for `f52548b` (run 128 success; Vercel READY and HTTP 200). Recheck after any further code changes.
 2. Run the manual acceptance checklist in `docs/RELEASE_TEST_PLAN.md` with at least two disposable test accounts.
 3. Run two-account behavioral tests for the new migration 036: symmetric block filtering in both RPCs, sender content-edit rejection, one-time soft-delete acceptance, and undelete rejection.
 4. Verify the private schema is not exposed through PostgREST and review all SECURITY DEFINER functions.
