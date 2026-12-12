@@ -40,7 +40,7 @@ Checks performed:
 
 The current `enforce_dm_update_rules` trigger prevents the recipient from changing message body/deletion state and prevents participant changes, but does not stop the sender from changing the body of an existing message or clearing `deleted_at`. The current UI does not expose editing, but a direct authenticated API request may be able to do so under the sender's UPDATE policy.
 
-Required fix: a reviewed database migration that allows sender-only soft deletion and blocks content edits/undeletes after insert. Do not treat the current trigger as sufficient. This migration has not been authored/applied in this task because a proper local Supabase CLI migration workflow is unavailable here; do not hot-edit past migrations.
+Fix added in migration `20261212170000_036_fix_blocked_rpc_and_dm_immutability_sql.sql`: sender updates are restricted to a one-time soft-delete transition (body becomes an empty string and `deleted_at` becomes non-null); existing deleted messages cannot be edited or restored; recipients can only move `read_at` from null to a timestamp; participants and `created_at` are immutable. The migration was applied to the isolated test project only. A two-account behavioral test is still required before release.
 
 ### P1 — SECURITY DEFINER list RPCs do not apply blocks consistently
 
@@ -49,7 +49,7 @@ Read-only review of the test project's function definitions found two additional
 - `public.list_conversations()` runs as SECURITY DEFINER and its final filter checks only blocks where the other user blocked the current user. It does not symmetrically filter rows where the current user blocked the other user. Because it returns the last message body and peer nickname, it can disclose a conversation preview after the current user has blocked that peer, even though table RLS hides the underlying messages.
 - `public.list_my_matches()` runs as SECURITY DEFINER and returns match profile details without a block filter. A match can therefore continue exposing the other user's nickname, avatar, bio and interests after a block.
 
-Required fix: update both server-side RPCs to enforce blocks in both directions inside the SECURITY DEFINER body; verify with two disposable users and direct RPC calls, not only the UI. Do not rely on client-side filtering.
+Fix added in migration `20261212170000_036_fix_blocked_rpc_and_dm_immutability_sql.sql`: both `list_conversations()` and `list_my_matches()` now exclude a peer if either side has blocked the other, and reject unauthenticated calls. The migration was applied to the isolated test project only. Direct two-account RPC tests remain outstanding.
 
 ### P1 — account deletion missing
 
@@ -73,7 +73,9 @@ Supabase Performance Advisor reports 32 RLS init-plan warnings where `auth.uid()
 
 ## Verification status
 
-- Full CI passed on code commit `54550c9`: unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully. Subsequent commits in this sequence changed only documentation.
+- Full CI passed on code commit `54550c9`: unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully. Security migration commit `fc4a0d8` has a new CI run in progress; do not claim it passed until GitHub reports success.
+- Migration `036_fix_blocked_rpc_and_dm_immutability` is recorded in the isolated test project's migration history. Read-only privilege verification confirms `list_conversations()` and `list_my_matches()` are executable by `authenticated` but not `anon`; the trigger function is not directly executable by either `anon` or `authenticated`.
+- The isolated test project currently has only one Auth user, so two-account behavior tests for block filtering and DM update rejection could not be run. The fixes are applied but not yet fully behaviorally verified.
 - Vercel's Git commit status remained pending at the last check, and the Vercel deployment API then returned 403. Do not treat the latest preview as READY until its deployment is independently confirmed.
 - The six existing automated tests cover only message normalization. They do not prove signup, chat, group, RLS, or moderation flows.
 - No full browser end-to-end session was completed in this task.
@@ -83,7 +85,7 @@ Supabase Performance Advisor reports 32 RLS init-plan warnings where `auth.uid()
 
 1. Complete CI and verify the latest Vercel Preview deployment reaches READY.
 2. Run the manual acceptance checklist in `docs/RELEASE_TEST_PLAN.md` with at least two disposable test accounts.
-3. Fix and test the sender-edit/undelete gap with a new reviewed migration.
+3. Run two-account behavioral tests for the new migration 036: symmetric block filtering in both RPCs, sender content-edit rejection, one-time soft-delete acceptance, and undelete rejection.
 4. Verify the private schema is not exposed through PostgREST and review all SECURITY DEFINER functions.
 5. Enable leaked-password protection and set up verified custom SMTP; test real email delivery.
 6. Implement secure account deletion and storage cleanup.
