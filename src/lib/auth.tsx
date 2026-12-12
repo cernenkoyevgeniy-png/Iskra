@@ -96,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Сессия есть, но мы показываем форму установки нового пароля
         // вместо перехода в приложение.
         if (event === 'PASSWORD_RECOVERY') {
+          profileRequestId.current += 1;
           setRecovery(true);
           setSession(newSession);
           setUser(newSession?.user ?? null);
