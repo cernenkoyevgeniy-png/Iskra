@@ -10,7 +10,7 @@ This is an isolated working branch based on `main`. All code changes described h
 - Database-side rate-limit migration 033: 12 direct messages/minute, 20 group messages/minute, 5 reports/hour; stores activity metadata only.
 - Privacy migration 034: masks internal profile privacy toggles for other viewers; the SECURITY DEFINER lookup also enforces hidden-profile and block rules.
 - Moderation migration 035: locks report rows during decisions, clears stale resolution timestamps when reopened, bounds notes, and hardens the SECURITY DEFINER RPC.
-- CI workflow covers `npm test`, TypeScript typecheck, ESLint, production dependency audit, and production build.
+- CI workflow covers `npm test`, TypeScript typecheck, ESLint, production dependency audit, and production build; `workflow_dispatch` now enables manual runs from GitHub Actions.
 - Vulnerable transitive `ws` dependency pinned to patched `8.23.1`.
 - Profile-load failure screen includes retry and sign-out instead of an indefinite spinner.
 - Auth state uses request sequencing to avoid stale session/profile results after account changes.
@@ -73,10 +73,10 @@ Supabase Performance Advisor reports 32 RLS init-plan warnings where `auth.uid()
 
 ## Verification status
 
-- Full CI passed on code commit `54550c9`: unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully. Security migration commit `fc4a0d8` has a new CI run in progress; do not claim it passed until GitHub reports success.
+- Full CI passed on workflow commit `8370521` (run 124): unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully. The documentation-only follow-up commit `230713e` has CI run 125 queued at the time of this update.
 - Migration `036_fix_blocked_rpc_and_dm_immutability` is recorded in the isolated test project's migration history. Read-only privilege verification confirms `list_conversations()` and `list_my_matches()` are executable by `authenticated` but not `anon`; the trigger function is not directly executable by either `anon` or `authenticated`.
 - The isolated test project currently has only one Auth user, so two-account behavior tests for block filtering and DM update rejection could not be run. The fixes are applied but not yet fully behaviorally verified.
-- Vercel's Git commit status remained pending at the last check, and the Vercel deployment API then returned 403. Do not treat the latest preview as READY until its deployment is independently confirmed.
+- GitHub Pages preview deployment run 22 failed in its `deploy` job even though the `build` job and Pages artifact upload succeeded. GitHub returned no deploy-job steps/log URL, so the exact environment/configuration cause is not yet observable through the connected read-only API. Run 23 for the latest docs commit is queued. Do not treat the preview as READY until a deployment completes successfully.
 - The six existing automated tests cover only message normalization. They do not prove signup, chat, group, RLS, or moderation flows.
 - No full browser end-to-end session was completed in this task.
 - No production database changes or merges were performed.
