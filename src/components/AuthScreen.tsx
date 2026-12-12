@@ -186,7 +186,7 @@ export default function AuthScreen() {
                 icon={<Mail className="h-4 w-4" />}
                 label="Код из письма"
                 value={otp}
-                onChange={(v) => { setOtp(v.replace(/\\s/g, '')); reset(); }}
+                onChange={(v) => { setOtp(v.replace(/\s/g, '')); reset(); }}
                 placeholder="Введи код из письма"
                 autoComplete="one-time-code"
               />
