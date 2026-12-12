@@ -6,7 +6,7 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 
 - Use only fictional profiles and test email accounts. Do not enter real students' personal data.
 - Do not use the production app or production database.
-- Do not apply migrations 032–035 to any database until the staging project is confirmed and the migration review is complete.
+- Use only the isolated Supabase test project; migrations 032–036 are recorded there. Never apply them to production.
 - Capture the exact screen, expected result, actual result, and timestamp for each failure. Never share passwords, OTP codes, access tokens, or service keys.
 
 ## P0 — account access and session safety
@@ -77,7 +77,7 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 
 ## Release blockers not settled by this code branch
 
-- Migrations 032–035 are staged in Git only; they have not been applied to a verified staging database.
+- Migrations 032–036 are recorded in the isolated Supabase test project's migration history; production was not modified.
 - The private schema must be excluded from Supabase's exposed API schemas; its dashboard setting was not conclusively confirmed by read-only metadata checks.
 - Behaviorally retest migration 036 with two disposable accounts: symmetric block filtering in both RPCs, sender content-edit rejection, one-time soft-delete acceptance, and undelete rejection.
 - A secure account-deletion path is not implemented. Do not launch until users can request and complete deletion safely.
@@ -89,8 +89,8 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 
 | Area | Result | Evidence / issue |
 |---|---|---|
-| CI | PASS on latest workflow commit `8370521` (run 124) | Tests, typecheck, lint, dependency audit and production build all succeeded |
-| Preview deployment | Not confirmed | Latest Vercel status was pending; Vercel API later returned 403 |
+| CI | PASS on latest branch commit `f52548b` (run 128) | Tests, typecheck, lint, dependency audit and production build all succeeded |
+| Preview deployment | PASS | Vercel preview for `f52548b` is READY; HTTP 200 at `https://iskra-audit-preview-git-iskra-audit-fixes-iskra15.vercel.app/`. GitHub Pages deploy remains failing and is not the active preview host. |
 | Auth / email delivery | Not yet manually verified | OTP UI path updated; production delivery still requires SMTP and a real disposable-account test |
 | RLS / RPC / migrations | Migration 036 applied to isolated test project; behavioral tests outstanding | m001–m036 recorded on test project; production not touched |
 | DM / groups / moderation | Not yet end-to-end tested | Use two or more disposable test accounts |
