@@ -22,6 +22,7 @@ This is an isolated working branch based on `main`. All code changes described h
 - Sign-in and password-reset emails are trimmed.
 - Message length validation counts Unicode code points; regression coverage includes emoji at the 4,000-character boundary.
 - Group realtime handling avoids fetching the member list for every incoming message.
+- Blocked-user list now reads only the caller's own block rows instead of joining `profiles`, for which `authenticated` has no direct SELECT privilege; errors are surfaced instead of being silently displayed as an empty list. Entries currently use shortened IDs until a privacy-safe display-name RPC is added.
 
 ## Database verification — isolated test project only
 
@@ -72,8 +73,8 @@ Supabase Performance Advisor reports 32 RLS init-plan warnings where `auth.uid()
 
 ## Verification status
 
-- A prior full CI run on commit `7e173a6` passed. The newer OTP-flow and duplicate-signup commits require their own CI completion.
-- Latest branch commits are automatically building in Vercel Preview; do not treat a BUILDING deployment as usable or READY.
+- Full CI passed on code commit `54550c9`: unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully. Subsequent commits in this sequence changed only documentation.
+- Vercel's Git commit status remained pending at the last check, and the Vercel deployment API then returned 403. Do not treat the latest preview as READY until its deployment is independently confirmed.
 - The six existing automated tests cover only message normalization. They do not prove signup, chat, group, RLS, or moderation flows.
 - No full browser end-to-end session was completed in this task.
 - No production database changes or merges were performed.
