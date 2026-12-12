@@ -102,6 +102,11 @@ export default function AuthScreen() {
         });
         if (err) throw err;
         if (!data.user) throw new Error('Не удалось создать аккаунт');
+        if (data.user.identities?.length === 0) {
+          setInfo('Не удалось начать подтверждение для этого адреса. Попробуй войти или восстановить пароль.');
+          setMode('signin');
+          return;
+        }
         setInfo('Аккаунт создан. Введи код из письма, чтобы подтвердить email.');
         setOtp('');
         setMode('verify');
