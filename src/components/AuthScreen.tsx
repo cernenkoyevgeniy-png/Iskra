@@ -13,10 +13,32 @@ export default function AuthScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [canResendConfirmation, setCanResendConfirmation] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const reset = () => {
     setError(null);
     setInfo(null);
+    setCanResendConfirmation(false);
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!supabaseConfigured || !email.trim()) return;
+    setError(null);
+    setResending(true);
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: window.location.origin },
+      });
+      if (resendError) throw resendError;
+      setInfo('Запрос на повторное письмо отправлен. Проверь входящие и папку «Спам».');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось повторно отправить письмо');
+    } finally {
+      setResending(false);
+    }
   };
 
   const validateNickname = (nick: string) => {
@@ -59,13 +81,17 @@ export default function AuthScreen() {
         if (nickAvailable !== true) throw new Error('Не удалось проверить доступность никнейма. Попробуй ещё раз.');
 
         const { data, error: err } = await supabase.auth.signUp({
-          email,
+          email: email.trim(),
           password,
-          options: { data: { nickname: normalizedNickname } },
+          options: {
+            data: { nickname: normalizedNickname },
+            emailRedirectTo: window.location.origin,
+          },
         });
         if (err) throw err;
         if (!data.user) throw new Error('Не удалось создать аккаунт');
-        setInfo('Аккаунт создан. Проверь почту для подтверждения, затем войди.');
+        setInfo('Аккаунт создан. Проверь почту для подтверждения, затем войди. Если письма нет, запроси повторную отправку.');
+        setCanResendConfirmation(true);
         setMode('signin');
         return;
       }
@@ -161,7 +187,17 @@ export default function AuthScreen() {
             )}
             {info && (
               <div className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-2.5 text-sm text-emerald-200">
-                {info}
+                <p>{info}</p>
+                {canResendConfirmation && (
+                  <button
+                    type="button"
+                    onClick={() => void handleResendConfirmation()}
+                    disabled={resending || !email.trim()}
+                    className="mt-2 font-semibold underline decoration-emerald-300/50 underline-offset-4 disabled:opacity-50"
+                  >
+                    {resending ? 'Отправляем...' : 'Отправить письмо ещё раз'}
+                  </button>
+                )}
               </div>
             )}
 
