@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseConfigured } from '@/lib/supabase';
 import SparkMark from '@/components/SparkMark';
 import { Loader2, AlertCircle, Mail, Lock, User, ArrowRight, ArrowLeft } from 'lucide-react';
 
@@ -29,6 +29,10 @@ export default function AuthScreen() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!supabaseConfigured) {
+      setError('Сервер авторизации не подключён. Для входа и регистрации нужно настроить Supabase в проекте Vercel.');
+      return;
+    }
     reset();
     setLoading(true);
     try {
@@ -110,6 +114,13 @@ export default function AuthScreen() {
         <div className="glass rounded-3xl p-7 shadow-2xl">
           <h2 className="font-display text-xl font-bold">{title}</h2>
 
+          {!supabaseConfigured && (
+            <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-3 text-sm text-amber-100">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>Предварительный просмотр: интерфейс доступен, но вход и регистрация пока отключены — сервер Supabase не подключён.</span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             {mode === 'signup' && (
               <Field
@@ -156,7 +167,7 @@ export default function AuthScreen() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !supabaseConfigured}
               className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-spark-500 via-rose-500 to-ember-500 px-6 py-3.5 text-base font-semibold text-white shadow-xl shadow-spark-500/30 transition-transform duration-300 hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70"
             >
               <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
