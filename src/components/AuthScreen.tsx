@@ -64,7 +64,7 @@ export default function AuthScreen() {
         const { error: verifyError } = await supabase.auth.verifyOtp({
           email: email.trim(),
           token: otp.trim(),
-          type: 'signup',
+          type: 'email',
         });
         if (verifyError) throw verifyError;
         setInfo('Email подтверждён. Аккаунт готов к использованию.');
@@ -190,6 +190,16 @@ export default function AuthScreen() {
                 placeholder="Введи код из письма"
                 autoComplete="one-time-code"
               />
+            )}
+            {mode === 'verify' && (
+              <button
+                type="button"
+                onClick={() => void handleResendConfirmation()}
+                disabled={resending || !email.trim() || !supabaseConfigured}
+                className="text-sm font-semibold text-white/65 underline decoration-white/30 underline-offset-4 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {resending ? 'Отправляем новый код...' : 'Отправить новый код на почту'}
+              </button>
             )}
             {mode !== 'reset' && mode !== 'verify' && (
               <Field
