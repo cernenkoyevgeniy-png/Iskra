@@ -36,20 +36,20 @@ Checks performed:
 
 ## Findings still requiring work
 
-### P1 — sender can edit or restore an existing DM
+### P1 — DM immutability fix requires behavioral verification
 
-The current `enforce_dm_update_rules` trigger prevents the recipient from changing message body/deletion state and prevents participant changes, but does not stop the sender from changing the body of an existing message or clearing `deleted_at`. The current UI does not expose editing, but a direct authenticated API request may be able to do so under the sender's UPDATE policy.
+The audit identified that a sender could potentially edit an existing message or restore a deleted message through a direct authenticated API request, despite the UI not exposing message editing.
 
-Fix added in migration `20261212170000_036_fix_blocked_rpc_and_dm_immutability_sql.sql`: sender updates are restricted to a one-time soft-delete transition (body becomes an empty string and `deleted_at` becomes non-null); existing deleted messages cannot be edited or restored; recipients can only move `read_at` from null to a timestamp; participants and `created_at` are immutable. The migration was applied to the isolated test project only. A two-account behavioral test is still required before release.
+Migration `20261212170000_036_fix_blocked_rpc_and_dm_immutability_sql.sql` was added and applied to the isolated test project. It restricts sender updates to a one-time soft-delete transition (body becomes empty and `deleted_at` becomes non-null); deleted messages cannot be edited or restored; recipients can only move `read_at` from null to a timestamp; participants and `created_at` are immutable. The intended fix is present, but a two-account behavioral test remains a release gate; do not describe the behavior as fully verified yet.
 
-### P1 — SECURITY DEFINER list RPCs do not apply blocks consistently
+### P1 — symmetric block-filter fix requires behavioral verification
 
-Read-only review of the test project's function definitions found two additional privacy gaps:
+Read-only review of the test project's function definitions found two privacy gaps, which have a migration fix but still need two-account behavioral verification:
 
 - `public.list_conversations()` runs as SECURITY DEFINER and its final filter checks only blocks where the other user blocked the current user. It does not symmetrically filter rows where the current user blocked the other user. Because it returns the last message body and peer nickname, it can disclose a conversation preview after the current user has blocked that peer, even though table RLS hides the underlying messages.
 - `public.list_my_matches()` runs as SECURITY DEFINER and returns match profile details without a block filter. A match can therefore continue exposing the other user's nickname, avatar, bio and interests after a block.
 
-Fix added in migration `20261212170000_036_fix_blocked_rpc_and_dm_immutability_sql.sql`: both `list_conversations()` and `list_my_matches()` now exclude a peer if either side has blocked the other, and reject unauthenticated calls. The migration was applied to the isolated test project only. Direct two-account RPC tests remain outstanding.
+Migration `20261212170000_036_fix_blocked_rpc_and_dm_immutability_sql.sql` updates both `list_conversations()` and `list_my_matches()` to exclude a peer if either side has blocked the other and reject unauthenticated calls. It was applied to the isolated test project only. Direct two-account RPC tests remain outstanding, so the fix is not yet behaviorally verified.
 
 ### P1 — account deletion missing
 
@@ -73,17 +73,17 @@ Supabase Performance Advisor reports 32 RLS init-plan warnings where `auth.uid()
 
 ## Verification status
 
-- Full CI passed on latest branch commit `214a756` (run 131): unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully. The Vercel preview for this commit is READY and its root URL returned HTTP 200.
+- Full CI passed on branch commit `dfabcc9` (run 133): unit tests, TypeScript typecheck, ESLint, production dependency audit, and production build all completed successfully. The Vercel preview for this commit is READY.
 - Migration `036_fix_blocked_rpc_and_dm_immutability` is recorded in the isolated test project's migration history. Read-only privilege verification confirms `list_conversations()` and `list_my_matches()` are executable by `authenticated` but not `anon`; the trigger function is not directly executable by either `anon` or `authenticated`.
 - The isolated test project currently has only one Auth user, so two-account behavior tests for block filtering and DM update rejection could not be run. The fixes are applied but not yet fully behaviorally verified.
-- Vercel preview deployment for latest branch commit `214a756` is READY: `https://iskra-audit-preview-git-iskra-audit-fixes-iskra15.vercel.app/`; an HTTP GET returned 200 and the page served the Iskra HTML shell. GitHub Pages runs 22 and 24 still fail in the deploy job after successful build/artifact upload; GitHub exposes no deploy-job steps/log URL, so the cause remains unconfirmed. GitHub Pages is not the active preview host; use the verified Vercel preview for manual acceptance.
+- Vercel preview deployment for latest branch commit `dfabcc9` is READY: `https://iskra-audit-preview-git-iskra-audit-fixes-iskra15.vercel.app/`; an HTTP GET returned 200 and the page served the Iskra HTML shell. GitHub Pages runs 22 and 24 still fail in the deploy job after successful build/artifact upload; GitHub exposes no deploy-job steps/log URL, so the cause remains unconfirmed. GitHub Pages is not the active preview host; use the verified Vercel preview for manual acceptance.
 - The six existing automated tests cover only message normalization. They do not prove signup, chat, group, RLS, or moderation flows.
 - No full browser end-to-end session was completed in this task.
 - No production database changes or merges were performed.
 
 ## Required before release
 
-1. CI and Vercel Preview are currently verified for `f52548b` (run 128 success; Vercel READY and HTTP 200). Recheck after any further code changes.
+1. CI and Vercel Preview are verified for `dfabcc9` (CI run 133 success; Vercel READY). Recheck after any further code changes.
 2. Run the manual acceptance checklist in `docs/RELEASE_TEST_PLAN.md` with at least two disposable test accounts.
 3. Run two-account behavioral tests for the new migration 036: symmetric block filtering in both RPCs, sender content-edit rejection, one-time soft-delete acceptance, and undelete rejection.
 4. Verify the private schema is not exposed through PostgREST and review all SECURITY DEFINER functions.
