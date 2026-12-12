@@ -14,13 +14,11 @@ export default function AuthScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [canResendConfirmation, setCanResendConfirmation] = useState(false);
   const [resending, setResending] = useState(false);
 
   const reset = () => {
     setError(null);
     setInfo(null);
-    setCanResendConfirmation(false);
   };
 
   const handleResendConfirmation = async () => {
@@ -104,9 +102,9 @@ export default function AuthScreen() {
         });
         if (err) throw err;
         if (!data.user) throw new Error('Не удалось создать аккаунт');
-        setInfo('Аккаунт создан. Проверь почту для подтверждения, затем войди. Если письма нет, запроси повторную отправку.');
-        setCanResendConfirmation(true);
-        setMode('signin');
+        setInfo('Аккаунт создан. Введи код из письма, чтобы подтвердить email.');
+        setOtp('');
+        setMode('verify');
         return;
       }
 
@@ -153,6 +151,11 @@ export default function AuthScreen() {
 
         <div className="glass rounded-3xl p-7 shadow-2xl">
           <h2 className="font-display text-xl font-bold">{title}</h2>
+          {mode === 'verify' && (
+            <p className="mt-2 text-sm leading-6 text-white/55">
+              Введи одноразовый код из письма. Если письмо не пришло, проверь адрес и запроси новый код ниже.
+            </p>
+          )}
 
           {!supabaseConfigured && (
             <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-3 text-sm text-amber-100">
@@ -222,16 +225,6 @@ export default function AuthScreen() {
             {info && (
               <div className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-2.5 text-sm text-emerald-200">
                 <p>{info}</p>
-                {canResendConfirmation && (
-                  <button
-                    type="button"
-                    onClick={() => void handleResendConfirmation()}
-                    disabled={resending || !email.trim()}
-                    className="mt-2 font-semibold underline decoration-emerald-300/50 underline-offset-4 disabled:opacity-50"
-                  >
-                    {resending ? 'Отправляем...' : 'Отправить письмо ещё раз'}
-                  </button>
-                )}
               </div>
             )}
 
@@ -248,35 +241,46 @@ export default function AuthScreen() {
 
           <div className="mt-6 space-y-2 text-center text-sm">
             {mode === 'signin' && (
-              <button
-                onClick={() => { setMode('verify'); reset(); }}
-                className="block w-full text-white/65 transition-colors hover:text-white"
-              >
-                Есть код из письма? Подтвердить email
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => { setMode('verify'); reset(); }}
+                  className="block w-full text-white/65 transition-colors hover:text-white"
+                >
+                  Есть код из письма? Подтвердить email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setMode('signup'); reset(); }}
+                  className="block w-full text-white/65 transition-colors hover:text-white"
+                >
+                  Нет аккаунта? Зарегистрироваться
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setMode('reset'); reset(); }}
+                  className="block w-full text-white/45 transition-colors hover:text-white/70"
+                >
+                  Забыли пароль?
+                </button>
+              </>
             )}
-            {mode !== 'signin' && (
+            {mode === 'signup' && (
               <button
+                type="button"
                 onClick={() => { setMode('signin'); reset(); }}
                 className="inline-flex items-center gap-1.5 text-white/65 transition-colors hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> Уже есть аккаунт? Войти
               </button>
             )}
-            {mode !== 'signup' && (
+            {(mode === 'verify' || mode === 'reset') && (
               <button
-                onClick={() => { setMode('signup'); reset(); }}
-                className="block w-full text-white/65 transition-colors hover:text-white"
+                type="button"
+                onClick={() => { setMode('signin'); reset(); }}
+                className="inline-flex items-center gap-1.5 text-white/65 transition-colors hover:text-white"
               >
-                Нет аккаунта? Зарегистрироваться
-              </button>
-            )}
-            {mode !== 'reset' && (
-              <button
-                onClick={() => { setMode('reset'); reset(); }}
-                className="block w-full text-white/45 transition-colors hover:text-white/70"
-              >
-                Забыли пароль?
+                <ArrowLeft className="h-3.5 w-3.5" /> Вернуться ко входу
               </button>
             )}
           </div>
