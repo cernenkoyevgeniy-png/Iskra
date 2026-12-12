@@ -345,6 +345,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
 
   const load = async () => {
     setLoading(true);
+    setErr(null);
     try {
       const [msgs, mems] = await Promise.all([fetchGroupMessages(group.id), listGroupMembers(group.id)]);
       const memMap = new Map(mems.map((m) => [m.user_id, m.nickname]));
