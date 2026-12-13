@@ -86,9 +86,14 @@ export async function isBlocked(userId: string): Promise<boolean> {
 }
 
 export async function reportUser(reportedId: string, reason: string) {
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!user) throw new Error('Не авторизован');
+  if (user.id === reportedId) throw new Error('Нельзя пожаловаться на собственный профиль');
+
   const { error } = await supabase
     .from('reports')
-    .insert({ reported_id: reportedId, reason });
+    .insert({ reporter_id: user.id, reported_id: reportedId, reason });
   if (error) throw error;
 }
 
