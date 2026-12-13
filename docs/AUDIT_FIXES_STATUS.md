@@ -8,7 +8,7 @@
 - Проверялась подключённая тестовая Supabase `exvtakhkwvfqhdsuajzk` (EU West / Ireland).
 - `main`, production-приложение и production Supabase не изменялись.
 - Миграции 037–041 применены только к тестовой базе.
-- Edge Function `delete-account` развёрнута только в тестовом проекте, JWT verification включена.
+- Edge Function `delete-account` развёрнута только в тестовом проекте (ACTIVE, version 2), JWT verification включена; CORS ограничен Preview/localhost и переменной APP_ALLOWED_ORIGINS.
 - Публичный запуск всё ещё запрещён внутренним release-gate.
 
 ## Что добавлено в этом этапе
@@ -33,7 +33,7 @@
 - запрет редактирования и восстановления удалённого DM, при разрешённом однократном soft-delete;
 - отсутствие временных тестовых записей после отката.
 
-Для удаления аккаунта отдельно проверено, что FK rate-limit таблицы с ON DELETE CASCADE установлен, а Edge Function имеет статус ACTIVE и verify_jwt=true. Само удаление выделенного test user через UI/HTTP ещё не выполнялось, поэтому полное end-to-end удаление пока не сертифицировано.
+Для удаления аккаунта отдельно проверено, что FK rate-limit таблицы с ON DELETE CASCADE установлен, а Edge Function имеет статус ACTIVE и verify_jwt=true. Само удаление выделенного test user через UI/HTTP ещё не выполнялось, поэтому полное end-to-end удаление пока не сертифицировано. При удалении каскадно удаляются связанные DM, группы, жалобы и пользовательские данные; перед production требуется утвердить политику хранения доказательств и журналов модерации.
 
 ## Интеграционные тесты
 
@@ -49,8 +49,8 @@
 
 1. **Удаление аккаунта:** реализация добавлена и Edge Function развёрнута в тестовом проекте. Нужно провести безопасный E2E-тест на выделенном disposable аккаунте. Требуется также утвердить правила сохранения/удаления журналов жалоб, чтобы не потерять законно необходимые записи.
 2. **SMTP:** подключённый Resend workspace не содержит sender domains. SMTP конфигурация Supabase и реальная доставка OTP/reset не подтверждены. Нужен домен, которым владелец проекта вправе управлять, verified DNS и настройка SMTP в Supabase Auth.
-3. **Leaked Password Protection:** Supabase Advisor продолжает показывать, что защита от скомпрометированных паролей выключена. Доступным SQL/MCP-инструментом настройку Auth изменить нельзя; требуется включить её в Auth settings Supabase Dashboard и повторно проверить Advisor. По документации Supabase функция доступна на Pro Plan и выше.
-4. **PostgREST/private schema:** SQL показывает, что `anon` не имеет USAGE на схему `private`, но `authenticated` имеет USAGE. Настройка exposed schemas PostgREST не читается через доступные SQL-метаданные (GUC вернул NULL). Поэтому нельзя утверждать, что схема точно не опубликована. Нужно проверить Dashboard → API → Exposed schemas: `private` там быть не должно. Если она включена, функции private могут стать доступны напрямую, поскольку часть helper-функций имеет EXECUTE для authenticated.
+3. **Leaked Password Protection:** Supabase Advisor продолжает показывать, что защита от скомпрометированных паролей выключена. Организация тестового проекта сейчас на плане Free; Supabase документирует эту функцию как доступную на Pro Plan и выше. В текущем тарифе включить её нельзя. Не повышать тариф автоматически; владелец проекта должен решить вопрос тарифа, затем включить настройку в Auth settings и повторно проверить Advisor.
+4. **PostgREST/private schema:** SQL показывает, что `anon` и `authenticator` не имеют USAGE на `private`, но `authenticated` имеет USAGE. Настройка exposed schemas PostgREST не читается через доступные SQL-метаданные (GUC вернул NULL). Поэтому нельзя утверждать, что схема точно не опубликована. Нужно проверить Dashboard → API → Exposed schemas: `private` там быть не должно. Если она включена, часть helper-функций private может стать доступна напрямую, поскольку у authenticated есть USAGE и EXECUTE на некоторых helper-функциях.
 5. **Браузерная приёмка:** ещё нужна ручная проверка двумя отдельными браузерными сессиями. Она должна включать регистрацию/OTP, вход, смену аккаунта, DM/group, block/unblock, Match, жалобы, удаление аккаунта.
 6. **SMTP/доставка:** Resend sender-domain list вернул пустой список; письмо не отправлялось, delivery не подтверждён.
 7. **Модерация и право:** проект регламента и юридический чек-лист подготовлены, но не утверждены ответственным взрослым, оператором и юристом.
@@ -68,9 +68,13 @@
 ## CI / Preview
 
 Последний code commit на момент проверки: `956a2251ce6872c0cf5e1f07b0b572400d7ef59b`.
-- CI run 173 был в процессе выполнения на момент обновления этого документа.
-- Vercel Preview на этом commit имел статус READY.
+- CI run 173 для commit `956a225` завершился SUCCESS: unit tests, TypeScript, ESLint, production dependency audit и production build прошли. Дополнительный staging-integration job был SKIPPED, потому что repository variable и отдельные тестовые Secrets ещё не заданы.
+- Vercel Preview на этом commit имел статус READY: https://iskra-audit-preview-git-iskra-audit-fixes-iskra15.vercel.app/.
 - GitHub Pages — отдельная публикационная цель; предыдущие runs завершались ошибкой на deploy после успешной сборки. Активным Preview остаётся Vercel.
+
+## Тариф Supabase
+
+Connected test organization `doyxzesuigjksqlxnmol` имеет план `free`. Supabase docs указывают, что Leaked Password Protection доступна на Pro Plan и выше. См. https://supabase.com/docs/guides/auth/password-security. Это настройка проекта/тарифа, а не исправление кода.
 
 ## Документы
 
