@@ -85,7 +85,7 @@ export default function AuthScreen() {
         const normalizedNickname = nickname.trim();
         const nickErr = validateNickname(normalizedNickname);
         if (nickErr) throw new Error(nickErr);
-        if (password.length < 6) throw new Error('Пароль должен быть не короче 6 символов');
+        if (password.length < 8) throw new Error('Пароль должен быть не короче 8 символов');
 
         const { data: nickAvailable, error: nickCheckError } = await supabase.rpc('check_nickname_available', {
           p_nickname: normalizedNickname,
@@ -218,7 +218,7 @@ export default function AuthScreen() {
                 type="password"
                 value={password}
                 onChange={(v) => { setPassword(v); reset(); }}
-                placeholder="минимум 6 символов"
+                placeholder="минимум 8 символов"
                 autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
               />
             )}
