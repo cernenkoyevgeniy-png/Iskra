@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import SparkMark from '@/components/SparkMark';
-import { Loader2, AlertCircle, Mail, Lock, User, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Loader2, AlertCircle, Mail, Lock, User, ArrowRight, ArrowLeft, X } from 'lucide-react';
 
 type Mode = 'signin' | 'signup' | 'reset' | 'verify';
+
+const COMMUNITY_RULES_VERSION = '1.0';
 
 export default function AuthScreen() {
   const [mode, setMode] = useState<Mode>('signup');
@@ -11,6 +13,8 @@ export default function AuthScreen() {
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [nickname, setNickname] = useState('');
+  const [acceptedRules, setAcceptedRules] = useState(false);
+  const [showRules, setShowRules] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -50,6 +54,10 @@ export default function AuthScreen() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === 'signup' && !acceptedRules) {
+      setError('Чтобы создать аккаунт, нужно принять Правила сообщества Искры.');
+      return;
+    }
     if (!supabaseConfigured) {
       setError('Сервер авторизации не подключён. Для входа и регистрации нужно настроить Supabase в проекте Vercel.');
       return;
@@ -98,7 +106,10 @@ export default function AuthScreen() {
           email: email.trim(),
           password,
           options: {
-            data: { nickname: normalizedNickname },
+            data: {
+              nickname: normalizedNickname,
+              accepted_community_rules_version: COMMUNITY_RULES_VERSION,
+            },
             emailRedirectTo: window.location.origin,
           },
         });
@@ -223,6 +234,31 @@ export default function AuthScreen() {
               />
             )}
 
+            {mode === 'signup' && (
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3">
+                <label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-white/80">
+                  <input
+                    type="checkbox"
+                    checked={acceptedRules}
+                    onChange={(e) => { setAcceptedRules(e.target.checked); reset(); }}
+                    className="mt-1 h-4 w-4 shrink-0 accent-orange-500"
+                    required
+                  />
+                  <span>
+                    Я прочитал(а) и согласен(на) соблюдать{' '}
+                    <button
+                      type="button"
+                      onClick={() => setShowRules(true)}
+                      className="font-semibold text-orange-300 underline decoration-orange-300/50 underline-offset-4 hover:text-orange-200"
+                    >
+                      Правила сообщества Искры
+                    </button>.
+                  </span>
+                </label>
+                <p className="mt-2 pl-7 text-xs text-white/40">Без этой отметки регистрация невозможна.</p>
+              </div>
+            )}
+
             {error && (
               <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -237,7 +273,7 @@ export default function AuthScreen() {
 
             <button
               type="submit"
-              disabled={loading || !supabaseConfigured}
+              disabled={loading || !supabaseConfigured || (mode === 'signup' && !acceptedRules)}
               className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-spark-500 via-rose-500 to-ember-500 px-6 py-3.5 text-base font-semibold text-white shadow-xl shadow-spark-500/30 transition-transform duration-300 hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70"
             >
               <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
@@ -275,7 +311,7 @@ export default function AuthScreen() {
             {mode === 'signup' && (
               <button
                 type="button"
-                onClick={() => { setMode('signin'); reset(); }}
+                onClick={() => { setMode('signin'); setAcceptedRules(false); reset(); }}
                 className="inline-flex items-center gap-1.5 text-white/65 transition-colors hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> Уже есть аккаунт? Войти
@@ -292,6 +328,64 @@ export default function AuthScreen() {
             )}
           </div>
         </div>
+
+        {showRules && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            role="presentation"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setShowRules(false); }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="community-rules-title"
+              className="glass max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-orange-300">Искра · версия {COMMUNITY_RULES_VERSION}</p>
+                  <h2 id="community-rules-title" className="mt-2 font-display text-xl font-bold">Правила сообщества</h2>
+                </div>
+                <button type="button" onClick={() => setShowRules(false)} aria-label="Закрыть правила" className="rounded-full p-2 text-white/55 hover:bg-white/10 hover:text-white">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="mt-5 space-y-4 text-sm leading-6 text-white/75">
+                <p>Искра создана для безопасного общения и поиска друзей по интересам. Относись к другим участникам уважительно.</p>
+                <div>
+                  <h3 className="font-semibold text-white">1. Уважай других</h3>
+                  <p>Запрещены травля, унижение, угрозы, шантаж, преследование и повторные нежелательные контакты.</p>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-white">2. Береги личные данные</h3>
+                  <p>Не публикуй чужие адреса, телефоны, пароли, документы, местоположение, личную переписку и другие частные сведения без разрешения.</p>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-white">3. Не обманывай и не спамь</h3>
+                  <p>Запрещены мошенничество, фишинг, выдача себя за другого человека, массовые рекламные сообщения и попытки получить чужой доступ к аккаунтам или деньги обманом.</p>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-white">4. Соблюдай границы</h3>
+                  <p>Не выпрашивай у других личные или интимные материалы, не принуждай к общению и не пытайся обходить блокировки.</p>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-white">5. Не размещай опасный контент</h3>
+                  <p>Запрещены угрозы насилия, призывы причинить вред и материалы, распространение которых запрещено для несовершеннолетних.</p>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-white">6. Используй жалобы и блокировку</h3>
+                  <p>При нарушении правил пожалуйся на пользователя или заблокируй его. Не отвечай на угрозы и не пытайся самостоятельно разбираться с опасной ситуацией.</p>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-white">7. Модерация</h3>
+                  <p>За нарушения возможны предупреждение, временное ограничение функций или блокировка аккаунта. Серьёзные случаи могут быть переданы ответственному взрослому или компетентным органам в соответствии с законом.</p>
+                </div>
+                <p className="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-xs text-white/55">Продолжая регистрацию, ты подтверждаешь, что ознакомился(ась) с этими правилами и согласен(на) их соблюдать.</p>
+              </div>
+              <button type="button" onClick={() => setShowRules(false)} className="mt-6 w-full rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-3 text-sm font-semibold text-white">Понятно</button>
+            </section>
+          </div>
+        )}
 
         <p className="mt-6 text-center text-xs text-white/40">
           Без телефона · без школы · без геолокации
