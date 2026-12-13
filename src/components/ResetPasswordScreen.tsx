@@ -15,8 +15,8 @@ export default function ResetPasswordScreen() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (password.length < 6) {
-      setError('Пароль должен быть не короче 6 символов');
+    if (password.length < 8) {
+      setError('Пароль должен быть не короче 8 символов');
       return;
     }
     if (password !== confirm) {
@@ -74,7 +74,7 @@ export default function ResetPasswordScreen() {
                 type="password"
                 value={password}
                 onChange={(v) => setPassword(v)}
-                placeholder="минимум 6 символов"
+                placeholder="минимум 8 символов"
                 autoComplete="new-password"
               />
               <Field
