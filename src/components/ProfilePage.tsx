@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import {
-  updateProfile, checkNicknameTaken, listBlockedUsers, unblockUser,
+  updateProfile, checkNicknameTaken, listBlockedUsers, unblockUser, deleteOwnAccount,
   type BlockedUserSummary,
 } from '@/lib/profiles';
 import AvatarEditor from '@/components/AvatarEditor';
 import { INTEREST_CATEGORIES } from '@/lib/types';
 import {
   Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, School, Lock, Heart, MessageCircle,
+  Trash2, ShieldAlert,
 } from 'lucide-react';
 import Avatar from './Avatar';
 
@@ -29,6 +30,11 @@ export default function ProfilePage() {
   const [blockedLoading, setBlockedLoading] = useState(false);
   const [blockedError, setBlockedError] = useState<string | null>(null);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Синхронизируем локальные поля при обновлении профиля из БД (обновление аватара,
   // повторный вход и т. п.), чтобы форма не показывала устаревшие значения.
@@ -124,6 +130,30 @@ export default function ProfilePage() {
       setBlockedError(err instanceof Error ? err.message : 'Не удалось загрузить список блокировок');
     } finally {
       setBlockedLoading(false);
+    }
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDeleteError(null);
+    if (deleteConfirmation !== 'DELETE') {
+      setDeleteError('Введи DELETE, чтобы подтвердить удаление.');
+      return;
+    }
+    if (!deletePassword) {
+      setDeleteError('Введи текущий пароль аккаунта.');
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      await deleteOwnAccount(deletePassword);
+      // The local Supabase session is cleared by deleteOwnAccount. AuthProvider
+      // switches the app back to the signed-out screen.
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Не удалось удалить аккаунт');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -348,6 +378,32 @@ export default function ProfilePage() {
         )}
       </div>
 
+      <section className="mt-6 rounded-3xl border border-rose-500/25 bg-rose-500/[0.04] p-6">
+        <div className="flex items-start gap-3">
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" />
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-lg font-bold text-white">Удаление аккаунта</h2>
+            <p className="mt-2 text-sm leading-6 text-white/60">
+              Удаление необратимо. Будут удалены профиль, аватар, блокировки,
+              совпадения, переписки, жалобы и группы, созданные этим аккаунтом.
+              Сообщения и созданные группы могут исчезнуть из истории других участников.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError(null);
+                setDeletePassword('');
+                setDeleteConfirmation('');
+                setDeleteDialogOpen(true);
+              }}
+              className="mt-4 inline-flex items-center gap-2 rounded-full border border-rose-400/40 px-4 py-2.5 text-sm font-semibold text-rose-200 transition-colors hover:bg-rose-500/10"
+            >
+              <Trash2 className="h-4 w-4" /> Удалить мой аккаунт
+            </button>
+          </div>
+        </div>
+      </section>
+
       <button
         onClick={signOut}
         className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold text-white/80 transition-colors hover:bg-white/5 hover:text-white"
@@ -358,6 +414,79 @@ export default function ProfilePage() {
       <p className="mt-8 text-xs text-white/35">
         Правила сообщества: будь дружелюбным, без оскорблений и спама. Нарушения модерируются по жалобам.
       </p>
+
+      {deleteDialogOpen && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => !deleting && setDeleteDialogOpen(false)}
+        >
+          <form
+            onSubmit={handleDeleteAccount}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-md rounded-3xl border border-rose-500/25 bg-ink-900 p-6 shadow-2xl"
+          >
+            <div className="flex items-start gap-3">
+              <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-rose-300" />
+              <div>
+                <h2 className="font-display text-xl font-bold">Подтверди удаление</h2>
+                <p className="mt-1 text-sm text-white/55">Аккаунт {user.email ?? ''} будет удалён без возможности восстановления.</p>
+              </div>
+            </div>
+
+            <label className="mt-5 block">
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Текущий пароль</span>
+              <input
+                type="password"
+                value={deletePassword}
+                onChange={(event) => setDeletePassword(event.target.value)}
+                autoComplete="current-password"
+                required
+                disabled={deleting}
+                className="w-full rounded-xl border border-white/10 bg-ink-950 px-3.5 py-3 text-sm text-white outline-none focus:border-rose-400/60 disabled:opacity-60"
+                placeholder="Введи пароль аккаунта"
+              />
+            </label>
+
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Напиши DELETE для подтверждения</span>
+              <input
+                value={deleteConfirmation}
+                onChange={(event) => setDeleteConfirmation(event.target.value)}
+                autoComplete="off"
+                required
+                disabled={deleting}
+                className="w-full rounded-xl border border-white/10 bg-ink-950 px-3.5 py-3 text-sm text-white outline-none focus:border-rose-400/60 disabled:opacity-60"
+                placeholder="DELETE"
+              />
+            </label>
+
+            {deleteError && (
+              <p role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+                {deleteError}
+              </p>
+            )}
+
+            <div className="mt-6 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteDialogOpen(false)}
+                disabled={deleting}
+                className="flex-1 rounded-full border border-white/15 py-3 text-sm font-semibold text-white/75 disabled:opacity-50"
+              >
+                Отмена
+              </button>
+              <button
+                type="submit"
+                disabled={deleting || deleteConfirmation !== 'DELETE' || !deletePassword}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-rose-600 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                Удалить навсегда
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
