@@ -41,9 +41,14 @@ export async function updateProfile(
 }
 
 export async function blockUser(blockedId: string) {
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!user) throw new Error('Не авторизован');
+  if (user.id === blockedId) throw new Error('Нельзя заблокировать собственный аккаунт');
+
   const { error } = await supabase
     .from('blocks')
-    .insert({ blocked_id: blockedId });
+    .insert({ blocker_id: user.id, blocked_id: blockedId });
   if (error) throw error;
 }
 
