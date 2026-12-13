@@ -589,7 +589,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
 }
 
 function MembersPanel({
-  group, members, isAdmin, meId, onClose, onInvite, onRefresh,
+  group, members, isAdmin, meId, onClose, onInvite, onRefresh, onLeave,
 }: {
   group: Group;
   members: (GroupMemberLite & { nickname: string; avatar_url: string | null })[];
@@ -598,20 +598,48 @@ function MembersPanel({
   onClose: () => void;
   onInvite: () => void;
   onRefresh: () => void;
+  onLeave: () => void;
 }) {
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+
   const handleRemove = async (uid: string) => {
-    if (uid === meId) return;
-    await removeGroupMember(group.id, uid);
-    onRefresh();
+    if (uid === meId || busyAction) return;
+    setBusyAction(uid);
+    setActionError(null);
+    try {
+      await removeGroupMember(group.id, uid);
+      await onRefresh();
+    } catch (error) {
+      setActionError(getErrorMessage(error, 'Не удалось удалить участника.'));
+    } finally {
+      setBusyAction(null);
+    }
   };
   const handleToggleAdmin = async (uid: string, val: boolean) => {
-    await setGroupAdmin(group.id, uid, val);
-    onRefresh();
+    if (busyAction) return;
+    setBusyAction(uid);
+    setActionError(null);
+    try {
+      await setGroupAdmin(group.id, uid, val);
+      await onRefresh();
+    } catch (error) {
+      setActionError(getErrorMessage(error, 'Не удалось изменить права участника.'));
+    } finally {
+      setBusyAction(null);
+    }
   };
   const handleLeave = async () => {
-    await leaveGroup(group.id);
-    onClose();
-    window.location.reload();
+    if (busyAction) return;
+    setBusyAction('leave');
+    setActionError(null);
+    try {
+      await leaveGroup(group.id);
+      onLeave();
+    } catch (error) {
+      setActionError(getErrorMessage(error, 'Не удалось покинуть группу.'));
+      setBusyAction(null);
+    }
   };
 
   return (
