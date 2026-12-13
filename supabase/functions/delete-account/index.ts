@@ -1,0 +1,136 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+};
+
+const response = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: corsHeaders });
+
+const PAGE_SIZE = 100;
+const MAX_RECENT_AUTH_AGE_MS = 10 * 60 * 1000;
+
+async function listUserFiles(
+  admin: ReturnType<typeof createClient>,
+  prefix: string,
+): Promise<string[]> {
+  const files: string[] = [];
+  let offset = 0;
+
+  while (true) {
+    const { data, error } = await admin.storage
+      .from("avatars")
+      .list(prefix, { limit: PAGE_SIZE, offset, sortBy: { column: "name", order: "asc" } });
+
+    if (error) throw new Error("Не удалось получить список файлов аккаунта.");
+
+    const entries = data ?? [];
+    for (const entry of entries) {
+      if (!entry.name || entry.name === ".emptyFolderPlaceholder") continue;
+
+      // Storage list returns folders with a null id. Recurse so older nested
+      // avatar paths are cleaned up as well as the current flat avatar path.
+      if (entry.id === null) {
+        files.push(...await listUserFiles(admin, `${prefix}/${entry.name}`));
+      } else {
+        files.push(`${prefix}/${entry.name}`);
+      }
+    }
+
+    if (entries.length < PAGE_SIZE) break;
+    offset += entries.length;
+  }
+
+  return files;
+}
+
+async function removeUserFiles(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+): Promise<void> {
+  const paths = await listUserFiles(admin, userId);
+
+  for (let index = 0; index < paths.length; index += 100) {
+    const batch = paths.slice(index, index + 100);
+    const { error } = await admin.storage.from("avatars").remove(batch);
+    if (error) throw new Error("Не удалось удалить файлы аватара аккаунта.");
+  }
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  if (request.method !== "POST") {
+    return response(405, { error: "Метод не поддерживается." });
+  }
+
+  const authorization = request.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) {
+    return response(401, { error: "Требуется авторизация." });
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const publicKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  const secretKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY");
+
+  if (!supabaseUrl || !publicKey || !secretKey) {
+    console.error("delete-account: required Supabase environment variables are missing");
+    return response(500, { error: "Сервис удаления аккаунта пока не настроен." });
+  }
+
+  const userClient = createClient(supabaseUrl, publicKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const admin = createClient(supabaseUrl, secretKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  const user = userData.user;
+
+  if (userError || !user) {
+    return response(401, { error: "Сессия недействительна. Войди снова." });
+  }
+
+  // The client must re-enter the account password before invoking this endpoint.
+  // last_sign_in_at ensures that an old, unattended session cannot erase an account.
+  const lastSignInAt = user.last_sign_in_at ? Date.parse(user.last_sign_in_at) : Number.NaN;
+  if (!Number.isFinite(lastSignInAt) || Date.now() - lastSignInAt > MAX_RECENT_AUTH_AGE_MS) {
+    return response(403, { error: "Для удаления аккаунта войди в него заново и повтори запрос." });
+  }
+
+  try {
+    // This project currently has one user-owned Storage bucket. If new buckets
+    // are added later, extend this allowlist and test cleanup before release.
+    await removeUserFiles(admin, user.id);
+
+    // Avoid leaving a broken avatar URL if Auth deletion itself fails.
+    const { error: profileUpdateError } = await admin
+      .from("profiles")
+      .update({ avatar_url: null })
+      .eq("id", user.id);
+    if (profileUpdateError) {
+      throw new Error("Не удалось очистить ссылку на аватар.");
+    }
+
+    // Public rows and auth sessions cascade through the project's foreign keys.
+    // JWTs already issued to this user can remain cryptographically valid until
+    // expiry, so the client also clears its local session immediately on success.
+    const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
+    if (deleteError) throw new Error("Supabase не смог удалить аккаунт.");
+
+    return response(200, { deleted: true });
+  } catch (error) {
+    console.error("delete-account failed", error instanceof Error ? error.message : "unknown error");
+    return response(500, {
+      error: error instanceof Error ? error.message : "Не удалось удалить аккаунт.",
+    });
+  }
+});
