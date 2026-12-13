@@ -21,6 +21,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
   const [toast, setToast] = useState<string | null>(null);
   const [matches, setMatches] = useState<MyMatch[]>([]);
   const [matchesLoading, setMatchesLoading] = useState(false);
+  const [matchesError, setMatchesError] = useState<string | null>(null);
   const [matchPartner, setMatchPartner] = useState<MatchCard | null>(null);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const [profileFallback, setProfileFallback] = useState<Partial<{ nickname: string; avatar_url: string | null; bio: string; interests: string[]; school: string | null; grade: string | null }> | undefined>(undefined);
@@ -41,10 +42,11 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
 
   const loadMatches = async () => {
     setMatchesLoading(true);
+    setMatchesError(null);
     try {
       setMatches(await listMyMatches());
-    } catch {
-      setMatches([]);
+    } catch (error) {
+      setMatchesError(error instanceof Error ? error.message : 'Не удалось загрузить совпадения');
     } finally {
       setMatchesLoading(false);
     }
@@ -150,6 +152,8 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
         <MatchesView
           loading={matchesLoading}
           matches={matches}
+          error={matchesError}
+          onRetry={() => void loadMatches()}
           onOpenChat={onOpenChat}
           onOpenProfile={(m) => {
             setProfileUserId(m.id);
@@ -337,8 +341,15 @@ function CardsView({
 }
 
 function MatchesView({
-  loading, matches, onOpenChat, onOpenProfile,
-}: { loading: boolean; matches: MyMatch[]; onOpenChat: (id: string) => void; onOpenProfile: (m: MyMatch) => void }) {
+  loading, matches, error, onRetry, onOpenChat, onOpenProfile,
+}: {
+  loading: boolean;
+  matches: MyMatch[];
+  error: string | null;
+  onRetry: () => void;
+  onOpenChat: (id: string) => void;
+  onOpenProfile: (m: MyMatch) => void;
+}) {
   if (loading) {
     return (
       <div className="mt-10 flex justify-center">
@@ -347,20 +358,25 @@ function MatchesView({
     );
   }
 
-  if (matches.length === 0) {
-    return (
-      <div className="mt-8 rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
-        <Heart className="mx-auto h-10 w-10 text-white/25" />
-        <p className="mt-3 font-display text-lg font-bold">Пока нет совпадений</p>
-        <p className="mt-1 text-sm text-white/55">
-          Отмечай «Хочу общаться» в карточках — когда оба выразят желание, вы появитесь здесь.
-        </p>
-      </div>
-    );
-  }
-
   return (
-    <div className="mt-6 grid gap-3 sm:grid-cols-2">
+    <div className="mt-6">
+      {error && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+          <span>{error}</span>
+          <button onClick={onRetry} className="shrink-0 rounded-full border border-rose-300/30 px-3 py-1 text-xs font-semibold">Повторить</button>
+        </div>
+      )}
+      {!error && matches.length === 0 && (
+        <div className="mt-8 rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
+          <Heart className="mx-auto h-10 w-10 text-white/25" />
+          <p className="mt-3 font-display text-lg font-bold">Пока нет совпадений</p>
+          <p className="mt-1 text-sm text-white/55">
+            Отмечай «Хочу общаться» в карточках — когда оба выразят желание, вы появитесь здесь.
+          </p>
+        </div>
+      )}
+      {!error && matches.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2">
       {matches.map((m) => (
         <div key={m.match_id} className="card-hover rounded-2xl border border-white/10 bg-ink-900/50 p-4">
           <div className="flex items-center gap-3">
@@ -403,6 +419,8 @@ function MatchesView({
           </div>
         </div>
       ))}
+        </div>
+      )}
     </div>
   );
 }
