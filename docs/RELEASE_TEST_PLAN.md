@@ -6,7 +6,7 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 
 - Use only fictional profiles and test email accounts. Do not enter real students' personal data.
 - Do not use the production app or production database.
-- Use only the isolated Supabase test project; migrations 032–036 are recorded there. Never apply them to production.
+- Use only the isolated Supabase test project; migrations through 040 are recorded there. Never apply them to production.
 - Capture the exact screen, expected result, actual result, and timestamp for each failure. Never share passwords, OTP codes, access tokens, or service keys.
 
 ## P0 — account access and session safety
@@ -75,11 +75,26 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 - [ ] Use slow network and refresh during loading. Expected: no stale account data or duplicate message creation.
 - [ ] Verify every action has visible loading, success, and error states.
 
+
+## Database behavior checks — 14 December 2026
+
+The following checks passed in the isolated Supabase test project using disposable test identities. Each check ran inside a transaction that was rolled back:
+
+- Private group creation, invitation, acceptance by the invited account, and group-message insertion.
+- Direct message visibility before blocking and RLS hiding after blocking.
+- Symmetric block filtering in `list_conversations()` and `list_my_matches()`.
+- `record_swipe()` rejection for a profile with `hidden_from_match=true`.
+- Report creation and user blocking with correct actor IDs.
+- DM edit rejection, one-time soft-delete acceptance, and undelete rejection.
+- No temporary test rows remained after rollback.
+
+These are database-level checks. They do not replace manual browser testing of registration, navigation, responsive layout, and complete user flows.
+
 ## Release blockers not settled by this code branch
 
-- Migrations 032–036 are recorded in the isolated Supabase test project's migration history; production was not modified.
+- Migrations through 040 are recorded in the isolated Supabase test project's migration history; production was not modified.
 - The private schema must be excluded from Supabase's exposed API schemas; its dashboard setting was not conclusively confirmed by read-only metadata checks.
-- Behaviorally retest migration 036 with two disposable accounts: symmetric block filtering in both RPCs, sender content-edit rejection, one-time soft-delete acceptance, and undelete rejection.
+- Transactional SQL checks for migration 036 passed: symmetric block filtering in both RPCs, sender content-edit rejection, one-time soft-delete acceptance, and undelete rejection. Manual browser/API acceptance with disposable accounts is still required.
 - A secure account-deletion path is not implemented. Do not launch until users can request and complete deletion safely.
 - Production email delivery requires a properly configured SMTP provider and verified sender domain.
 - Russian-user data residency and applicable personal-data / messaging-service obligations need a qualified legal review before a public launch.
@@ -89,10 +104,11 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 
 | Area | Result | Evidence / issue |
 |---|---|---|
-| CI | PASS on latest branch commit `f52548b` (run 128) | Tests, typecheck, lint, dependency audit and production build all succeeded |
-| Preview deployment | PASS | Vercel preview for `f52548b` is READY; HTTP 200 at `https://iskra-audit-preview-git-iskra-audit-fixes-iskra15.vercel.app/`. GitHub Pages deploy remains failing and is not the active preview host. |
-| Auth / email delivery | Not yet manually verified | OTP UI path updated; production delivery still requires SMTP and a real disposable-account test |
-| RLS / RPC / migrations | Migration 036 applied to isolated test project; behavioral tests outstanding | m001–m036 recorded on test project; production not touched |
-| DM / groups / moderation | Not yet end-to-end tested | Use two or more disposable test accounts |
-| Account deletion | Blocked | Secure server-side flow missing |
-| Public launch readiness | Blocked | Privacy RPC fixes, account deletion, SMTP, legal review and moderation gates |
+| CI | PASS for code commit `c212e79` (run 159) | Tests, typecheck, lint, production dependency audit and production build succeeded |
+| Vercel Preview | READY for code commit `c212e79` | Stable branch preview URL is listed below; deployment protection may require Vercel sign-in |
+| GitHub Pages | Build PASS; deploy FAIL | Separate GitHub Pages deploy job fails after artifact upload; it is not the active preview host |
+| Auth / email delivery | Not manually verified | Auth callback lock risk fixed in code; actual SMTP delivery still requires disposable-account verification |
+| RLS / RPC / migrations | Database behavior checks PASS in transactions | Migrations through 040 applied to isolated test project only; manual browser acceptance remains |
+| DM / groups / Match / block / reports | Database checks PASS | Full UI/E2E acceptance remains open |
+| Account deletion | Blocked | Secure deletion and Storage cleanup not implemented |
+| Public launch readiness | Blocked | Account deletion, SMTP, Auth hardening, private-schema exposure check, moderation and legal review remain |
