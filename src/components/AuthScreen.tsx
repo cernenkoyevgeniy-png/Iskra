@@ -56,7 +56,19 @@ export default function AuthScreen() {
         });
         if (err) throw err;
         if (!data.user) throw new Error('Не удалось создать аккаунт');
-        setInfo('Аккаунт создан. Проверь почту для подтверждения, затем войди.');
+        // Supabase возвращает сессию сразу, если подтверждение email отключено.
+        // AuthProvider подхватит сессию через onAuthStateChange и покажет мессенджер.
+        if (data.session) {
+          setInfo('Добро пожаловать в Искру!');
+          return;
+        }
+        // Подтверждение email включено в панели Supabase — пользователь не сможет
+        // войти, пока не подтвердит почту. Сообщаем, какую настройку менять.
+        setError(
+          'Аккаунт создан, но в панели Supabase включено подтверждение email. '
+          + 'Отключи его: Authentication → Providers → Email → "Confirm email" = OFF, '
+          + 'после этого вход будет сразу после регистрации.',
+        );
         setMode('signin');
         return;
       }
@@ -71,8 +83,14 @@ export default function AuthScreen() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Произошла ошибка';
-      // Подсказка про занятый никнейм
-      if (msg.toLowerCase().includes('nickname') || msg.toLowerCase().includes('duplicate')) {
+      // Подсказка про занятый никнейм (дубликат ловится и RPC-проверкой,
+      // и уникальным индексом в БД, который падает на триггере регистрации)
+      if (
+        msg.toLowerCase().includes('nickname')
+        || msg.toLowerCase().includes('duplicate')
+        || msg.toLowerCase().includes('database error saving new user')
+        || msg.toLowerCase().includes('profiles_nickname_lower_key')
+      ) {
         setError('Этот никнейм уже занят. Придумай другой.');
       } else {
         setError(msg);
