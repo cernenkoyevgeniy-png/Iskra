@@ -42,7 +42,10 @@ export default function UserProfileModal({
     (async () => {
       try {
         const full = await getProfileVisible(userId);
-        if (alive) setProfile(full);
+        if (alive) {
+          setProfile(full);
+          if (!full) setErr('Профиль недоступен: пользователь мог скрыть его или ограничить доступ.');
+        }
       } catch {
         if (alive) setErr('Не удалось загрузить профиль');
       } finally {
@@ -107,12 +110,15 @@ export default function UserProfileModal({
     }
   };
 
-  const nickname = profile?.nickname ?? fallback?.nickname ?? '...';
-  const avatarUrl = profile?.avatar_url ?? fallback?.avatar_url ?? null;
-  const bio = profile?.bio ?? fallback?.bio ?? '';
-  const interests = profile?.interests ?? fallback?.interests ?? [];
-  const school = profile?.school ?? fallback?.school ?? null;
-  const grade = profile?.grade ?? fallback?.grade ?? null;
+  // Cached card data is only a temporary placeholder while the server checks visibility.
+  // Never keep rendering it after the server denies access to the profile.
+  const allowFallback = loading;
+  const nickname = profile?.nickname ?? (allowFallback ? fallback?.nickname : null) ?? 'Профиль недоступен';
+  const avatarUrl = profile?.avatar_url ?? (allowFallback ? fallback?.avatar_url : null) ?? null;
+  const bio = profile?.bio ?? (allowFallback ? fallback?.bio : null) ?? '';
+  const interests = profile?.interests ?? (allowFallback ? fallback?.interests : null) ?? [];
+  const school = profile?.school ?? (allowFallback ? fallback?.school : null) ?? null;
+  const grade = profile?.grade ?? (allowFallback ? fallback?.grade : null) ?? null;
   const createdAt = profile?.created_at ?? '';
 
   return (
@@ -182,7 +188,7 @@ export default function UserProfileModal({
 
         {/* Actions */}
         <div className="mt-6 space-y-2">
-          {!isSelf && (
+          {!isSelf && profile && !loading && (
             <button
               onClick={() => onOpenChat(userId)}
               disabled={blocked}
@@ -192,7 +198,7 @@ export default function UserProfileModal({
             </button>
           )}
 
-          {showLike && !isSelf && !blocked && (
+          {showLike && !isSelf && !!profile && !loading && !blocked && (
             <button
               onClick={handleLike}
               disabled={liking}
@@ -203,7 +209,7 @@ export default function UserProfileModal({
             </button>
           )}
 
-          {!isSelf && (
+          {!isSelf && profile && !loading && (
             <>
               {!reportOpen ? (
                 <div className="flex gap-2">
