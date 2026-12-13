@@ -90,6 +90,39 @@ export async function isBlocked(userId: string): Promise<boolean> {
   return !!data;
 }
 
+/**
+ * Permanently deletes the currently authenticated account.
+ * Re-authenticates with the current password, then delegates privileged
+ * Storage/Auth cleanup to the JWT-protected delete-account Edge Function.
+ */
+export async function deleteOwnAccount(password: string): Promise<void> {
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError) throw userError;
+  if (!user?.email) throw new Error('Не удалось определить email аккаунта');
+
+  const { data: authData, error: reauthError } = await supabase.auth.signInWithPassword({
+    email: user.email,
+    password,
+  });
+  if (reauthError) throw new Error('Пароль неверный или повторный вход не удался');
+  if (!authData.user || authData.user.id !== user.id || !authData.session) {
+    throw new Error('Повторная авторизация не подтверждена');
+  }
+
+  const { data, error } = await supabase.functions.invoke('delete-account', {
+    headers: {
+      Authorization: `Bearer ${authData.session.access_token}`,
+    },
+  });
+  if (error) throw new Error(error.message || 'Не удалось удалить аккаунт');
+  if (data?.deleted !== true) throw new Error('Сервер не подтвердил удаление аккаунта');
+
+  // The Auth user is already deleted. Clear this browser's JWT locally;
+  // the server-side function has already removed all sessions via Auth deletion.
+  const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+  if (signOutError) throw signOutError;
+}
+
 export async function reportUser(reportedId: string, reason: string) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError) throw authError;
