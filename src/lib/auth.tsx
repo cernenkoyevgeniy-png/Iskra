@@ -89,42 +89,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
+    const pendingAuthTimers = new Set<ReturnType<typeof setTimeout>>();
+
     const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
       authStateChanged = true;
-      (async () => {
-        // PASSWORD_RECOVERY: пользователь кликнул по ссылке сброса пароля.
-        // Сессия есть, но мы показываем форму установки нового пароля
-        // вместо перехода в приложение.
-        if (event === 'PASSWORD_RECOVERY') {
-          profileRequestId.current += 1;
-          setRecovery(true);
-          setSession(newSession);
-          setUser(newSession?.user ?? null);
-          setLoading(false);
-          return;
-        }
+
+      // PASSWORD_RECOVERY only updates React state, so it is safe to handle
+      // synchronously in the auth callback.
+      if (event === 'PASSWORD_RECOVERY') {
+        profileRequestId.current += 1;
+        setRecovery(true);
         setSession(newSession);
         setUser(newSession?.user ?? null);
-        const uid = newSession?.user?.id;
-        try {
-          if (uid) {
-            await loadProfile(uid);
-          } else {
-            profileRequestId.current += 1;
+        setLoading(false);
+        return;
+      }
+
+      // Supabase auth callbacks run while its internal auth lock is held.
+      // Schedule Supabase RPC work after the callback returns to avoid a
+      // re-entrant auth-lock deadlock during sign-in/session refresh.
+      const timer = setTimeout(() => {
+        pendingAuthTimers.delete(timer);
+        if (!mounted) return;
+
+        void (async () => {
+          setSession(newSession);
+          setUser(newSession?.user ?? null);
+          const uid = newSession?.user?.id;
+          try {
+            if (uid) {
+              await loadProfile(uid);
+            } else {
+              profileRequestId.current += 1;
+              setProfile(null);
+              setProfileError(null);
+            }
+          } catch (error) {
+            console.error('profile load failed after auth change', error);
             setProfile(null);
-            setProfileError(null);
+          } finally {
+            if (mounted) setLoading(false);
           }
-        } catch (error) {
-          console.error('profile load failed after auth change', error);
-          setProfile(null);
-        } finally {
-          setLoading(false);
-        }
-      })();
+        })();
+      }, 0);
+      pendingAuthTimers.add(timer);
     });
 
     return () => {
       mounted = false;
+      for (const timer of pendingAuthTimers) clearTimeout(timer);
+      pendingAuthTimers.clear();
       sub.subscription.unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
