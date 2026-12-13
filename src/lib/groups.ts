@@ -66,15 +66,20 @@ export async function listGroupMembers(groupId: string): Promise<(GroupMember & 
     user_id: string;
     is_admin: boolean;
     joined_at: string;
-    profiles: { nickname: string; avatar_url: string | null };
-  }[]).map((r) => ({
-    group_id: r.group_id,
-    user_id: r.user_id,
-    is_admin: r.is_admin,
-    joined_at: r.joined_at,
-    nickname: r.profiles.nickname,
-    avatar_url: r.profiles.avatar_url,
-  }));
+    profiles: { nickname: string | null; avatar_url: string | null } | null;
+  }[]).map((r) => {
+    // Profile RLS can legitimately return null for hidden or blocked users.
+    // Keep the membership row so it cannot make the whole group chat fail.
+    const profile = r.profiles;
+    return {
+      group_id: r.group_id,
+      user_id: r.user_id,
+      is_admin: r.is_admin,
+      joined_at: r.joined_at,
+      nickname: profile?.nickname?.trim() || 'Участник',
+      avatar_url: profile?.avatar_url ?? null,
+    };
+  });
 }
 
 export async function addGroupMember(groupId: string, userId: string): Promise<void> {
