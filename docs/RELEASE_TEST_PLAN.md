@@ -125,9 +125,22 @@ These are database-level checks. They do not replace manual browser testing of r
 - [ ] Утвердить P0/P1 escalation, смены, апелляции и сроки хранения жалоб/журналов.
 - [ ] Получить письменное юридическое заключение по 152-ФЗ, 149-ФЗ, 436-ФЗ, локализации, роли оператора и требованиям к сервису сообщений.
 
+
+## Дополнительные проверки по удалению и Auth — 14 декабря 2026
+
+- [ ] Использовать только отдельный disposable account для полного удаления; не использовать аккаунт владельца проекта.
+- [ ] Проверить неправильный пароль и отсутствие точного подтверждения DELETE — запрос должен быть отклонён.
+- [ ] Выполнить повторный вход и подтвердить удаление; убедиться, что объект аватара удалён из bucket avatars, Auth user и профиль исчезли, сессия очищена.
+- [ ] До теста зафиксировать ожидаемое поведение по сообщениям, группам, жалобам и audit logs: текущие FK могут каскадно удалить связанные записи.
+- [ ] С прежним JWT проверить, что Storage insert/update/delete для удалённого пользователя отклоняются. Migration 042 добавила private.is_current_user_active() в Storage write policies; SQL проверка случайного/несуществующего ID отклонена.
+- [ ] При ошибке list/remove Storage убедиться, что Auth user не удаляется.
+- [ ] Для нового пароля проверить минимальные 8 символов в UI; Supabase Auth server-side minimum length отдельно нужно настроить в Dashboard.
+- [ ] Leaked Password Protection остаётся OFF: организация Supabase на Free, а функция по документации Supabase доступна на Pro Plan и выше. План не менялся.
+- [ ] SMTP остаётся не настроен/не подтверждён: в подключённом Resend workspace sender domains не обнаружены; реальные OTP/reset письма не отправлялись.
+
 ## Release blockers not settled by this code branch
 
-- Migrations through 040 are recorded in the isolated Supabase test project's migration history; production was not modified.
+- Migrations through 042 are recorded in the isolated Supabase test project's migration history; production was not modified.
 - Confirm in Supabase Dashboard → API → Exposed schemas that private is absent. SQL check shows anon/authenticator do not have USAGE, but authenticated does; the PostgREST allowlist itself remains unconfirmed.
 - Transactional SQL checks for migration 036 passed: symmetric block filtering in both RPCs, sender content-edit rejection, one-time soft-delete acceptance, and undelete rejection. Manual browser/API acceptance with disposable accounts is still required.
 - Account deletion UI + JWT-protected Edge Function are implemented and deployed to isolated staging only. Verify with a disposable account, including avatar Storage cleanup, session invalidation, cascades and retry/failure behavior before release. Define moderation-evidence retention first.
