@@ -155,3 +155,37 @@ SQL-проверка показала:
 ### Текущий CI и Preview
 
 GitHub Actions CI run 173 на commit 956a225 завершился SUCCESS: unit tests, TypeScript, ESLint, production dependency audit и production build. Staging integration job был SKIPPED, а не PASS. Vercel Preview для commit 956a225 имел статус READY.
+
+
+## Дополнение 2 — дальнейшее усиление удаления и паролей
+
+### Хранение аватаров после удаления аккаунта
+
+Обнаружен крайний случай: Auth JWT может оставаться криптографически действительным до истечения срока после удаления пользователя. Чтобы старый JWT не мог создать новый аватар или менять файлы, добавлена миграция 042:
+
+- SECURITY DEFINER helper `private.is_current_user_active()` проверяет, что JWT subject ещё существует в `auth.users`;
+- Storage policies для INSERT/UPDATE/DELETE bucket `avatars` вызывают этот helper;
+- `anon` не имеет EXECUTE; `authenticated` имеет EXECUTE для использования в policies;
+- проверка в test DB: существующий user возвращает true, случайный/несуществующий user ID — false;
+- попытка INSERT в `storage.objects` от имени неизвестного/удалённого subject отклонена RLS внутри транзакции.
+
+Это проверка Storage-политик, а не тест полного удаления конкретного Auth user.
+
+### Минимальная длина пароля
+
+В signup и reset-password UI минимальная длина увеличена с 6 до 8 символов. Это пока проверка клиента. Серверное минимальное требование нужно отдельно настроить в Supabase Auth Dashboard, так как клиентские проверки можно обойти прямым API-вызовом.
+
+Leaked Password Protection всё ещё отключена. Supabase organization для тестового проекта имеет план Free; Supabase docs указывают, что защита от скомпрометированных паролей доступна на Pro Plan и выше. План не менялся и защита не заявляется как включённая: https://supabase.com/docs/guides/auth/password-security.
+
+### Тариф и SMTP
+
+Подключённый Resend workspace вернул пустой список доменов отправителя. Никакой тестовой рассылки или OTP-письма не отправлялось. Настройки SMTP Supabase Auth не изменялись. Для завершения нужны sender domain, DNS verification и ручная проверка доставки/отказов.
+
+### Текущие правовые ссылки
+
+- 152-ФЗ, статья 18 (редакция 26.07.2026), локализация: https://www.consultant.ru/document/cons_doc_LAW_61801/cbf4e15b7c330f9372e876cdf2bc928bad7950ef/
+- 152-ФЗ, статья 9, согласие отдельно от других документов: https://www.consultant.ru/document/cons_doc_LAW_61801/6c94959bc017ac80140621762d2ac59f6006b08c/
+- 149-ФЗ, статья 10.1 (редакция 26.06.2026, действует с 01.09.2026): https://www.consultant.ru/document/cons_doc_LAW_61798/9ab7abe2b9fe407f507610f7e6e14a951d575585/
+- 436-ФЗ, статья 5, возрастно-ограниченная информация: https://www.consultant.ru/document/cons_doc_LAW_108808/9083b03e61777d3fe172fb3ef707a10e10688262/
+
+Применимость этих норм к конкретному оператору и архитектуре должна быть определена юристом. Подготовленный legal checklist не является правовым заключением.
