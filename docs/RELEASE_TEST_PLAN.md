@@ -6,7 +6,7 @@ This checklist is for the isolated `iskra/audit-fixes` preview only. It is not e
 
 - Use only fictional profiles and test email accounts. Do not enter real students' personal data.
 - Do not use the production app or production database.
-- Use only the isolated Supabase test project; migrations through 040 are recorded there. Never apply them to production.
+- Use only the isolated Supabase test project; migrations through 041 are recorded there. Never apply them to production.
 - Capture the exact screen, expected result, actual result, and timestamp for each failure. Never share passwords, OTP codes, access tokens, or service keys.
 
 ## P0 — account access and session safety
@@ -90,12 +90,47 @@ The following checks passed in the isolated Supabase test project using disposab
 
 These are database-level checks. They do not replace manual browser testing of registration, navigation, responsive layout, and complete user flows.
 
+
+## Дополнительные release-проверки — 14 декабря 2026
+
+### Удаление аккаунта
+- [ ] Открыть профиль под выделенным disposable аккаунтом.
+- [ ] Ввести неправильный пароль: удаление не должно начаться.
+- [ ] Ввести правильный пароль, не вводить подтверждение DELETE: удаление не должно начаться.
+- [ ] Повторно войти, ввести правильный пароль и точное подтверждение DELETE.
+- [ ] Убедиться, что объект(ы) в avatars Storage удалены, Auth user удалён, профиль и связанные данные обработаны согласно утверждённой retention policy, локальная сессия очищена.
+- [ ] Проверить, что прежний JWT не позволяет читать или создавать записи после удаления; проверить Storage отдельно.
+- [ ] Проверить ошибку Storage list/remove и убедиться, что Auth user не удаляется до подтверждённой очистки файлов.
+- [ ] До теста зафиксировать, что удаление аккаунта по текущим FK удаляет связанные личные сообщения, созданные группы, жалобы и журналы; оператор должен утвердить это поведение.
+
+### Email и настройки Auth
+- [ ] Настроить sender domain, SPF/DKIM/DMARC и Supabase Custom SMTP.
+- [ ] Отправить OTP и password reset на отдельные тестовые ящики.
+- [ ] Проверить фактическое получение, spam folder, bounce/delivery status и повторную отправку.
+- [ ] Решить вопрос Supabase Pro Plan: Leaked Password Protection доступна только на Pro и выше; на текущем Free плане она не включена.
+
+### Private schema / PostgREST
+- [ ] В Dashboard → API → Exposed schemas проверить, что private отсутствует.
+- [ ] Если private опубликована, убрать её из allowlist; после этого перепроверить вызовы публичных RPC, которые используют private helpers в RLS.
+- [ ] Проверить, что private helper-функции нельзя вызвать напрямую через /rest/v1/rpc от authenticated/anon.
+
+### Интеграционные тесты
+- [ ] Создать две отдельные disposable учётные записи в изолированной тестовой Supabase.
+- [ ] Добавить secrets и repository variable согласно docs/INTEGRATION_TESTS.md.
+- [ ] Запустить staging-integration job и получить PASS; сейчас этот job SKIPPED, потому что секреты/variable не настроены.
+- [ ] После интеграционного теста удалить/сбросить тестовые аккаунты и проверить отсутствие посторонних данных.
+
+### Модерация и правовая проверка
+- [ ] Утвердить docs/MODERATION_POLICY.md, назначить двух модераторов и старшего ответственного за безопасность детей.
+- [ ] Утвердить P0/P1 escalation, смены, апелляции и сроки хранения жалоб/журналов.
+- [ ] Получить письменное юридическое заключение по 152-ФЗ, 149-ФЗ, 436-ФЗ, локализации, роли оператора и требованиям к сервису сообщений.
+
 ## Release blockers not settled by this code branch
 
 - Migrations through 040 are recorded in the isolated Supabase test project's migration history; production was not modified.
-- The private schema must be excluded from Supabase's exposed API schemas; its dashboard setting was not conclusively confirmed by read-only metadata checks.
+- Confirm in Supabase Dashboard → API → Exposed schemas that private is absent. SQL check shows anon/authenticator do not have USAGE, but authenticated does; the PostgREST allowlist itself remains unconfirmed.
 - Transactional SQL checks for migration 036 passed: symmetric block filtering in both RPCs, sender content-edit rejection, one-time soft-delete acceptance, and undelete rejection. Manual browser/API acceptance with disposable accounts is still required.
-- A secure account-deletion path is not implemented. Do not launch until users can request and complete deletion safely.
+- Account deletion UI + JWT-protected Edge Function are implemented and deployed to isolated staging only. Verify with a disposable account, including avatar Storage cleanup, session invalidation, cascades and retry/failure behavior before release. Define moderation-evidence retention first.
 - Production email delivery requires a properly configured SMTP provider and verified sender domain.
 - Russian-user data residency and applicable personal-data / messaging-service obligations need a qualified legal review before a public launch.
 - A real moderation rota and escalation procedure must exist before admitting school-age users.
