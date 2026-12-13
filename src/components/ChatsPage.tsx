@@ -210,7 +210,9 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
               if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? m : x);
               return [...prev, m];
             });
-            markConversationRead(other.id);
+            void markConversationRead(other.id).catch((error: unknown) => {
+              setErr(error instanceof Error ? error.message : 'Не удалось отметить сообщения прочитанными.');
+            });
           }
         },
       )
@@ -265,7 +267,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   }, [messages]);
 
   const handleSend = async () => {
-    if (!text.trim()) return;
+    if (sending || !text.trim()) return;
     const body = text.trim();
     setSending(true);
     setErr(null);
@@ -401,7 +403,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); }
             }}
             rows={1}
             placeholder="Сообщение..."
