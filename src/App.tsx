@@ -44,18 +44,23 @@ function Landing() {
 }
 
 function AppShell({ isModerator }: { isModerator: boolean }) {
-  const [tab, setTab] = useState<Tab>('match');
+  // Мессенджер открывается сразу в чатах, как ожидают пользователи привычных мессенджеров.
+  const [tab, setTab] = useState<Tab>('chats');
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [showGroups, setShowGroups] = useState(false);
 
   const openChat = (userId: string) => {
     setChatWith(userId);
     setTab('chats');
+    setShowGroups(false);
   };
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
-      <AppNav tab={tab} onChange={setTab} isModerator={isModerator} />
+      <AppNav tab={tab} onChange={(nextTab) => {
+        setTab(nextTab);
+        if (nextTab !== 'chats') setShowGroups(false);
+      }} isModerator={isModerator} />
       <main className="pb-20 md:pb-0">
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
         {tab === 'people' && <PeoplePage onOpenChat={openChat} />}
