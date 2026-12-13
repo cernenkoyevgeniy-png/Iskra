@@ -62,7 +62,9 @@ export default function AuthScreen() {
         const { error: verifyError } = await supabase.auth.verifyOtp({
           email: email.trim(),
           token: otp.trim(),
-          type: 'email',
+          // Signup confirmation OTPs must use the 'signup' type.
+          // 'email' is for email OTP sign-in and rejects a signup confirmation token.
+          type: 'signup',
         });
         if (verifyError) throw verifyError;
         setInfo('Email подтверждён. Аккаунт готов к использованию.');
