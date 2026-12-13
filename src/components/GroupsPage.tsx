@@ -475,7 +475,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   }, [messages]);
 
   const handleSend = async () => {
-    if (!text.trim()) return;
+    if (sending || !text.trim()) return;
     const body = text.trim();
     setSending(true);
     setErr(null);
@@ -553,7 +553,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }}
             rows={1}
             placeholder="Сообщение в группу..."
             className="max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
@@ -577,6 +577,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           onClose={() => setShowMembers(false)}
           onInvite={() => setInviteOpen(true)}
           onRefresh={load}
+          onLeave={onBack}
         />
       )}
 
@@ -641,6 +642,11 @@ function MembersPanel({
             Публичная группа: любой может найти её в поиске и вступить сам. Приглашение нужно только для частных групп.
           </p>
         )}
+        {actionError && (
+          <p role="alert" className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
+            {actionError}
+          </p>
+        )}
         <div className="mt-4 space-y-2">
           {members.map((m) => (
             <div key={m.user_id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
@@ -649,10 +655,10 @@ function MembersPanel({
               {m.is_admin && <Crown className="h-4 w-4 text-ember-400" />}
               {isAdmin && m.user_id !== meId && (
                 <>
-                  <button onClick={() => handleToggleAdmin(m.user_id, !m.is_admin)} className="rounded-full p-1 text-white/55 hover:text-white" title="Админ">
+                  <button onClick={() => void handleToggleAdmin(m.user_id, !m.is_admin)} disabled={busyAction !== null} className="rounded-full p-1 text-white/55 hover:text-white disabled:opacity-40" title="Админ">
                     <Shield className="h-4 w-4" />
                   </button>
-                  <button onClick={() => handleRemove(m.user_id)} className="rounded-full p-1 text-white/55 hover:text-rose-300" title="Удалить">
+                  <button onClick={() => void handleRemove(m.user_id)} disabled={busyAction !== null} className="rounded-full p-1 text-white/55 hover:text-rose-300 disabled:opacity-40" title="Удалить">
                     <UserMinus className="h-4 w-4" />
                   </button>
                 </>
@@ -660,7 +666,7 @@ function MembersPanel({
             </div>
           ))}
         </div>
-        <button onClick={handleLeave} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 py-2.5 text-sm text-white/80 hover:bg-white/5">
+        <button onClick={() => void handleLeave()} disabled={busyAction !== null} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 py-2.5 text-sm text-white/80 hover:bg-white/5 disabled:opacity-50">
           <LogOut className="h-4 w-4" /> Покинуть группу
         </button>
       </div>
@@ -680,12 +686,16 @@ function InviteModal({
   const [results, setResults] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(false);
   const [inviting, setInviting] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const search = async () => {
     setLoading(true);
+    setError(null);
     try {
       const list = await searchProfiles({ query, limit: 20 });
       setResults(list.filter((p) => !existingIds.has(p.id)));
+    } catch (cause) {
+      setError(getErrorMessage(cause, 'Не удалось найти пользователей.'));
     } finally {
       setLoading(false);
     }
@@ -694,11 +704,15 @@ function InviteModal({
   useEffect(() => { search(); /* eslint-disable-next-line */ }, []);
 
   const invite = async (uid: string) => {
+    if (inviting) return;
     setInviting(uid);
+    setError(null);
     try {
       await addGroupMember(group.id, uid);
-      onInvited();
+      await onInvited();
       onClose();
+    } catch (cause) {
+      setError(getErrorMessage(cause, 'Не удалось отправить приглашение.'));
     } finally {
       setInviting(null);
     }
@@ -721,15 +735,16 @@ function InviteModal({
             className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-3.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
         </div>
+        {error && <p role="alert" className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
         <div className="mt-4 max-h-80 space-y-2 overflow-y-auto">
-          {loading && <p className="text-sm text-white/45">Загрузка...</p>}
+          {loading && <p className="text-sm text-white/45">Загрузка...</p>
           {!loading && results.length === 0 && <p className="text-sm text-white/45">Никого не найдено</p>}
           {results.map((p) => (
             <div key={p.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-spark-500/40 to-rose-500/30 text-sm font-bold uppercase text-white">{p.nickname[0]}</div>
               <span className="flex-1 text-sm text-white">{p.nickname}</span>
               <button
-                onClick={() => invite(p.id)}
+                onClick={() => void invite(p.id)}
                 disabled={inviting === p.id}
                 className="inline-flex items-center gap-1 rounded-full bg-spark-500/80 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
               >
