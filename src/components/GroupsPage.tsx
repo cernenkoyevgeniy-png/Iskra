@@ -17,6 +17,15 @@ import Avatar from './Avatar';
 
 type GroupMemberLite = { user_id: string; is_admin: boolean };
 
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string' && message.trim()) return message;
+  }
+  return fallback;
+}
+
 type View = 'my' | 'discover' | 'invites';
 
 export default function GroupsPage({ onBack }: { onBack: () => void }) {
@@ -24,6 +33,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   const [groups, setGroups] = useState<(Group & { member_count: number })[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [savingGroup, setSavingGroup] = useState(false);
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
   const [isPublic, setIsPublic] = useState(true);
@@ -33,29 +43,55 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
 
   const load = async () => {
     setLoading(true);
-    try {
-      const [groupsData, invData] = await Promise.all([listMyGroups(), listMyInvitations()]);
-      setGroups(groupsData);
-      setInvitations(invData);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка');
-    } finally {
-      setLoading(false);
+    setErr(null);
+
+    // One failed side request (for example, invitations) must not hide
+    // the groups list that loaded successfully.
+    const [groupsResult, invitationsResult] = await Promise.allSettled([
+      listMyGroups(),
+      listMyInvitations(),
+    ]);
+    const loadErrors: string[] = [];
+
+    if (groupsResult.status === 'fulfilled') {
+      setGroups(groupsResult.value);
+    } else {
+      loadErrors.push(`Не удалось загрузить группы: ${getErrorMessage(groupsResult.reason, 'ошибка сервера')}`);
     }
+
+    if (invitationsResult.status === 'fulfilled') {
+      setInvitations(invitationsResult.value);
+    } else {
+      loadErrors.push(`Не удалось загрузить приглашения: ${getErrorMessage(invitationsResult.reason, 'ошибка сервера')}`);
+    }
+
+    setErr(loadErrors.length > 0 ? loadErrors.join(' ') : null);
+    setLoading(false);
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
 
   const handleCreate = async () => {
-    if (!name.trim()) return;
+    const groupName = name.trim();
+    if (!groupName || savingGroup) return;
+
+    setSavingGroup(true);
     setErr(null);
     try {
-      await createGroup(name, desc, isPublic);
-      setName(''); setDesc(''); setIsPublic(true); setCreating(false);
+      const createdGroup = await createGroup(groupName, desc, isPublic);
+      setName('');
+      setDesc('');
+      setIsPublic(true);
+      setCreating(false);
       setView('my');
-      await load();
+
+      // Open the group returned by the atomic RPC immediately. The group is
+      // usable even if a separate list refresh later encounters an error.
+      setActiveGroup(createdGroup);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось создать');
+      setErr(getErrorMessage(e, 'Не удалось создать группу. Проверь подключение и повтори попытку.'));
+    } finally {
+      setSavingGroup(false);
     }
   };
 
@@ -79,6 +115,12 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           <Plus className="h-4 w-4" /> Создать
         </button>
       </div>
+
+      {err && (
+        <div role="alert" className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+          <AlertCircle className="h-4 w-4 shrink-0" /> {err}
+        </div>
+      )}
 
       {creating && (
         <div className="mt-5 rounded-3xl border border-white/10 bg-ink-900/50 p-5">
@@ -129,10 +171,9 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
               </button>
             </div>
           </div>
-          {err && <p className="mt-3 text-sm text-rose-300">{err}</p>}
           <div className="mt-3 flex gap-2">
             <button onClick={() => setCreating(false)} className="flex-1 rounded-full border border-white/15 py-2.5 text-sm text-white/70">Отмена</button>
-            <button onClick={handleCreate} className="flex-1 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-2.5 text-sm font-semibold text-white">Создать</button>
+            <button onClick={handleCreate} disabled={savingGroup || !name.trim()} className="flex-1 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{savingGroup ? 'Создаём…' : 'Создать'}</button>
           </div>
         </div>
       )}
@@ -347,14 +388,37 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
     setLoading(true);
     setErr(null);
     try {
-      const [msgs, mems] = await Promise.all([fetchGroupMessages(group.id), listGroupMembers(group.id)]);
+      const [messagesResult, membersResult] = await Promise.allSettled([
+        fetchGroupMessages(group.id),
+        listGroupMembers(group.id),
+      ]);
+
+      if (messagesResult.status === 'rejected') {
+        throw messagesResult.reason;
+      }
+
+      const msgs = messagesResult.value;
+      const mems = membersResult.status === 'fulfilled' ? membersResult.value : [];
       const memMap = new Map(mems.map((m) => [m.user_id, m.nickname]));
       memberNamesRef.current = memMap;
-      setMessages(msgs.map((m) => ({ ...m, sender_nickname: memMap.get(m.sender_id) ?? '...' })));
+
+      setMessages(msgs.map((m) => ({
+        ...m,
+        sender_nickname: memMap.get(m.sender_id) ?? 'Участник',
+      })));
       setHasOlder(msgs.length === 50);
-      setMembers(mems.map((m) => ({ user_id: m.user_id, is_admin: m.is_admin, nickname: m.nickname, avatar_url: m.avatar_url })));
+      setMembers(mems.map((m) => ({
+        user_id: m.user_id,
+        is_admin: m.is_admin,
+        nickname: m.nickname,
+        avatar_url: m.avatar_url,
+      })));
+
+      if (membersResult.status === 'rejected') {
+        setErr(`История сообщений загружена, но список участников недоступен: ${getErrorMessage(membersResult.reason, 'ошибка загрузки')}.`);
+      }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка');
+      setErr(getErrorMessage(e, 'Не удалось загрузить сообщения группы.'));
     } finally {
       setLoading(false);
     }
@@ -369,7 +433,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       const older = await fetchGroupMessages(group.id, first);
       const names = new Map(members.map((member) => [member.user_id, member.nickname]));
       suppressScrollRef.current = true;
-      setMessages((prev) => [...older.map((m) => ({ ...m, sender_nickname: names.get(m.sender_id) ?? '...' })), ...prev]);
+      setMessages((prev) => [...older.map((m) => ({ ...m, sender_nickname: names.get(m.sender_id) ?? 'Участник' })), ...prev]);
       setHasOlder(older.length === 50);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Не удалось загрузить старые сообщения');
@@ -388,7 +452,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         { event: 'INSERT', schema: 'public', table: 'group_messages', filter: `group_id=eq.${group.id}` },
         (payload) => {
           const m = payload.new as GroupMessage;
-          const nickname = memberNamesRef.current.get(m.sender_id) ?? '...';
+          const nickname = memberNamesRef.current.get(m.sender_id) ?? 'Участник';
           setMessages((prev) => {
             if (prev.some((x) => x.id === m.id)) return prev;
             const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.group_id === m.group_id && x.created_at <= m.created_at);
