@@ -1,15 +1,32 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Content-Type": "application/json",
-};
+const allowedOrigins = new Set([
+  "https://iskra-audit-preview-git-iskra-audit-fixes-iskra15.vercel.app",
+  "http://localhost:5173",
+  ...(Deno.env.get("APP_ALLOWED_ORIGINS") ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+]);
 
-const response = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), { status, headers: corsHeaders });
+function corsHeadersFor(origin: string | null): HeadersInit {
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Content-Type": "application/json",
+    "Vary": "Origin",
+  };
+
+  if (origin && allowedOrigins.has(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+
+  return headers;
+}
+
+const response = (status: number, body: Record<string, unknown>, headers: HeadersInit) =>
+  new Response(JSON.stringify(body), { status, headers });
 
 const PAGE_SIZE = 100;
 const MAX_RECENT_AUTH_AGE_MS = 10 * 60 * 1000;
@@ -62,17 +79,24 @@ async function removeUserFiles(
 }
 
 Deno.serve(async (request: Request) => {
+  const origin = request.headers.get("Origin");
+  const corsHeaders = corsHeadersFor(origin);
+
+  if (origin && !allowedOrigins.has(origin)) {
+    return response(403, { error: "Источник запроса не разрешён." }, corsHeaders);
+  }
+
   if (request.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: corsHeaders });
   }
 
   if (request.method !== "POST") {
-    return response(405, { error: "Метод не поддерживается." });
+    return response(405, { error: "Метод не поддерживается." }, corsHeaders);
   }
 
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) {
-    return response(401, { error: "Требуется авторизация." });
+    return response(401, { error: "Требуется авторизация." }, corsHeaders);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -81,7 +105,7 @@ Deno.serve(async (request: Request) => {
 
   if (!supabaseUrl || !publicKey || !secretKey) {
     console.error("delete-account: required Supabase environment variables are missing");
-    return response(500, { error: "Сервис удаления аккаунта пока не настроен." });
+    return response(500, { error: "Сервис удаления аккаунта пока не настроен." }, corsHeaders);
   }
 
   const userClient = createClient(supabaseUrl, publicKey, {
@@ -96,14 +120,14 @@ Deno.serve(async (request: Request) => {
   const user = userData.user;
 
   if (userError || !user) {
-    return response(401, { error: "Сессия недействительна. Войди снова." });
+    return response(401, { error: "Сессия недействительна. Войди снова." }, corsHeaders);
   }
 
   // The client must re-enter the account password before invoking this endpoint.
   // last_sign_in_at ensures that an old, unattended session cannot erase an account.
   const lastSignInAt = user.last_sign_in_at ? Date.parse(user.last_sign_in_at) : Number.NaN;
   if (!Number.isFinite(lastSignInAt) || Date.now() - lastSignInAt > MAX_RECENT_AUTH_AGE_MS) {
-    return response(403, { error: "Для удаления аккаунта войди в него заново и повтори запрос." });
+    return response(403, { error: "Для удаления аккаунта войди в него заново и повтори запрос." }, corsHeaders);
   }
 
   try {
@@ -126,11 +150,11 @@ Deno.serve(async (request: Request) => {
     const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
     if (deleteError) throw new Error("Supabase не смог удалить аккаунт.");
 
-    return response(200, { deleted: true });
+    return response(200, { deleted: true }, corsHeaders);
   } catch (error) {
     console.error("delete-account failed", error instanceof Error ? error.message : "unknown error");
     return response(500, {
       error: error instanceof Error ? error.message : "Не удалось удалить аккаунт.",
-    });
+    }, corsHeaders);
   }
 });
