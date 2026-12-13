@@ -119,8 +119,9 @@ export async function deleteOwnAccount(password: string): Promise<void> {
 
   // The Auth user is already deleted. Clear this browser's JWT locally;
   // the server-side function has already removed all sessions via Auth deletion.
-  const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
-  if (signOutError) throw signOutError;
+  // Auth deletion is already committed server-side. Local sign-out must not
+  // turn a successful permanent deletion into a misleading UI failure.
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
 }
 
 export async function reportUser(reportedId: string, reason: string) {
