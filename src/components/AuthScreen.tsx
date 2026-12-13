@@ -118,6 +118,7 @@ export default function AuthScreen() {
         if (data.user.identities?.length === 0) {
           setInfo('Не удалось начать подтверждение для этого адреса. Попробуй войти или восстановить пароль.');
           setMode('signin');
+          setAcceptedRules(false);
           return;
         }
         setInfo('Аккаунт создан. Введи код из письма, чтобы подтвердить email.');
@@ -236,26 +237,27 @@ export default function AuthScreen() {
 
             {mode === 'signup' && (
               <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3">
-                <label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-white/80">
+                <div className="flex items-start gap-3">
                   <input
+                    id="community-rules-consent"
                     type="checkbox"
                     checked={acceptedRules}
                     onChange={(e) => { setAcceptedRules(e.target.checked); reset(); }}
                     className="mt-1 h-4 w-4 shrink-0 accent-orange-500"
                     required
                   />
-                  <span>
-                    Я прочитал(а) и согласен(на) соблюдать{' '}
-                    <button
-                      type="button"
-                      onClick={() => setShowRules(true)}
-                      className="font-semibold text-orange-300 underline decoration-orange-300/50 underline-offset-4 hover:text-orange-200"
-                    >
-                      Правила сообщества Искры
-                    </button>.
-                  </span>
-                </label>
-                <p className="mt-2 pl-7 text-xs text-white/40">Без этой отметки регистрация невозможна.</p>
+                  <label htmlFor="community-rules-consent" className="cursor-pointer text-sm leading-6 text-white/80">
+                    Я прочитал(а) Правила сообщества Искры и согласен(на) их соблюдать.
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRules(true)}
+                  className="ml-7 mt-2 text-xs font-semibold text-orange-300 underline decoration-orange-300/50 underline-offset-4 hover:text-orange-200"
+                >
+                  Открыть правила
+                </button>
+                <p className="mt-2 text-xs text-white/40">Без этой отметки регистрация невозможна.</p>
               </div>
             )}
 
@@ -294,7 +296,7 @@ export default function AuthScreen() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setMode('signup'); reset(); }}
+                  onClick={() => { setMode('signup'); setAcceptedRules(false); reset(); }}
                   className="block w-full text-white/65 transition-colors hover:text-white"
                 >
                   Нет аккаунта? Зарегистрироваться
