@@ -57,7 +57,7 @@ export async function joinGroup(groupId: string): Promise<void> {
 export async function listGroupMembers(groupId: string): Promise<(GroupMember & { nickname: string; avatar_url: string | null })[]> {
   const { data, error } = await supabase
     .from('group_members')
-    .select('group_id, user_id, is_admin, joined_at, profiles!group_members_user_id_fkey(nickname, avatar_url)')
+    .select('group_id, user_id, is_admin, joined_at, profiles!group_members_profile_id_fkey(nickname, avatar_url)')
     .eq('group_id', groupId)
     .order('joined_at', { ascending: true });
   if (error) throw error;
