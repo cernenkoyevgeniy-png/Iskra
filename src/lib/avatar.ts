@@ -137,13 +137,11 @@ export async function uploadAvatarBlob(userId: string, blob: Blob, ext = 'jpg'):
  * Удаляет файл аватара из storage по URL (если это наш bucket).
  */
 export async function removeAvatarFromStorage(url: string): Promise<void> {
-  try {
-    const marker = '/storage/v1/object/public/avatars/';
-    const idx = url.indexOf(marker);
-    if (idx === -1) return;
-    const path = decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
-    if (!path) return;
-    const { error } = await supabase.storage.from('avatars').remove([path]);
-    if (error) throw error;
-  }
+  const marker = '/storage/v1/object/public/avatars/';
+  const idx = url.indexOf(marker);
+  if (idx === -1) return;
+  const path = decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
+  if (!path) return;
+  const { error } = await supabase.storage.from('avatars').remove([path]);
+  if (error) throw error;
 }
