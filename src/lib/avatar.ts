@@ -121,7 +121,9 @@ export async function uploadAvatarBlob(userId: string, blob: Blob, ext = 'jpg'):
   if (blob.size > AVATAR_MAX_BYTES) {
     throw new Error('Размер файла не должен превышать 2 МБ');
   }
-  const path = `${userId}/avatar-${Date.now()}.${ext}`;
+  // Keep one stable object per user; upsert replaces the previous avatar instead of
+  // creating a new permanent Storage object on every profile-photo change.
+  const path = `${userId}/avatar.${ext}`;
   const { error: upErr } = await supabase.storage
     .from('avatars')
     .upload(path, blob, { cacheControl: '3600', upsert: true, contentType: 'image/jpeg' });
@@ -141,8 +143,7 @@ export async function removeAvatarFromStorage(url: string): Promise<void> {
     if (idx === -1) return;
     const path = decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
     if (!path) return;
-    await supabase.storage.from('avatars').remove([path]);
-  } catch {
-    // best effort
+    const { error } = await supabase.storage.from('avatars').remove([path]);
+    if (error) throw error;
   }
 }
