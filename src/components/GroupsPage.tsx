@@ -765,7 +765,7 @@ function InviteModal({
         </div>
         {error && <p role="alert" className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
         <div className="mt-4 max-h-80 space-y-2 overflow-y-auto">
-          {loading && <p className="text-sm text-white/45">Загрузка...</p>
+          {loading && <p className="text-sm text-white/45">Загрузка...</p>}
           {!loading && results.length === 0 && <p className="text-sm text-white/45">Никого не найдено</p>}
           {results.map((p) => (
             <div key={p.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
