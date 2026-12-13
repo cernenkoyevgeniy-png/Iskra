@@ -74,14 +74,19 @@ export default function ProfilePage() {
 
   const handleSave = async () => {
     setMsg(null);
-    if (nickname.trim().length < 3) {
-      setMsg({ kind: 'err', text: 'Никнейм должен быть не короче 3 символов' });
+    const normalizedNickname = nickname.trim();
+    if (normalizedNickname.length < 3 || normalizedNickname.length > 24) {
+      setMsg({ kind: 'err', text: 'Никнейм должен содержать от 3 до 24 символов' });
+      return;
+    }
+    if (!/^[a-zA-Z0-9_а-яА-ЯёЁ.-]+$/.test(normalizedNickname)) {
+      setMsg({ kind: 'err', text: 'В никнейме допустимы буквы, цифры, _, . и -' });
       return;
     }
     setSaving(true);
     try {
-      if (nickname.trim() !== profile.nickname) {
-        const taken = await checkNicknameTaken(nickname.trim());
+      if (normalizedNickname !== profile.nickname) {
+        const taken = await checkNicknameTaken(normalizedNickname);
         if (taken) {
           setMsg({ kind: 'err', text: 'Этот никнейм уже занят' });
           setSaving(false);
@@ -89,7 +94,7 @@ export default function ProfilePage() {
         }
       }
       await updateProfile(profile.id, {
-        nickname: nickname.trim(),
+        nickname: normalizedNickname,
         bio: bio.trim(),
         avatar_url: avatar.trim() || null,
         interests,
