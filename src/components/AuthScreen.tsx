@@ -101,13 +101,9 @@ export default function AuthScreen() {
         if (nickErr) throw new Error(nickErr);
         if (password.length < 8) throw new Error('Пароль должен быть не короче 8 символов');
 
-        const { data: nickAvailable, error: nickCheckError } = await supabase.rpc('check_nickname_available', {
-          p_nickname: normalizedNickname,
-        });
-        if (nickCheckError) throw nickCheckError;
-        if (nickAvailable === false) throw new Error('Этот никнейм уже занят. Придумай другой.');
-        if (nickAvailable !== true) throw new Error('Не удалось проверить доступность никнейма. Попробуй ещё раз.');
-
+        // Availability is enforced by the case-insensitive unique index on profiles.nickname.
+        // Do not call a public SECURITY DEFINER availability RPC: it allows anonymous
+        // users to enumerate registered nicknames.
         const { data, error: err } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -147,9 +143,19 @@ export default function AuthScreen() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Произошла ошибка';
-      // Подсказка про занятый никнейм
-      if (msg.toLowerCase().includes('nickname') || msg.toLowerCase().includes('duplicate')) {
+      const errorCode =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      // The database's unique index remains authoritative without exposing
+      // nickname availability to anonymous clients.
+      if (
+        errorCode === '23505' ||
+        /nickname|duplicate key|unique constraint|profiles_nickname_ci_idx/i.test(msg)
+      ) {
         setError('Этот никнейм уже занят. Придумай другой.');
+      } else if (mode === 'signup' && /database error saving new user/i.test(msg)) {
+        setError('Не удалось создать профиль. Проверь никнейм и попробуй другой.');
       } else {
         setError(msg);
       }
