@@ -2,7 +2,7 @@
 
 **Дата проверки:** 14 декабря 2026 года  
 **Рабочая ветка:** `iskra/privacy-and-launch-readiness`  
-**Последний проверенный commit:** `8dcd5273d39e0c2b98ecba2d644a46546c45f52c`  
+**Последний проверенный commit:** `9157302496d425b156a79b9aa6565d9c8554ea08`  
 **Тестовая Supabase:** `exvtakhkwvfqhdsuajzk` (EU West / Ireland)  
 **Статус:** технический Preview проходит сборку; публичный запуск не разрешён.
 
@@ -11,10 +11,21 @@
 - Все текущие изменения находятся в отдельной рабочей ветке.
 - Основная ветка `main`, production-приложение и production Supabase этими действиями не изменялись.
 - Миграции и SQL-проверки применяются только к указанному изолированному проекту Supabase.
-- Последний Vercel Preview на commit `8dcd5273d39e0c2b98ecba2d644a46546c45f52c` имеет статус READY:  
-  https://iskra-audit-preview-bl10y0qw4-iskra15.vercel.app/
-- GitHub Actions CI run #208 завершился SUCCESS. Он проверяет обычный набор: unit tests, TypeScript, lint, production dependency audit и production build. Это не доказывает прохождение браузерных или двухаккаунтных тестов.
+- Последний Vercel Preview на commit `9157302496d425b156a79b9aa6565d9c8554ea08` имеет статус READY:  
+  https://iskra-audit-preview-nsjxs9sro-iskra15.vercel.app/
+- GitHub Actions CI run #209 завершился SUCCESS: unit tests, TypeScript, lint, production dependency audit и production build прошли. Job `staging-integration` имеет статус SKIPPED, потому что не включён тестовый режим с двумя отдельными тестовыми аккаунтами. Это не доказывает прохождение двухаккаунтных тестов.
 - Preview-проект защищён Vercel SSO. Это тестовая среда, не публичный production-домен.
+
+## Дополнительная проверка от 14 декабря 2026 года
+
+- Последний CI run #209 для commit `9157302496d425b156a79b9aa6565d9c8554ea08`: основной job `verify` — SUCCESS; `staging-integration` — SKIPPED. Пропущенный job нельзя считать успешной интеграционной проверкой.
+- Последний Vercel deployment `iskra-audit-preview-nsjxs9sro-iskra15.vercel.app` — READY. Проект `iskra-audit-preview` отмечен как не production/live; включена SSO-защита для всех deployment URL, кроме custom domains. В проекте не настроен отдельный пользовательский домен.
+- Resend: список доменов пуст. Реального подтверждённого отправителя для Auth email нет; доставка OTP, подтверждения и восстановления пароля не доказана.
+- Supabase Advisor: критических security findings не найдено. Остаются 20 предупреждений о доступных authenticated SECURITY DEFINER RPC, 3 информационных замечания о закрытых таблицах схемы `private` без RLS-политик и предупреждение об отключённой Leaked Password Protection. RPC проверены выборочно: они требуют аутентификацию и проверяют владельца/членство/роль согласно назначению; предупреждения нельзя устранять массовым отзывом EXECUTE.
+- Дополнительная SQL-проверка подтвердила, что роли `anon` и `authenticated` не имеют прямых SELECT/INSERT-привилегий на таблицы схемы `private`. Однако фактический список Exposed schemas в Dashboard / PostgREST не удалось прочитать из SQL-сессии — этот пункт остаётся неподтверждённым.
+- Уникальный индекс `profiles_nickname_ci_idx` на `lower(nickname)` присутствует в тестовой БД.
+- Сравнение refs показало расхождение рабочей ветки `iskra/privacy-and-launch-readiness` с `main`: 158 коммитов впереди и 1 позади, общий предок `66c1aa63812f4989a404ae953a8f26252077478f`. Не выполнять автоматическое слияние. Сначала вручную разобрать единственный новый коммит `main` и возможные конфликты в регистрации/миграциях; production не менять.
+- Открыть Preview публично нельзя: он намеренно защищён SSO. Не отключать защиту для тестового проекта с пользовательскими данными.
 
 ## Что исправлено в этой итерации
 
