@@ -88,3 +88,49 @@ jobs:
           ISKRA_TEST_USER_B_EMAIL: ${{ secrets.ISKRA_TEST_USER_B_EMAIL }}
           ISKRA_TEST_USER_B_PASSWORD: ${{ secrets.ISKRA_TEST_USER_B_PASSWORD }}
         run: npm run test:integration
+  dependency-remediation:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/iskra/privacy-and-launch-readiness' && github.event.head_commit.message == 'ci: run audited dependency remediation' }}
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated release branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install current lockfile
+        run: npm ci
+      - name: Apply non-breaking dependency security fixes
+        run: npm audit fix
+      - name: Require no high or critical advisories
+        run: npm audit --audit-level=high
+      - name: Unit tests
+        run: npm test
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Production build
+        run: npm run build
+      - name: Push only validated lockfile changes
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_NAME" != "iskra/privacy-and-launch-readiness" ]; then
+            echo "Refusing to push outside the isolated release branch."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency changes were needed."
+          else
+            git commit -m "fix: remediate transitive npm advisories"
+            git push origin "HEAD:refs/heads/iskra/privacy-and-launch-readiness"
+          fi
