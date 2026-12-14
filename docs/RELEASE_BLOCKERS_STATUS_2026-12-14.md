@@ -2,7 +2,8 @@
 
 **Дата проверки:** 14 декабря 2026 года  
 **Рабочая ветка:** `iskra/privacy-and-launch-readiness`  
-**Последний проверенный commit:** `9157302496d425b156a79b9aa6565d9c8554ea08`  
+**Последний commit рабочей ветки:** `1a2c927c5cc497a4e3d99fd93762b0a677c4cf28`  
+**Последняя версия приложения и зависимостей:** `ba3fe450aabaf68e70a656754f0a15d5648b08b4`  
 **Тестовая Supabase:** `exvtakhkwvfqhdsuajzk` (EU West / Ireland)  
 **Статус:** технический Preview проходит сборку; публичный запуск не разрешён.
 
@@ -13,19 +14,32 @@
 - Миграции и SQL-проверки применяются только к указанному изолированному проекту Supabase.
 - Последний Vercel Preview на commit `9157302496d425b156a79b9aa6565d9c8554ea08` имеет статус READY:  
   https://iskra-audit-preview-nsjxs9sro-iskra15.vercel.app/
-- GitHub Actions CI run #209 завершился SUCCESS: unit tests, TypeScript, lint, production dependency audit и production build прошли. Job `staging-integration` имеет статус SKIPPED, потому что не включён тестовый режим с двумя отдельными тестовыми аккаунтами. Это не доказывает прохождение двухаккаунтных тестов.
+- GitHub Actions CI run #217 завершился SUCCESS: unit tests, TypeScript, lint, полный inventory зависимостей, production dependency audit и production build прошли. Job `staging-integration` имеет статус SKIPPED, потому что не включён тестовый режим с двумя отдельными тестовыми аккаунтами. Это не доказывает прохождение двухаккаунтных тестов.
 - Preview-проект защищён Vercel SSO. Это тестовая среда, не публичный production-домен.
 
 ## Дополнительная проверка от 14 декабря 2026 года
 
-- Последний CI run #209 для commit `9157302496d425b156a79b9aa6565d9c8554ea08`: основной job `verify` — SUCCESS; `staging-integration` — SKIPPED. Пропущенный job нельзя считать успешной интеграционной проверкой.
-- Последний Vercel deployment `iskra-audit-preview-nsjxs9sro-iskra15.vercel.app` — READY. Проект `iskra-audit-preview` отмечен как не production/live; включена SSO-защита для всех deployment URL, кроме custom domains. В проекте не настроен отдельный пользовательский домен.
+- CI run #216 для commit `80ba6c8449432dbb7f802bff269a87db06fa0732`: `verify` и отдельный `dependency-remediation` — SUCCESS; `staging-integration` — SKIPPED. CI run #217 для commit `1a2c927c5cc497a4e3d99fd93762b0a677c4cf28`: `verify` — SUCCESS; `staging-integration` — SKIPPED. Пропущенный job нельзя считать успешной интеграционной проверкой.
+- Последний Vercel deployment `iskra-audit-preview-pzc1jnt8c-iskra15.vercel.app` — READY на commit `1a2c927c5cc497a4e3d99fd93762b0a677c4cf28`. Проект `iskra-audit-preview` отмечен как не production/live; включена SSO-защита для всех deployment URL, кроме custom domains. В проекте не настроен отдельный пользовательский домен.
+- В Vercel Preview-проекте `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY` были привязаны к старой ветке `iskra/audit-fixes`. Обе переменные перенастроены только для Preview на `iskra/privacy-and-launch-readiness`; Production-переменные не менялись.
 - Resend: список доменов пуст. Реального подтверждённого отправителя для Auth email нет; доставка OTP, подтверждения и восстановления пароля не доказана.
 - Supabase Advisor: критических security findings не найдено. Остаются 20 предупреждений о доступных authenticated SECURITY DEFINER RPC, 3 информационных замечания о закрытых таблицах схемы `private` без RLS-политик и предупреждение об отключённой Leaked Password Protection. RPC проверены выборочно: они требуют аутентификацию и проверяют владельца/членство/роль согласно назначению; предупреждения нельзя устранять массовым отзывом EXECUTE.
 - Дополнительная SQL-проверка подтвердила, что роли `anon` и `authenticated` не имеют прямых SELECT/INSERT-привилегий на таблицы схемы `private`. Однако фактический список Exposed schemas в Dashboard / PostgREST не удалось прочитать из SQL-сессии — этот пункт остаётся неподтверждённым.
 - Уникальный индекс `profiles_nickname_ci_idx` на `lower(nickname)` присутствует в тестовой БД.
-- Сравнение refs показало расхождение рабочей ветки `iskra/privacy-and-launch-readiness` с `main`: 158 коммитов впереди и 1 позади, общий предок `66c1aa63812f4989a404ae953a8f26252077478f`. Не выполнять автоматическое слияние. Сначала вручную разобрать единственный новый коммит `main` и возможные конфликты в регистрации/миграциях; production не менять.
+- Полный `npm audit` первоначально показал 13 уязвимостей в транзитивных зависимостях. Два прохода `npm audit fix` без `--force` устранили их: CI run #216 подтвердил `found 0 vulnerabilities`. Изменён только `package-lock.json`; `package.json` не менялся. После обновления прошли unit tests, TypeScript, lint и production build.
+- После завершения исправления одноразовый job `dependency-remediation` удалён из постоянного CI workflow; обычные проверки остались.
+- Сравнение refs показывает расхождение рабочей ветки `iskra/privacy-and-launch-readiness` с `main`: 165 коммитов впереди и 1 позади, общий предок `66c1aa63812f4989a404ae953a8f26252077478f`. Не выполнять автоматическое слияние. Сначала вручную разобрать единственный новый коммит `main` и возможные конфликты в регистрации/миграциях; production не менять.
 - Открыть Preview публично нельзя: он намеренно защищён SSO. Не отключать защиту для тестового проекта с пользовательскими данными.
+
+## Проверки после исправления зависимостей
+
+- Последняя проверенная версия приложения: commit `ba3fe450aabaf68e70a656754f0a15d5648b08b4`.
+- Полный аудит npm после безопасного обновления транзитивных зависимостей показал 0 уязвимостей. Не использовался `--force`; major-версии прямых зависимостей не менялись.
+- Изменён только lockfile. Повторно прошли unit tests, TypeScript, lint и production build. CI run #216 — SUCCESS для основного и remediation jobs.
+- CI run #217 после очистки workflow — SUCCESS для стандартного verify job; интеграционный staging job по-прежнему SKIPPED.
+- Новая Preview-сборка приложения и сборка после очистки CI workflow имеют статус READY. Preview остаётся SSO-защищённым и не является открытой production-средой.
+- Vercel Preview переменные Supabase теперь привязаны к актуальной ветке, а не к старой `iskra/audit-fixes`. В production их target не добавлялся.
+- Одноразовый workflow с правами записи в GitHub удалён после выполнения; постоянный CI больше не выполняет автоматическое изменение зависимостей.
 
 ## Что исправлено в этой итерации
 
