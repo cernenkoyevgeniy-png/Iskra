@@ -107,9 +107,19 @@ jobs:
       - name: Install current lockfile
         run: npm ci
       - name: Apply non-breaking dependency security fixes
-        run: npm audit fix
-      - name: Require no high or critical advisories
-        run: npm audit --audit-level=high
+        shell: bash
+        run: |
+          for attempt in 1 2; do
+            echo "Safe remediation pass ${attempt}/2"
+            npm audit fix || true
+            if npm audit; then
+              echo "No dependency advisories remain."
+              exit 0
+            fi
+          done
+          npm audit
+      - name: Require clean full dependency audit
+        run: npm audit
       - name: Unit tests
         run: npm test
       - name: Type check
