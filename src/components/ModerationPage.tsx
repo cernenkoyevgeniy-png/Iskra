@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Loader2, ShieldCheck, RefreshCw } from 'lucide-react';
+import { AlertCircle, Loader2, ShieldCheck, RefreshCw, History, Flag } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 type ReportRow = {
@@ -16,6 +16,17 @@ type ReportRow = {
   reported_nick: string | null;
 };
 
+type ModerationLogRow = {
+  id: string;
+  report_id: string;
+  moderator_id: string | null;
+  action: string;
+  previous_status: string | null;
+  new_status: string | null;
+  note: string | null;
+  created_at: string;
+};
+
 const statuses = [
   { value: 'new', label: 'Новая' },
   { value: 'reviewing', label: 'На проверке' },
@@ -23,13 +34,20 @@ const statuses = [
   { value: 'dismissed', label: 'Отклонена' },
 ] as const;
 
+const statusLabel = (value: string | null) =>
+  statuses.find((status) => status.value === value)?.label ?? value ?? '—';
+
 export default function ModerationPage() {
+  const [view, setView] = useState<'reports' | 'history'>('reports');
   const [reports, setReports] = useState<ReportRow[]>([]);
+  const [history, setHistory] = useState<ModerationLogRow[]>([]);
   const [filter, setFilter] = useState('new');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,7 +64,33 @@ export default function ModerationPage() {
     setLoading(false);
   }, [filter]);
 
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    const { data, error: queryError } = await supabase
+      .from('report_logs')
+      .select('id, report_id, moderator_id, action, previous_status, new_status, note, created_at')
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (queryError) {
+      setHistoryError(queryError.message);
+      setHistory([]);
+    } else {
+      setHistory((data ?? []) as ModerationLogRow[]);
+    }
+    setHistoryLoading(false);
+  }, []);
+
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (view === 'history') void loadHistory();
+  }, [view, loadHistory]);
+
+  const refreshCurrentView = () => {
+    if (view === 'history') void loadHistory();
+    else void load();
+  };
 
   const updateStatus = async (report: ReportRow, status: string) => {
     setSaving(report.id);
@@ -60,6 +104,8 @@ export default function ModerationPage() {
       setError(rpcError.message);
     } else {
       await load();
+      // Keep the audit panel fresh when a decision is made from the reports view.
+      if (view === 'history') await loadHistory();
     }
     setSaving(null);
   };
@@ -72,51 +118,135 @@ export default function ModerationPage() {
             <ShieldCheck className="h-6 w-6 text-spark-300" />
             <h1 className="font-display text-2xl font-extrabold tracking-tight">Модерация</h1>
           </div>
-          <p className="mt-1 text-sm text-white/50">Очередь жалоб и история решений через серверные RPC.</p>
+          <p className="mt-1 text-sm text-white/50">Очередь жалоб и журнал решений модераторов.</p>
         </div>
-        <button onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 disabled:opacity-50">
+        <button
+          onClick={refreshCurrentView}
+          disabled={view === 'reports' ? loading : historyLoading}
+          className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 disabled:opacity-50"
+        >
           <RefreshCw className="h-4 w-4" /> Обновить
         </button>
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-2">
-        {[{ value: 'new', label: 'Новые' }, { value: 'reviewing', label: 'На проверке' }, { value: 'resolved', label: 'Решённые' }, { value: 'dismissed', label: 'Отклонённые' }, { value: 'all', label: 'Все' }].map((item) => (
-          <button key={item.value} onClick={() => setFilter(item.value)} className={`rounded-full border px-3.5 py-2 text-sm ${filter === item.value ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}>
-            {item.label}
-          </button>
-        ))}
+      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Раздел модерации">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'reports'}
+          onClick={() => setView('reports')}
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'reports' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
+        >
+          <Flag className="h-4 w-4" /> Жалобы
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'history'}
+          onClick={() => setView('history')}
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'history' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
+        >
+          <History className="h-4 w-4" /> История решений
+        </button>
       </div>
 
-      {error && <div role="alert" className="mt-5 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
-      {loading && <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>}
-      {!loading && !error && reports.length === 0 && <p className="mt-10 text-center text-sm text-white/45">Жалоб в этой категории нет.</p>}
+      {view === 'reports' && (
+        <>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {[{ value: 'new', label: 'Новые' }, { value: 'reviewing', label: 'На проверке' }, { value: 'resolved', label: 'Решённые' }, { value: 'dismissed', label: 'Отклонённые' }, { value: 'all', label: 'Все' }].map((item) => (
+              <button
+                key={item.value}
+                onClick={() => setFilter(item.value)}
+                className={`rounded-full border px-3.5 py-2 text-sm ${filter === item.value ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
 
-      <div className="mt-5 space-y-3">
-        {reports.map((report) => (
-          <article key={report.id} className="rounded-2xl border border-white/10 bg-ink-900/60 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/75">{statuses.find((s) => s.value === report.status)?.label ?? report.status}</span>
-              <time className="text-xs text-white/40">{new Date(report.created_at).toLocaleString('ru-RU')}</time>
+          {error && <div role="alert" className="mt-5 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
+          {loading && <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>}
+          {!loading && !error && reports.length === 0 && <p className="mt-10 text-center text-sm text-white/45">Жалоб в этой категории нет.</p>}
+
+          <div className="mt-5 space-y-3">
+            {reports.map((report) => (
+              <article key={report.id} className="rounded-2xl border border-white/10 bg-ink-900/60 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/75">{statusLabel(report.status)}</span>
+                  <time className="text-xs text-white/40">{new Date(report.created_at).toLocaleString('ru-RU')}</time>
+                </div>
+                <p className="mt-3 text-sm text-white/90">{report.reason}</p>
+                <div className="mt-2 grid gap-1 text-xs text-white/50 sm:grid-cols-2">
+                  <p>Отправитель: {report.reporter_nick ?? 'Профиль недоступен'}</p>
+                  <p>На пользователя: {report.reported_nick ?? 'Профиль недоступен'}</p>
+                </div>
+                <label className="mt-4 block text-xs text-white/55">
+                  Заметка модератора
+                  <textarea
+                    value={notes[report.id] ?? report.moderator_note ?? ''}
+                    onChange={(e) => setNotes((p) => ({ ...p, [report.id]: e.target.value }))}
+                    maxLength={1000}
+                    rows={2}
+                    className="mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2 text-sm text-white outline-none focus:border-spark-500/60"
+                    placeholder="Краткое обоснование решения"
+                  />
+                </label>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {statuses.filter((status) => status.value !== report.status).map((status) => (
+                    <button
+                      key={status.value}
+                      disabled={saving === report.id}
+                      onClick={() => void updateStatus(report, status.value)}
+                      className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/10 disabled:opacity-40"
+                    >
+                      {saving === report.id ? 'Сохранение…' : status.label}
+                    </button>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      {view === 'history' && (
+        <div className="mt-5">
+          {historyError && (
+            <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {historyError}
             </div>
-            <p className="mt-3 text-sm text-white/90">{report.reason}</p>
-            <div className="mt-2 grid gap-1 text-xs text-white/50 sm:grid-cols-2">
-              <p>Отправитель: {report.reporter_nick ?? 'Профиль недоступен'}</p>
-              <p>На пользователя: {report.reported_nick ?? 'Профиль недоступен'}</p>
-            </div>
-            <label className="mt-4 block text-xs text-white/55">
-              Заметка модератора
-              <textarea value={notes[report.id] ?? report.moderator_note ?? ''} onChange={(e) => setNotes((p) => ({ ...p, [report.id]: e.target.value }))} maxLength={1000} rows={2} className="mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2 text-sm text-white outline-none focus:border-spark-500/60" placeholder="Краткое обоснование решения" />
-            </label>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {statuses.filter((s) => s.value !== report.status).map((status) => (
-                <button key={status.value} disabled={saving === report.id} onClick={() => void updateStatus(report, status.value)} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/10 disabled:opacity-40">
-                  {saving === report.id ? 'Сохранение…' : status.label}
-                </button>
-              ))}
-            </div>
-          </article>
-        ))}
-      </div>
+          )}
+          {historyLoading && <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>}
+          {!historyLoading && !historyError && history.length === 0 && (
+            <p className="mt-10 text-center text-sm text-white/45">Записей пока нет.</p>
+          )}
+          {!historyLoading && !historyError && history.length > 0 && (
+            <>
+              <p className="mb-3 text-xs text-white/40">Последние {history.length} действий. Доступ ограничен серверной ролью модератора.</p>
+              <div className="space-y-2">
+                {history.map((entry) => (
+                  <article key={entry.id} className="rounded-2xl border border-white/10 bg-ink-900/60 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-white">{entry.action === 'status_change' ? 'Изменение статуса жалобы' : entry.action}</span>
+                      <time className="text-xs text-white/40">{new Date(entry.created_at).toLocaleString('ru-RU')}</time>
+                    </div>
+                    <div className="mt-2 grid gap-1 text-xs text-white/55 sm:grid-cols-2">
+                      <p>Жалоба: <span className="font-mono">{entry.report_id.slice(0, 8)}</span></p>
+                      <p>Модератор: <span className="font-mono">{entry.moderator_id?.slice(0, 8) ?? '—'}</span></p>
+                    </div>
+                    {(entry.previous_status || entry.new_status) && (
+                      <p className="mt-2 text-sm text-white/75">
+                        {statusLabel(entry.previous_status)} → {statusLabel(entry.new_status)}
+                      </p>
+                    )}
+                    {entry.note && <p className="mt-2 whitespace-pre-wrap text-sm text-white/60">{entry.note}</p>}
+                  </article>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }
