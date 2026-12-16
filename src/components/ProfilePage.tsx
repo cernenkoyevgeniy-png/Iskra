@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import {
-  updateProfile, checkNicknameTaken, listBlockedUsers, unblockUser, deleteOwnAccount,
+  updateProfile, listBlockedUsers, unblockUser, deleteOwnAccount,
   type BlockedUserSummary,
 } from '@/lib/profiles';
 import AvatarEditor from '@/components/AvatarEditor';
@@ -91,14 +91,6 @@ export default function ProfilePage() {
     }
     setSaving(true);
     try {
-      if (normalizedNickname !== profile.nickname) {
-        const taken = await checkNicknameTaken(normalizedNickname);
-        if (taken) {
-          setMsg({ kind: 'err', text: 'Этот никнейм уже занят' });
-          setSaving(false);
-          return;
-        }
-      }
       await updateProfile(profile.id, {
         nickname: normalizedNickname,
         bio: bio.trim(),
@@ -114,7 +106,21 @@ export default function ProfilePage() {
       await refreshProfile();
       setMsg({ kind: 'ok', text: 'Профиль сохранён' });
     } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Ошибка сохранения' });
+      const errorMessage = err instanceof Error ? err.message : 'Ошибка сохранения';
+      const errorCode =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      // The database's case-insensitive unique index is the source of truth.
+      // Do not call the revoked nickname-availability RPC from the client.
+      if (
+        errorCode === '23505'
+        || /duplicate key|unique constraint|profiles_nickname_ci_idx/i.test(errorMessage)
+      ) {
+        setMsg({ kind: 'err', text: 'Этот никнейм уже занят' });
+      } else {
+        setMsg({ kind: 'err', text: errorMessage });
+      }
     } finally {
       setSaving(false);
     }
