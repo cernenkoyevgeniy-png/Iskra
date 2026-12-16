@@ -2,7 +2,10 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const allowedOrigins = new Set([
-  "https://iskra-audit-preview-git-iskra-audit-fixes-iskra15.vercel.app",
+  // Stable project URL and the current branch alias for the isolated Vercel Preview.
+  "https://iskra-audit-preview.vercel.app",
+  "https://iskra-audit-preview-git-iskra-privacy-and-launch-e32292-iskra15.vercel.app",
+  "https://iskra-audit-preview-3x2d1l4s6-iskra15.vercel.app",
   "http://localhost:5173",
   ...(Deno.env.get("APP_ALLOWED_ORIGINS") ?? "")
     .split(",")
