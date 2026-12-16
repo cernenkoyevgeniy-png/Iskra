@@ -20,12 +20,6 @@ export async function getProfile(id: string): Promise<Profile | null> {
   return getProfileVisible(id);
 }
 
-export async function checkNicknameTaken(nickname: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('check_nickname_available', { p_nickname: nickname });
-  if (error) throw error;
-  return !data;
-}
-
 export async function updateProfile(
   id: string,
   patch: Partial<Pick<Profile, 'nickname' | 'avatar_url' | 'bio' | 'interests' | 'hidden_from_search' | 'hidden_from_match' | 'school' | 'grade' | 'show_school' | 'dm_privacy'>>,
