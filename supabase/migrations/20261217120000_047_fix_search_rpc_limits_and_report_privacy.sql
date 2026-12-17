@@ -308,6 +308,7 @@ ALTER POLICY avatars_insert_own ON storage.objects
     AND path_tokens[1] = auth.uid()::text
     AND metadata->>'mimetype' = 'image/jpeg'
     AND COALESCE((metadata->>'size')::bigint, 0) <= 2097152
+    AND private.is_current_user_active()
   );
 
 ALTER POLICY avatars_update_own ON storage.objects
