@@ -96,6 +96,11 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
     groupId = createdGroup.data?.id ?? createdGroup.data?.[0]?.id;
     assert.ok(groupId, 'create_group must return a group ID');
 
+    const publicMemberHelper = await accountA.rpc('is_group_member', { gid: groupId });
+    assert.ok(publicMemberHelper.error, 'Internal membership helper must not be callable as a public RPC');
+    const publicAdminHelper = await accountA.rpc('is_group_admin', { gid: groupId });
+    assert.ok(publicAdminHelper.error, 'Internal admin helper must not be callable as a public RPC');
+
     const bypassJoin = await accountB.rpc('join_group', { p_group_id: groupId });
     assert.ok(bypassJoin.error, 'A non-invited account must not join a private group');
 
@@ -135,12 +140,34 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
     ensureNoError(groupMessage.error, 'Send group message after joining');
     assert.equal(groupMessage.data.body, 'integration group message');
 
+    const persistedGroupMessage = await accountA
+      .from('group_messages')
+      .select('id,body')
+      .eq('id', groupMessage.data.id)
+      .single();
+    ensureNoError(persistedGroupMessage.error, 'Reload group message history');
+    assert.equal(persistedGroupMessage.data.body, 'integration group message');
+
     const dm = await accountA
       .from('direct_messages')
       .insert({ sender_id: userA.id, recipient_id: userB.id, body: 'integration direct message' })
       .select('id,body,deleted_at')
       .single();
     ensureNoError(dm.error, 'Send direct message');
+
+    const readReceipt = await accountB
+      .from('direct_messages')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', dm.data.id)
+      .is('read_at', null);
+    ensureNoError(readReceipt.error, 'Recipient marks direct message as read');
+    const readReceiptVisible = await accountA
+      .from('direct_messages')
+      .select('read_at')
+      .eq('id', dm.data.id)
+      .single();
+    ensureNoError(readReceiptVisible.error, 'Sender reads receipt');
+    assert.ok(readReceiptVisible.data.read_at, 'Recipient read receipt must persist');
 
     const editAttempt = await accountA
       .from('direct_messages')
@@ -183,13 +210,25 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
     ensureNoError(conversationAfterBlock.error, 'List conversations after block');
     assert.ok(
       !(conversationAfterBlock.data ?? []).some((item) => item.other_user_id === userB.id),
-      'Blocked peer must disappear from the conversation list',
+      'Blocked peer must disappear from the blocker conversation list',
+    );
+
+    const blockedConversationForB = await accountB.rpc('list_conversations');
+    ensureNoError(blockedConversationForB.error, 'List conversations for blocked account');
+    assert.ok(
+      !(blockedConversationForB.data ?? []).some((item) => item.other_user_id === userA.id),
+      'Blocked peer must disappear from the blocked account conversation list',
     );
 
     const blockedSend = await accountA
       .from('direct_messages')
       .insert({ sender_id: userA.id, recipient_id: userB.id, body: 'must be denied' });
     assert.ok(blockedSend.error, 'A blocked peer must not receive new DMs');
+
+    const blockedSendReverse = await accountB
+      .from('direct_messages')
+      .insert({ sender_id: userB.id, recipient_id: userA.id, body: 'must also be denied' });
+    assert.ok(blockedSendReverse.error, 'The blocked account must not send new DMs either');
   } finally {
     if (userA && userB && blockCreated) {
       await accountA
