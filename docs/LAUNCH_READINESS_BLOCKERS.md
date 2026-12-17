@@ -49,3 +49,36 @@
 - Supabase Password Security: https://supabase.com/docs/guides/auth/password-security
 - Supabase Custom SMTP: https://supabase.com/docs/guides/auth/auth-smtp
 - Supabase Securing the Data API: https://supabase.com/docs/guides/api/securing-your-api
+
+
+## Дополнение — 17 декабря 2026 года, финальный технический проход
+
+### Выполнено в release-ветке и изолированной тестовой Supabase
+
+- Применены миграции 047–052; общее число зарегистрированных миграций — 52. Production Supabase и ветка `main` не изменялись.
+- 047: исправлены лимиты выдачи четырёх поисковых RPC (ограничение теперь применяется к исходным строкам до JSON-агрегации); права авторов жалоб на служебные поля модерации закрыты; Storage bucket `avatars` ограничен JPEG и 2 MiB.
+- 048: внутренние SECURITY DEFINER helpers членства/админства групп перемещены из `public` в `private`; прежние public RPC недоступны клиенту.
+- 049: для новых application-объектов, создаваемых ролью `postgres`, отозваны небезопасные default grants для `anon` и `authenticated`; service_role сохранён. Права по умолчанию для внутренней роли `supabase_admin` не менялись (платформенные права, permission denied).
+- 050: если последний администратор покидает/теряет админство, старейший оставшийся участник становится администратором; полностью пустая группа удаляется.
+- 051–052: оптимизированы RLS initplan-проверки и объединены эквивалентные permissive policies. Условия доступа сохранены логически эквивалентными.
+- Созданы rollback-only SQL regression tests: `tests/sql/048-group-rls-regression.sql` и `tests/sql/049-default-privileges.sql`. Оба выполнены на изолированной тестовой базе после миграций 052; ошибки не возвращены, транзакции откатились.
+- Проверены сценарии: создание и вступление в публичную группу, приглашение/принятие частного приглашения, group message/read receipt, DM/read receipt, взаимный Match, блокировка в обоих направлениях, privacy жалоб, запрет обычному пользователю менять статус жалобы, moderator decision/audit log, запрет прямых public helper RPC, передача group admin и cleanup пустой группы.
+- Проверено после rollback: 5 auth users (без прироста), 0 audit profiles/groups/reports, 0 таблиц public/private без RLS, 0 прямых table grants у anon, 0 групп с участниками без администратора.
+- Supabase Advisor: 0 critical issues; RLS initplan и multiple permissive policy warnings устранены. Остались 18 предупреждений SECURITY DEFINER для прикладных RPC (они намеренно используются приложением и требуют auth/role checks), 1 предупреждение о выключенной защите от скомпрометированных паролей, 3 INFO по закрытым private-таблицам без политик и 9 INFO о неиспользованных индексах.
+- CI run #244 на commit `2f8fbaedfa900d97f6077c77fc5d75df7d216ed6` завершился SUCCESS: unit tests, typecheck, lint, dependency advisory inventory, production dependency audit и production build. Job `staging-integration` остался SKIPPED (нет двух disposable login accounts и необходимых GitHub Actions secrets).
+- Vercel Preview на этом commit — READY. Это preview deployment, не production.
+
+### Что всё ещё мешает публичному запуску
+
+1. **PostgREST Exposed Schemas не подтверждён.** SQL показывает, что `anon` не имеет USAGE на `private`, а `authenticated` имеет USAGE для безопасного вызова внутренних helper-функций из RLS. Но фактический список exposed schemas нужно увидеть в Supabase Dashboard → Integrations → Data API: `private` должна отсутствовать. После этого нужен REST smoke test с клиентским токеном.
+2. **SMTP не настроен:** Resend не содержит verified sender domain, в Supabase Custom SMTP настройки не подтверждены. Нужен принадлежащий оператору домен и DNS-доступ; без этого OTP/reset delivery не тестировались.
+3. **Двухаккаунтный UI/E2E не пройден:** CI job skipped; SQL regression tests не заменяют реальный браузер, OTP и две клиентские сессии. Нужны две выделенные тестовые учётные записи и secrets, не личные аккаунты.
+4. **Удаление аккаунта:** функция active, verify_jwt=true и реализует повторную авторизацию/очистку Storage/Auth; полноценный end-to-end на одноразовом аккаунте не проводился.
+5. **Аватары публично читаются:** bucket `avatars` остаётся public для совместимости с текущей моделью URL. Ограничения на запись установлены; публичное чтение фотографий должно быть осознанно одобрено оператором либо заменено на private bucket + signed URL с отдельным UI/регрессионным тестированием.
+6. **Пароли:** Supabase Leaked Password Protection отключена. На текущем Free-плане функция недоступна; повышение плана/любые расходы не выполнялись.
+7. **Правовая и детская безопасность:** политика, согласие и регламент модерации остаются draft с незаполненными реквизитами, основаниями, сроками хранения и контактами. Не утверждены оператор, возрастная модель, проверка согласия представителя и назначенный взрослый ответственный за безопасность/модерацию.
+8. **Регион данных:** тестовая Supabase размещена в eu-west-1 (Ирландия). Нужна письменная юридическая оценка целевой аудитории, локализации, трансграничной передачи и классификации сервиса до выбора production-инфраструктуры.
+
+### Решение
+
+**Release Preview технически собирается и проходит CI. Публичный запуск с реальными школьниками по-прежнему NO-GO до закрытия пунктов выше.** Не сливать эту ветку в `main`, не переключать production и не использовать текущую тестовую БД как production без отдельного согласования оператора.
