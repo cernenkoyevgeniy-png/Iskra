@@ -318,7 +318,46 @@ BEGIN
     RAISE EXCEPTION 'TEST_FAIL: blocked DM insert was not denied';
   END IF;
 
-  RAISE NOTICE 'PASS: helper isolation, groups, invitations, group messages/read receipts, DMs/read receipts, Match, report privacy, moderator-only decision/audit and symmetric block enforcement';
+  -- The only group administrator leaves: the remaining member must become admin.
+  v_claims := jsonb_build_object(
+    'sub', v_user_a, 'role', 'authenticated',
+    'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
+  );
+  PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  PERFORM set_config('request.jwt.claims', v_claims::text, true);
+
+  DELETE FROM public.group_members
+  WHERE group_id = v_public_group_id
+    AND user_id = v_user_a;
+
+  v_claims := jsonb_build_object(
+    'sub', v_user_b, 'role', 'authenticated',
+    'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
+  );
+  PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  PERFORM set_config('request.jwt.claims', v_claims::text, true);
+
+  IF NOT private.is_group_admin(v_public_group_id) THEN
+    RAISE EXCEPTION 'TEST_FAIL: remaining member was not promoted after admin exit';
+  END IF;
+
+  -- If the final member leaves, the now-empty group must be removed.
+  SELECT g.id INTO v_private_group_id
+  FROM public.create_group(
+    'Audit empty ' || substr(gen_random_uuid()::text, 1, 8),
+    'Temporary last-member exit test',
+    false
+  ) AS g;
+
+  DELETE FROM public.group_members
+  WHERE group_id = v_private_group_id
+    AND user_id = v_user_b;
+
+  IF EXISTS (SELECT 1 FROM public.groups WHERE id = v_private_group_id) THEN
+    RAISE EXCEPTION 'TEST_FAIL: empty group remains after its final member leaves';
+  END IF;
+
+  RAISE NOTICE 'PASS: helper isolation, groups, invitations, group messages/read receipts, DMs/read receipts, Match, report privacy, moderator-only decision/audit, symmetric block enforcement, admin succession and empty-group cleanup';
 END
 $audit$;
 
