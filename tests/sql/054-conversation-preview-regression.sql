@@ -55,6 +55,22 @@ BEGIN
   IF v_conversation.unread <> 1 THEN
     RAISE EXCEPTION 'Expected exactly one unread non-deleted message, got: %', v_conversation.unread;
   END IF;
+
+  -- The sender must see the same deleted-message placeholder in the other direction.
+  PERFORM set_config('request.jwt.claim.sub', v_sender::text, true);
+  SELECT * INTO v_conversation
+  FROM public.list_conversations() c
+  WHERE c.other_user_id = v_recipient;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Outgoing conversation was not returned';
+  END IF;
+  IF v_conversation.last_body <> 'Сообщение удалено' THEN
+    RAISE EXCEPTION 'Sender expected deleted-message placeholder, got: %', v_conversation.last_body;
+  END IF;
+  IF v_conversation.unread <> 0 THEN
+    RAISE EXCEPTION 'Sender must not see unread messages from the other account, got: %', v_conversation.unread;
+  END IF;
 END;
 $test$;
 ROLLBACK;
