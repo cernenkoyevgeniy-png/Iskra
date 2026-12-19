@@ -48,9 +48,9 @@ Fix:
 - Group messages, direct messages and reports have database-side per-user rate limits.
 - Group creation is limited to 5/hour, invitations to 20/hour, joins to 10/minute and Match swipes to 60/minute. These limits are enforced by database triggers and serialized with transaction advisory locks.
 - Moderator RPCs check the role in `app_metadata`, not user-editable metadata.
-- All 18 original authenticated application RPCs were inspected. Eight were safely converted from `SECURITY DEFINER` to `SECURITY INVOKER` with narrow grants and RLS policies: `list_conversations`, `list_my_groups`, `list_my_invitations`, `list_my_matches`, `create_group`, `create_group_invitation`, `decline_group_invitation`, and `join_group`. The conversion preserves an empty `search_path`.
-- The remaining 10 public RPCs retain `SECURITY DEFINER` because their current behavior relies on access to masked profile columns, cross-user match/swipe state, aggregate group membership, or moderator-only report data. They still require individual hardening/verification; their lint warning is not waived merely because the function has an authentication check.
-- After the conversion, the Supabase security check reports 10 (down from 18) `authenticated_security_definer_function_executable` findings. The separate leaked-password-protection warning remains.
+- All 18 original authenticated application RPCs were inspected. Eight were safely converted from `SECURITY DEFINER` to `SECURITY INVOKER` with narrow grants and RLS policies: `list_conversations`, `list_my_groups`, `list_my_invitations`, `list_my_matches`, `create_group`, `create_group_invitation`, `decline_group_invitation`, and `join_group`, and `update_report_status`. The conversion preserves an empty `search_path`.
+- The remaining 9 public RPCs retain `SECURITY DEFINER`: `accept_group_invitation`, `get_match_cards`, `get_profile_visible`, `list_recommended`, `list_reports`, `record_swipe`, `search_by_school`, `search_profiles`, and `search_public_groups`. Their current behavior relies on masked profile columns, cross-user match/swipe state, aggregate group membership, or moderator-only report data. They still require individual redesign/verification; their lint warning is not waived merely because a function has an authentication check.
+- After the conversion, the Supabase security check reports 9 (down from 18) `authenticated_security_definer_function_executable` findings. The separate leaked-password-protection warning remains.
 
 ## Additional RLS-backed RPC conversion — 19 December 2026
 
@@ -58,7 +58,9 @@ Migration `20261219194251_scope_safe_app_rpcs_to_invoker` converts eight RPCs th
 
 The invite-list RPC uses a left join for inviter display data so an invite remains visible to its intended recipient without bypassing profile visibility. Regression file `tests/sql/059-safe-rpcs-invoker-regression.sql` passed against the isolated test project. The test exercised existing conversations and memberships, pending invitation visibility for a private group, public-group self-join, creator-admin group creation, and invite decline; it rolled back all fixtures.
 
-The remaining 10 RPCs were not mechanically changed. Their current result sets or writes depend on restricted columns or cross-user state that ordinary table grants/RLS do not safely expose. A future conversion needs either narrower private helper APIs or a redesign of the relevant data model. Removing privileges now would either break functionality or disclose fields such as private school/grade settings, hidden-from-match preferences, incoming swipes, or moderator details.
+A follow-up migration, `20261219204155_convert_moderator_report_update_to_invoker`, converts `update_report_status` to `SECURITY INVOKER`. It grants only the required report status/audit columns and adds moderator-only UPDATE/INSERT RLS policies based on trusted `app_metadata`. Regression file `tests/sql/060-moderator-report-invoker-regression.sql` passed: a moderator could change status and write an audit log, while a non-moderator was denied. Test fixtures were rolled back.
+
+The remaining 9 RPCs were not mechanically changed. Their current result sets or writes depend on restricted columns or cross-user state that ordinary table grants/RLS do not safely expose. A future conversion needs either narrower private helper APIs or a redesign of the relevant data model. Removing privileges now would either break functionality or disclose fields such as private school/grade settings, hidden-from-match preferences, incoming swipes, or moderator details.
 
 ## Remaining checks / decisions
 
