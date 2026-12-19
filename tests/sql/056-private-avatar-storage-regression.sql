@@ -35,6 +35,8 @@ BEGIN
 
   IF v_read_policy IS NULL
      OR position('allow_any_operation' in v_read_policy) = 0
+     OR position('storage.object.sign' in v_read_policy) = 0
+     OR position('storage.object.get_signed' in v_read_policy) = 0
      OR position('private.has_block' in v_read_policy) = 0
      OR position('hidden_from_search' in v_read_policy) = 0
      OR position('object.list' in v_read_policy) > 0 THEN
