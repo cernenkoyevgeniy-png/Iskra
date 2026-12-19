@@ -84,6 +84,93 @@ BEGIN
     RAISE EXCEPTION 'has_block returned a result for a pair unrelated to the caller';
   END IF;
 END;
-$$;
+$;
+
+DO $
+DECLARE
+  v_actor uuid;
+  v_recipient uuid;
+  v_user_a uuid;
+  v_user_b uuid;
+BEGIN
+  SELECT a.id, b.id
+  INTO v_actor, v_recipient
+  FROM auth.users a
+  JOIN auth.users b ON a.id <> b.id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.blocks x
+    WHERE (x.blocker_id=a.id AND x.blocked_id=b.id)
+       OR (x.blocker_id=b.id AND x.blocked_id=a.id)
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM public.matches m
+    WHERE (m.user_a=a.id AND m.user_b=b.id)
+       OR (m.user_a=b.id AND m.user_b=a.id)
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM public.direct_messages d
+    WHERE (d.sender_id=a.id AND d.recipient_id=b.id)
+       OR (d.sender_id=b.id AND d.recipient_id=a.id)
+  )
+  ORDER BY a.id,b.id
+  LIMIT 1;
+
+  IF v_actor IS NULL OR v_recipient IS NULL THEN
+    RAISE EXCEPTION 'No clean test user pair available';
+  END IF;
+
+  v_user_a := LEAST(v_actor,v_recipient);
+  v_user_b := GREATEST(v_actor,v_recipient);
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub',v_actor,'role','authenticated')::text,
+    true
+  );
+
+  UPDATE public.profiles SET dm_privacy='all' WHERE id=v_recipient;
+  IF NOT private.can_send_direct_message(v_recipient) THEN
+    RAISE EXCEPTION 'dm_privacy=all should permit an unblocked recipient';
+  END IF;
+
+  UPDATE public.profiles SET dm_privacy='matches' WHERE id=v_recipient;
+  IF private.can_send_direct_message(v_recipient) THEN
+    RAISE EXCEPTION 'dm_privacy=matches should deny a non-match';
+  END IF;
+
+  INSERT INTO public.matches(user_a,user_b) VALUES(v_user_a,v_user_b);
+  IF NOT private.can_send_direct_message(v_recipient) THEN
+    RAISE EXCEPTION 'dm_privacy=matches should permit a mutual match';
+  END IF;
+  DELETE FROM public.matches WHERE user_a=v_user_a AND user_b=v_user_b;
+
+  UPDATE public.profiles SET dm_privacy='none' WHERE id=v_recipient;
+  IF private.can_send_direct_message(v_recipient) THEN
+    RAISE EXCEPTION 'dm_privacy=none should deny until a conversation already exists';
+  END IF;
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub',v_recipient,'role','authenticated')::text,
+    true
+  );
+  INSERT INTO public.direct_messages(sender_id,recipient_id,body)
+  VALUES(v_recipient,v_actor,'regression fixture');
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub',v_actor,'role','authenticated')::text,
+    true
+  );
+  IF NOT private.can_send_direct_message(v_recipient) THEN
+    RAISE EXCEPTION 'dm_privacy=none should permit an existing conversation';
+  END IF;
+
+  INSERT INTO public.blocks(blocker_id,blocked_id) VALUES(v_actor,v_recipient);
+  IF private.can_send_direct_message(v_recipient) THEN
+    RAISE EXCEPTION 'a block must override every DM privacy mode';
+  END IF;
+END;
+$;
 
 ROLLBACK;
