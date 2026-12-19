@@ -36,6 +36,7 @@ Fix:
 - Authenticated profile reads are column-limited; school, grade and visibility controls are not directly selectable.
 - Direct messages are participant-scoped and filtered for blocks. The update trigger protects sender/recipient metadata and read-state integrity.
 - Group messages, direct messages and reports have database-side per-user rate limits.
+- Group creation is limited to 5/hour, invitations to 20/hour, joins to 10/minute and match swipes to 60/minute. These limits are enforced by database triggers and serialized with transaction advisory locks.
 - Moderator RPCs check the role in `app_metadata`, not user-editable metadata.
 - All 18 authenticated application `SECURITY DEFINER` RPCs inspected have an empty `search_path` and perform their own user/role checks. Their Supabase lint warning reflects the intentional authenticated RPC surface; revoking execution indiscriminately would break application features and is not a security fix.
 
