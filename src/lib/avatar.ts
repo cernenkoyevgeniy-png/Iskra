@@ -1,8 +1,15 @@
 import { supabase } from '@/lib/supabase';
+import { getAvatarStoragePath } from '@/lib/avatarRules.js';
+
+export { getAvatarStoragePath };
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 export const AVATAR_DIM = 512;
 export const AVATAR_MAX_INPUT_BYTES = 20 * 1024 * 1024;
+export const AVATAR_SIGNED_URL_TTL_SECONDS = 300;
+
+const signedUrlCache = new Map<string, { url: string; expiresAt: number }>();
+const signedUrlRequests = new Map<string, Promise<string | null>>();
 
 function isHeic(file: File): boolean {
   const t = file.type.toLowerCase();
@@ -64,9 +71,53 @@ async function imageToJpegBlob(img: HTMLImageElement, dim = AVATAR_DIM): Promise
 }
 
 /**
+ * Resolves a database avatar reference to a short-lived URL.
+ * Avatar references are paths, never public URLs. Cache entries are kept
+ * shorter than the signed URL lifetime to limit the useful life of copied links.
+ */
+export async function resolveAvatarImageUrl(value: string | null | undefined): Promise<string | null> {
+  if (!value) return null;
+  const path = getAvatarStoragePath(value);
+  if (!path) return null;
+
+  const cached = signedUrlCache.get(value);
+  if (cached && cached.expiresAt > Date.now() + 30_000) return cached.url;
+
+  const existing = signedUrlRequests.get(value);
+  if (existing) return existing;
+
+  const request = (async () => {
+    const { data, error } = await supabase.storage
+      .from('avatars')
+      .createSignedUrl(path, AVATAR_SIGNED_URL_TTL_SECONDS);
+    if (error || !data?.signedUrl) return null;
+
+    signedUrlCache.set(value, {
+      url: data.signedUrl,
+      expiresAt: Date.now() + (AVATAR_SIGNED_URL_TTL_SECONDS - 30) * 1000,
+    });
+    return data.signedUrl;
+  })();
+
+  signedUrlRequests.set(value, request);
+  try {
+    return await request;
+  } finally {
+    if (signedUrlRequests.get(value) === request) {
+      signedUrlRequests.delete(value);
+    }
+  }
+}
+
+export function invalidateAvatarImageUrl(value: string | null | undefined): void {
+  if (!value) return;
+  signedUrlCache.delete(value);
+  signedUrlRequests.delete(value);
+}
+
+/**
  * Нормализует выбранный файл в JPEG Blob размером 512×512.
  * Конвертирует HEIC/HEIF и неизвестные форматы через canvas.
- * Бросает понятную ошибку, если браузер не может декодировать файл.
  */
 export async function normalizeImageFile(
   file: File,
@@ -105,43 +156,39 @@ export async function normalizeImageFile(
   }
 }
 
-/**
- * Обрезает выбранный файл в квадрат 512×512 (cover-crop по центру).
- */
+/** Обрезает выбранный файл в квадрат 512×512 (cover-crop по центру). */
 export async function cropToSquareBlob(file: File): Promise<Blob> {
   const { blob } = await normalizeImageFile(file);
   return blob;
 }
 
 /**
- * Загружает обработанный аватар в storage bucket 'avatars' и возвращает
- * публичный URL с параметром кеш-бастинга.
+ * Uploads to the user's single allowed private avatar object.
+ * The database stores a path reference plus a version marker, not a public URL.
  */
 export async function uploadAvatarBlob(userId: string, blob: Blob, ext = 'jpg'): Promise<string> {
+  if (ext !== 'jpg') throw new Error('Поддерживается только JPEG');
   if (blob.size > AVATAR_MAX_BYTES) {
     throw new Error('Размер файла не должен превышать 2 МБ');
   }
-  // Keep one stable object per user; upsert replaces the previous avatar instead of
-  // creating a new permanent Storage object on every profile-photo change.
-  const path = `${userId}/avatar.${ext}`;
+
+  const path = `${userId}/avatar.jpg`;
   const { error: upErr } = await supabase.storage
     .from('avatars')
-    .upload(path, blob, { cacheControl: '3600', upsert: true, contentType: 'image/jpeg' });
+    .upload(path, blob, { cacheControl: '0', upsert: true, contentType: 'image/jpeg' });
   if (upErr) throw upErr;
 
-  const { data } = supabase.storage.from('avatars').getPublicUrl(path);
-  return `${data.publicUrl}?v=${Date.now()}`;
+  const reference = `${path}?v=${Date.now()}`;
+  invalidateAvatarImageUrl(reference);
+  return reference;
 }
 
-/**
- * Удаляет файл аватара из storage по URL (если это наш bucket).
- */
-export async function removeAvatarFromStorage(url: string): Promise<void> {
-  const marker = '/storage/v1/object/public/avatars/';
-  const idx = url.indexOf(marker);
-  if (idx === -1) return;
-  const path = decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
-  if (!path) return;
+/** Removes the user's avatar object using either its path or a legacy URL. */
+export async function removeAvatarFromStorage(value: string): Promise<void> {
+  const path = getAvatarStoragePath(value);
+  if (!path) throw new Error('Недопустимый путь аватара');
+
   const { error } = await supabase.storage.from('avatars').remove([path]);
   if (error) throw error;
+  invalidateAvatarImageUrl(value);
 }
