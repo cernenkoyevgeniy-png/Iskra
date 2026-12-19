@@ -32,8 +32,8 @@ BEGIN
     RAISE EXCEPTION 'update_report_status must be SECURITY INVOKER with an empty search_path';
   END IF;
 
-  IF NOT has_table_privilege('authenticated', 'public.reports', 'UPDATE')
-     OR NOT has_table_privilege('authenticated', 'public.report_logs', 'INSERT') THEN
+  IF NOT has_column_privilege('authenticated', 'public.reports', 'status', 'UPDATE')
+     OR NOT has_column_privilege('authenticated', 'public.report_logs', 'report_id', 'INSERT') THEN
     RAISE EXCEPTION 'Restricted report write grants are missing';
   END IF;
 
