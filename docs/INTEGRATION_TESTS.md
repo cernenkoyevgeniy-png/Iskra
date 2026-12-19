@@ -78,3 +78,11 @@ ISKRA_RUN_INTEGRATION_TESTS=true
 - `tests/sql/049-default-privileges.sql` проверяет, что новые public table/function не получают доступ anon/authenticated автоматически, но service_role остаётся доступен.
 - Оба сценария выполняются в одной транзакции с `ROLLBACK`; их запуск подтверждён на изолированном тестовом проекте после миграций 052 от 17 декабря 2026 года.
 - Эти SQL tests проверяют поведение базы с синтетическими JWT claims. Они не заменяют логин реальных Auth test accounts, email OTP и UI/E2E в браузере.
+
+
+## DM conversation regression after migrations 053–054
+
+- `tests/sql/054-conversation-preview-regression.sql` exercises an incoming DM conversation using two existing isolated test profiles.
+- It verifies that incoming messages appear in the recipient's conversation list, the latest soft-deleted message appears as `Сообщение удалено`, and deleted unread rows are excluded from the unread count.
+- The script wraps its fixture rows in a transaction and rolls them back.
+- Migration 053 also pins the 18 authenticated SECURITY DEFINER RPCs to an empty `search_path`; the Supabase Advisor still reports the generic authenticated-execution warning because app RPCs remain intentionally callable by signed-in users. The warning must be evaluated by function authorization and ACL, not suppressed by removing required app permissions.

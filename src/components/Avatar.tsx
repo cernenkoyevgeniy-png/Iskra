@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { resolveAvatarImageUrl } from '@/lib/avatar';
 
 type Props = {
   url: string | null | undefined;
@@ -23,29 +24,41 @@ const ROUNDED: Record<string, string> = {
 };
 
 export default function Avatar({ url, name, size = 'md', className = '', rounded = 'full' }: Props) {
+  const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const initial = (name?.[0] ?? '?').toUpperCase();
 
-  if (url && !failed) {
+  useEffect(() => {
+    let active = true;
+    setImageSrc(null);
+    setFailed(false);
+
+    if (url) {
+      void resolveAvatarImageUrl(url).then((signedUrl) => {
+        if (active) setImageSrc(signedUrl);
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [url]);
+
+  const wrapperClass = `flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-spark-500/40 to-rose-500/30 font-display font-bold uppercase text-white ${SIZES[size]} ${ROUNDED[rounded]} ${className}`;
+
+  if (imageSrc && !failed) {
     return (
-      <div
-        className={`flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-spark-500/40 to-rose-500/30 font-display font-bold uppercase text-white ${SIZES[size]} ${ROUNDED[rounded]} ${className}`}
-      >
+      <div className={wrapperClass}>
         <img
-          src={url}
+          src={imageSrc}
           alt=""
           className="h-full w-full object-cover"
+          referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
         />
       </div>
     );
   }
 
-  return (
-    <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-spark-500/40 to-rose-500/30 font-display font-bold uppercase text-white ${SIZES[size]} ${ROUNDED[rounded]} ${className}`}
-    >
-      {initial}
-    </div>
-  );
+  return <div className={wrapperClass}>{initial}</div>;
 }

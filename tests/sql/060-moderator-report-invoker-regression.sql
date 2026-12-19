@@ -1,0 +1,99 @@
+-- Verify moderator report writes under caller privileges and deny non-moderators.
+-- Requires three disposable auth users. All fixtures are rolled back.
+BEGIN;
+
+DO $test$
+DECLARE
+  v_reporter uuid;
+  v_target uuid;
+  v_moderator uuid;
+  v_report uuid;
+  v_status text;
+  v_log_count int;
+  v_non_moderator_denied boolean := false;
+BEGIN
+  SELECT id INTO v_reporter FROM auth.users ORDER BY created_at LIMIT 1;
+  SELECT id INTO v_target FROM auth.users WHERE id <> v_reporter ORDER BY created_at LIMIT 1;
+  SELECT id INTO v_moderator
+  FROM auth.users
+  WHERE id NOT IN (v_reporter, v_target)
+  ORDER BY created_at
+  LIMIT 1;
+
+  IF v_reporter IS NULL OR v_target IS NULL OR v_moderator IS NULL THEN
+    RAISE EXCEPTION 'Three disposable auth users are required';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p
+    WHERE p.oid = 'public.update_report_status(uuid,text,text)'::regprocedure
+      AND (p.prosecdef OR NOT (p.proconfig @> ARRAY['search_path=""']))
+  ) THEN
+    RAISE EXCEPTION 'update_report_status must be SECURITY INVOKER with an empty search_path';
+  END IF;
+
+  IF NOT has_column_privilege('authenticated', 'public.reports', 'status', 'UPDATE')
+     OR NOT has_column_privilege('authenticated', 'public.report_logs', 'report_id', 'INSERT') THEN
+    RAISE EXCEPTION 'Restricted report write grants are missing';
+  END IF;
+
+  -- Create a report fixture with a matching actor claim for the DB-side rate limit.
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub',v_reporter,'role','authenticated')::text,
+    true
+  );
+  INSERT INTO public.reports(reporter_id,reported_id,reason,status)
+  VALUES (v_reporter,v_target,'invoker regression fixture','new')
+  RETURNING id INTO v_report;
+
+  -- Moderator can change status and write an immutable audit record.
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object(
+      'sub',v_moderator,
+      'role','authenticated',
+      'app_metadata',json_build_object('role','moderator')
+    )::text,
+    true
+  );
+  EXECUTE 'SET LOCAL ROLE authenticated';
+
+  PERFORM public.update_report_status(v_report,'reviewing','checked under invoker');
+
+  SELECT status INTO v_status
+  FROM public.reports
+  WHERE id = v_report;
+  IF v_status <> 'reviewing' THEN
+    RAISE EXCEPTION 'Moderator invoker update did not persist the status';
+  END IF;
+
+  SELECT count(*) INTO v_log_count
+  FROM public.report_logs
+  WHERE report_id = v_report;
+  IF v_log_count <> 1 THEN
+    RAISE EXCEPTION 'Expected one moderator audit row, got %',v_log_count;
+  END IF;
+
+  -- A normal account cannot call the moderator operation successfully.
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub',v_reporter,'role','authenticated')::text,
+    true
+  );
+  EXECUTE 'SET LOCAL ROLE authenticated';
+
+  BEGIN
+    PERFORM public.update_report_status(v_report,'resolved','unauthorized attempt');
+  EXCEPTION WHEN OTHERS THEN
+    v_non_moderator_denied := true;
+  END;
+
+  IF NOT v_non_moderator_denied THEN
+    RAISE EXCEPTION 'Non-moderator unexpectedly updated a report';
+  END IF;
+END;
+$test$;
+
+ROLLBACK;
