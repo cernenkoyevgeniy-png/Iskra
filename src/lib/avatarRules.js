@@ -1,4 +1,4 @@
-const PROFILE_AVATAR_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/avatar\.jpg$/i;
+const PROFILE_AVATAR_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/avatar\.jpg$/i;
 
 const STORAGE_PATH_MARKERS = [
   "/storage/v1/object/public/avatars/",
