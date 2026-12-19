@@ -86,7 +86,7 @@ BEGIN
 END;
 $$;
 
-DO $
+DO $$
 DECLARE
   v_actor uuid;
   v_recipient uuid;
