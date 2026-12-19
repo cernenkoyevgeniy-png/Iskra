@@ -169,7 +169,7 @@ export default function ProfilePage() {
 
       <div className="mt-6 flex items-center gap-4">
         <div className="relative">
-          <Avatar url={avatar} name={nickname} size="xl" />
+          <Avatar key={`${profile.id}:${profile.updated_at}`} url={avatar} name={nickname} size="xl" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg font-bold">{profile.nickname}</p>
