@@ -68,3 +68,5 @@ Database regression tests cover the new helper grants and caller-scoped block pr
 The `private` schema exposure list could not be read from the available database connection and must be confirmed in Supabase Dashboard. This audit does not claim that it is excluded from PostgREST.
 
 The Edge Function deployment was verified on the isolated test project only. This branch is a protected preview, not production.
+
+The isolated test project's rate-limit migration was applied twice through the migration tool. Both applications were idempotent and produced the same final triggers/function/constraint; the two matching timestamped migration files are retained in this branch to preserve remote migration-history parity. The new migration files now use the exact versions recorded by the isolated database. Reconcile this history during any later promotion review rather than manually deleting managed migration records.
