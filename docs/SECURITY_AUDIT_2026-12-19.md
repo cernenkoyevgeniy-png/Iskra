@@ -6,7 +6,7 @@
 - Supabase project: isolated test project `exvtakhkwvfqhdsuajzk` (eu-west-1)
 - Production and `main`: not changed.
 
-## Confirmed finding fixed
+## Confirmed findings fixed
 
 ### Account deletion reauthentication was account-wide, not session-bound
 
@@ -17,6 +17,18 @@ Fix:
 - Require the matching `auth.sessions` row to belong to the same user and have been created within the previous 10 minutes.
 - The verifier is `SECURITY DEFINER`, uses an empty `search_path`, and can be executed only by `service_role`; its body also checks the request JWT role.
 - The `delete-account` Edge Function still requires JWT verification and now rejects old or mismatched sessions before touching Storage or Auth.
+
+### Public avatar bucket exposed images outside application authorization
+
+The `avatars` bucket was public. Supabase serves public bucket URLs without evaluating object download RLS policies, so the former authenticated-only SELECT policy did not protect public URLs.
+
+Fix:
+- Switch `avatars` to a private bucket.
+- Replace the broad SELECT policy with an operation-aware policy that permits signing/authenticated reads but excludes object listing.
+- Permit reads only for the owner or profiles visible under the app's hidden-profile and block rules.
+- Restrict object write/update/delete to exactly `{user_id}/avatar.jpg`, JPEG, maximum 2 MiB.
+- Replace public URLs in profile records with path references plus a cache version marker; reject arbitrary external avatar URLs using a profile CHECK constraint.
+- The frontend now resolves profile avatar references to short-lived signed URLs (5 minutes) and caches them briefly.
 
 ## Controls inspected
 
@@ -29,12 +41,15 @@ Fix:
 
 ## Remaining checks / decisions
 
-1. Verify in Supabase Dashboard that `private` is absent from Data API → Exposed schemas, then verify an authenticated REST request to a private helper is rejected. SQL grants alone do not prove the API schema allowlist.
-2. The `avatars` bucket is public. Uploads are constrained to the user's own path, JPEG and 2 MiB, but public URLs are readable without authentication. Confirm whether public avatar visibility is an intentional product decision before release.
-3. Leaked-password protection remains disabled on the current Free plan. Enabling it requires a plan/cost decision.
-4. Two-account browser/API integration tests and a disposable-account deletion E2E test remain unrun; no real user accounts or credentials were used in this audit.
-5. The isolated test project is in Ireland. Confirm the production data region, privacy/consent documents, legal operator and applicable data-transfer obligations before public launch.
+1. Confirm in Supabase Dashboard that `private` is absent from Data API → Exposed schemas, then verify an authenticated REST request to a private helper is rejected. SQL grants alone do not prove the API schema allowlist.
+2. Leaked-password protection remains disabled on the current Free plan. Enabling it requires a plan/cost decision.
+3. Two-account browser/API integration tests and a disposable-account deletion E2E test remain unrun; no real user accounts or credentials were used in this audit.
+4. The isolated test project is in Ireland. Confirm the production data region, privacy/consent documents, legal operator and applicable data-transfer obligations before public launch.
 
 ## Verification limits
 
-The SQL regression checks function privileges, the empty search path, rejection of non-service-role calls and rejection of non-existent sessions. There were no sessions created in the preceding 10 minutes during this audit, so the positive fresh-session branch still needs the two-account E2E test. The Edge Function deployment was verified on the isolated test project only.
+The SQL regression checks function privileges, the empty search path, rejection of non-service-role calls and rejection of non-existent sessions. There were no sessions created in the preceding 10 minutes during this audit, so the positive fresh-session branch still needs the two-account E2E test.
+
+The private avatar bucket has no uploaded objects in the isolated test project at the time of this change. The new policy and path checks are verified in SQL; authenticated upload, signed-URL creation, visibility denial and avatar rendering still need a browser/API test.
+
+The Edge Function deployment was verified on the isolated test project only. This branch is a protected preview, not production.
