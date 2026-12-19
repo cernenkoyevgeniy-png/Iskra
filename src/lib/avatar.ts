@@ -87,16 +87,20 @@ export async function resolveAvatarImageUrl(value: string | null | undefined): P
   if (existing) return existing;
 
   const request = (async () => {
-    const { data, error } = await supabase.storage
-      .from('avatars')
-      .createSignedUrl(path, AVATAR_SIGNED_URL_TTL_SECONDS);
-    if (error || !data?.signedUrl) return null;
+    try {
+      const { data, error } = await supabase.storage
+        .from('avatars')
+        .createSignedUrl(path, AVATAR_SIGNED_URL_TTL_SECONDS);
+      if (error || !data?.signedUrl) return null;
 
-    signedUrlCache.set(value, {
-      url: data.signedUrl,
-      expiresAt: Date.now() + (AVATAR_SIGNED_URL_TTL_SECONDS - 30) * 1000,
-    });
-    return data.signedUrl;
+      signedUrlCache.set(value, {
+        url: data.signedUrl,
+        expiresAt: Date.now() + (AVATAR_SIGNED_URL_TTL_SECONDS - 30) * 1000,
+      });
+      return data.signedUrl;
+    } catch {
+      return null;
+    }
   })();
 
   signedUrlRequests.set(value, request);
