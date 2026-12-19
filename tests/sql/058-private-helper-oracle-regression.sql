@@ -84,7 +84,7 @@ BEGIN
     RAISE EXCEPTION 'has_block returned a result for a pair unrelated to the caller';
   END IF;
 END;
-$;
+$$;
 
 DO $
 DECLARE
@@ -171,6 +171,6 @@ BEGIN
     RAISE EXCEPTION 'a block must override every DM privacy mode';
   END IF;
 END;
-$;
+$$;
 
 ROLLBACK;
