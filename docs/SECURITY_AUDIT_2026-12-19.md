@@ -24,11 +24,21 @@ The `avatars` bucket was public. Supabase serves public bucket URLs without eval
 
 Fix:
 - Switch `avatars` to a private bucket.
-- Replace the broad SELECT policy with an operation-aware policy that permits signing/authenticated reads but excludes object listing.
+- Replace the broad SELECT policy with an operation-aware policy that permits signed URL creation, signed downloads and authenticated reads, but excludes object listing. The allowlist follows Supabase Storage's current operation names.
 - Permit reads only for the owner or profiles visible under the app's hidden-profile and block rules.
 - Restrict object write/update/delete to exactly `{user_id}/avatar.jpg`, JPEG, maximum 2 MiB.
 - Replace public URLs in profile records with path references plus a cache version marker; reject arbitrary external avatar URLs using a profile CHECK constraint.
 - The frontend now resolves profile avatar references to short-lived signed URLs (5 minutes) and caches them briefly.
+
+### Private RLS helpers exposed cross-user boolean details if the private schema were accidentally exposed
+
+The DM insert policy had directly called helper functions that returned a target user's DM privacy mode and tested arbitrary user pairs for matches, prior DMs and block state.
+
+Fix:
+- Replace the DM insert policy's direct helper calls with one scoped `private.can_send_direct_message(recipient_id)` SECURITY DEFINER function that checks only the authenticated caller's ability to message that recipient and returns a boolean.
+- Revoke authenticated execution of `private.get_dm_privacy`, `private.has_match` and `private.has_prior_dm`.
+- Scope `private.has_block` so at least one endpoint must equal `auth.uid()`; arbitrary third-party pair probes return false.
+- All changed helpers retain an empty `search_path`.
 
 ## Controls inspected
 
@@ -36,7 +46,7 @@ Fix:
 - Authenticated profile reads are column-limited; school, grade and visibility controls are not directly selectable.
 - Direct messages are participant-scoped and filtered for blocks. The update trigger protects sender/recipient metadata and read-state integrity.
 - Group messages, direct messages and reports have database-side per-user rate limits.
-- Group creation is limited to 5/hour, invitations to 20/hour, joins to 10/minute and match swipes to 60/minute. These limits are enforced by database triggers and serialized with transaction advisory locks.
+- Group creation is limited to 5/hour, invitations to 20/hour, joins to 10/minute and Match swipes to 60/minute. These limits are enforced by database triggers and serialized with transaction advisory locks.
 - Moderator RPCs check the role in `app_metadata`, not user-editable metadata.
 - All 18 authenticated application `SECURITY DEFINER` RPCs inspected have an empty `search_path` and perform their own user/role checks. Their Supabase lint warning reflects the intentional authenticated RPC surface; revoking execution indiscriminately would break application features and is not a security fix.
 
@@ -52,5 +62,9 @@ Fix:
 The SQL regression checks function privileges, the empty search path, rejection of non-service-role calls and rejection of non-existent sessions. There were no sessions created in the preceding 10 minutes during this audit, so the positive fresh-session branch still needs the two-account E2E test.
 
 The private avatar bucket has no uploaded objects in the isolated test project at the time of this change. The new policy and path checks are verified in SQL; authenticated upload, signed-URL creation, visibility denial and avatar rendering still need a browser/API test.
+
+Database regression tests cover the new helper grants and caller-scoped block predicate. The 5/20/10/60 action limits were also exercised transactionally using disposable test users; the sixth group, 21st invitation, 11th join and 61st swipe were rejected, and fixtures were rolled back.
+
+The `private` schema exposure list could not be read from the available database connection and must be confirmed in Supabase Dashboard. This audit does not claim that it is excluded from PostgREST.
 
 The Edge Function deployment was verified on the isolated test project only. This branch is a protected preview, not production.
