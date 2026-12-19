@@ -48,7 +48,17 @@ Fix:
 - Group messages, direct messages and reports have database-side per-user rate limits.
 - Group creation is limited to 5/hour, invitations to 20/hour, joins to 10/minute and Match swipes to 60/minute. These limits are enforced by database triggers and serialized with transaction advisory locks.
 - Moderator RPCs check the role in `app_metadata`, not user-editable metadata.
-- All 18 authenticated application `SECURITY DEFINER` RPCs inspected have an empty `search_path` and perform their own user/role checks. Their Supabase lint warning reflects the intentional authenticated RPC surface; revoking execution indiscriminately would break application features and is not a security fix.
+- All 18 original authenticated application RPCs were inspected. Eight were safely converted from `SECURITY DEFINER` to `SECURITY INVOKER` with narrow grants and RLS policies: `list_conversations`, `list_my_groups`, `list_my_invitations`, `list_my_matches`, `create_group`, `create_group_invitation`, `decline_group_invitation`, and `join_group`. The conversion preserves an empty `search_path`.
+- The remaining 10 public RPCs retain `SECURITY DEFINER` because their current behavior relies on access to masked profile columns, cross-user match/swipe state, aggregate group membership, or moderator-only report data. They still require individual hardening/verification; their lint warning is not waived merely because the function has an authentication check.
+- After the conversion, the Supabase security check reports 10 (down from 18) `authenticated_security_definer_function_executable` findings. The separate leaked-password-protection warning remains.
+
+## Additional RLS-backed RPC conversion — 19 December 2026
+
+Migration `20261219194251_scope_safe_app_rpcs_to_invoker` converts eight RPCs that can work safely under ordinary caller privileges. It adds narrow column grants and RLS policies for creator-owned group creation, self-only public-group joining, admin invitations, invitee-only declines, own conversations/groups/invitations/matches, and the relationship-scoped profile/group rows needed by those reads.
+
+The invite-list RPC uses a left join for inviter display data so an invite remains visible to its intended recipient without bypassing profile visibility. Regression file `tests/sql/059-safe-rpcs-invoker-regression.sql` passed against the isolated test project. The test exercised existing conversations and memberships, pending invitation visibility for a private group, public-group self-join, creator-admin group creation, and invite decline; it rolled back all fixtures.
+
+The remaining 10 RPCs were not mechanically changed. Their current result sets or writes depend on restricted columns or cross-user state that ordinary table grants/RLS do not safely expose. A future conversion needs either narrower private helper APIs or a redesign of the relevant data model. Removing privileges now would either break functionality or disclose fields such as private school/grade settings, hidden-from-match preferences, incoming swipes, or moderator details.
 
 ## Remaining checks / decisions
 
