@@ -96,7 +96,8 @@ export async function getUnreadTotal(): Promise<number> {
     .from('direct_messages')
     .select('id', { count: 'exact', head: true })
     .eq('recipient_id', me.id)
-    .is('read_at', null);
+    .is('read_at', null)
+    .is('deleted_at', null);
   if (error) return 0;
   return count ?? 0;
 }
