@@ -63,7 +63,7 @@ The SQL regression checks function privileges, the empty search path, rejection 
 
 The private avatar bucket has no uploaded objects in the isolated test project at the time of this change. The new policy and path checks are verified in SQL; authenticated upload, signed-URL creation, visibility denial and avatar rendering still need a browser/API test.
 
-Database regression tests cover the new helper grants and caller-scoped block predicate. The 5/20/10/60 action limits were also exercised transactionally using disposable test users; the sixth group, 21st invitation, 11th join and 61st swipe were rejected, and fixtures were rolled back.
+Database regression tests cover the new helper grants and caller-scoped block predicate. The DM privacy modes were exercised transactionally: all permits, matches requires a match, none requires an existing thread, and either-direction blocking overrides the mode. The 5/20/10/60 action limits were also exercised transactionally using disposable test users; the sixth group, 21st invitation, 11th join and 61st swipe were rejected, and fixtures were rolled back.
 
 The `private` schema exposure list could not be read from the available database connection and must be confirmed in Supabase Dashboard. This audit does not claim that it is excluded from PostgREST.
 
