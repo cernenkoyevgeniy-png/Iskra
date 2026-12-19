@@ -31,7 +31,6 @@ const response = (status: number, body: Record<string, unknown>, headers: Header
   new Response(JSON.stringify(body), { status, headers });
 
 const PAGE_SIZE = 100;
-const MAX_RECENT_AUTH_AGE_MS = 10 * 60 * 1000;
 
 async function listUserFiles(
   admin: ReturnType<typeof createClient>,
@@ -125,11 +124,37 @@ Deno.serve(async (request: Request) => {
     return response(401, { error: "Сессия недействительна. Войди снова." }, corsHeaders);
   }
 
-  // The client must re-enter the account password before invoking this endpoint.
-  // last_sign_in_at ensures that an old, unattended session cannot erase an account.
-  const lastSignInAt = user.last_sign_in_at ? Date.parse(user.last_sign_in_at) : Number.NaN;
-  if (!Number.isFinite(lastSignInAt) || Date.now() - lastSignInAt > MAX_RECENT_AUTH_AGE_MS) {
-    return response(403, { error: "Для удаления аккаунта войди в него заново и повтори запрос." }, corsHeaders);
+  // The client re-authenticates with the password first. Check the session
+  // embedded in this exact bearer token, not user.last_sign_in_at (which is
+  // account-wide and could be refreshed by a different device).
+  const accessToken = authorization.slice("Bearer ".length).trim();
+  const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(accessToken);
+  const claims = claimsData?.claims as Record<string, unknown> | undefined;
+
+  if (
+    claimsError
+    || !claims
+    || claims.sub !== user.id
+    || typeof claims.session_id !== "string"
+  ) {
+    return response(401, { error: "Не удалось подтвердить сессию. Войди снова." }, corsHeaders);
+  }
+
+  const { data: recentSession, error: sessionCheckError } = await admin.rpc(
+    "verify_recent_account_deletion_session",
+    {
+      p_user_id: user.id,
+      p_session_id: claims.session_id,
+    },
+  );
+
+  if (sessionCheckError) {
+    console.error("delete-account: recent-session verification failed");
+    return response(500, { error: "Не удалось проверить повторный вход. Попробуй позже." }, corsHeaders);
+  }
+
+  if (recentSession !== true) {
+    return response(403, { error: "Для удаления аккаунта войди заново на этом устройстве и повтори запрос." }, corsHeaders);
   }
 
   try {
