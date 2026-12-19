@@ -83,6 +83,36 @@ BEGIN
   IF has_function_privilege('anon', 'private.has_block(uuid,uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'anon must not execute private block helper';
   END IF;
+
+  IF storage.allow_any_operation(ARRAY['object.list']) THEN
+    RAISE EXCEPTION 'direct SQL must not be interpreted as an allowed object-list operation';
+  END IF;
+
+  -- Verify the database rejects user-controlled remote avatar URLs and accepts
+  -- only the current profile's exact object path. All changes roll back below.
+  DECLARE
+    v_user_id uuid;
+  BEGIN
+    SELECT id INTO v_user_id FROM public.profiles LIMIT 1;
+    IF v_user_id IS NOT NULL THEN
+      BEGIN
+        UPDATE public.profiles
+        SET avatar_url = 'https://attacker.example/pixel.jpg'
+        WHERE id = v_user_id;
+        RAISE EXCEPTION 'an external avatar URL was accepted';
+      EXCEPTION WHEN check_violation THEN
+        NULL;
+      END;
+
+      UPDATE public.profiles
+      SET avatar_url = v_user_id::text || '/avatar.jpg?v=123'
+      WHERE id = v_user_id;
+
+      UPDATE public.profiles
+      SET avatar_url = NULL
+      WHERE id = v_user_id;
+    END IF;
+  END;
 END;
 $$;
 
