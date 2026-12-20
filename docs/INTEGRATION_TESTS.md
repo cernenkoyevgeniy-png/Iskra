@@ -1,6 +1,6 @@
 # Iskra — интеграционные тесты двух аккаунтов
 
-Интеграционный набор находится в tests/integration/supabase-two-account.test.mjs. Он проверяет взаимодействие реальных клиентских сессий с изолированной тестовой Supabase.
+Интеграционный набор находится в `tests/integration/supabase-two-account.test.mjs`. Он проверяет взаимодействие реальных клиентских сессий с изолированной тестовой Supabase.
 
 ## Что покрывается
 
@@ -8,20 +8,19 @@
 - приватность Match: скрытый профиль нельзя лайкнуть через RPC;
 - закрытая группа: прямой join запрещён;
 - приглашение, список приглашений, принятие и членство;
-- отправка группового сообщения;
+- отправка группового сообщения и повторное чтение истории;
 - DM: отправка, запрет редактирования, однократное мягкое удаление, запрет восстановления и физического удаления;
 - блокировка: исчезновение диалога из RPC у обеих сторон и отказ в новом DM в обоих направлениях;
-- сохранение group message в истории при повторном запросе;
-- read receipt личного сообщения: получатель устанавливает отметку, отправитель видит её;
-- внутренние helper RPC `is_group_member/is_group_admin` недоступны как public RPC.
+- read receipt личного сообщения;
+- внутренние helper RPC недоступны как public RPC.
 
-Набор opt-in: обычный npm test не обращается к удалённой базе и не использует тестовые учётные записи.
+Набор opt-in: обычный `npm test` не обращается к удалённой базе и не использует тестовые учётные записи.
 
-## Проверка отдельного согласия при регистрации
+## Проверка согласия при регистрации
 
-SQL preflight для миграции 045 находится в `tests/sql/045-personal-data-consent.sql`. Он должен выполняться только в изолированной тестовой базе после применения миграции 045. Скрипт проверяет, что Auth-пользователь без версии отдельного согласия отклоняется, а пользователь с версиями правил, политики и согласия получает записи в закрытых таблицах с серверным временем. В конце скрипт выполняет ROLLBACK, поэтому тестовые строки не остаются в БД.
+SQL preflight для миграции 045 находится в `tests/sql/045-personal-data-consent.sql`. Он выполняется только в изолированной тестовой базе после применения миграции 045 и проверяет серверную регистрацию версий документов и согласия. Скрипт выполняет `ROLLBACK`.
 
-Этот SQL preflight уже был выполнен на тестовом проекте `exvtakhkwvfqhdsuajzk` и завершился без ошибок. Он не заменяет тест реальной регистрации через браузер и не доказывает физический клик пользователя: версии согласий поступают в user metadata от клиента и могут быть подделаны прямым API-запросом.
+Этот тест не заменяет браузерную регистрацию и не доказывает физический клик пользователя: версии согласий поступают в user metadata от клиента и могут быть подделаны прямым API-запросом. До публичного использования документы и процесс сбора согласий должны быть утверждены оператором и юристом.
 
 ## Требования
 
@@ -29,60 +28,65 @@ SQL preflight для миграции 045 находится в `tests/sql/045-p
 
 Локально задать переменные окружения (не добавлять их в репозиторий):
 
-- ISKRA_RUN_INTEGRATION_TESTS=true
-- ISKRA_TEST_SUPABASE_URL=https://exvtakhkwvfqhdsuajzk.supabase.co
-- ISKRA_TEST_SUPABASE_ANON_KEY=...
-- ISKRA_TEST_USER_A_EMAIL=...
-- ISKRA_TEST_USER_A_PASSWORD=...
-- ISKRA_TEST_USER_B_EMAIL=...
-- ISKRA_TEST_USER_B_PASSWORD=...
+- `ISKRA_RUN_INTEGRATION_TESTS=true`
+- `ISKRA_TEST_SUPABASE_URL=https://exvtakhkwvfqhdsuajzk.supabase.co`
+- `ISKRA_TEST_SUPABASE_ANON_KEY=...`
+- `ISKRA_TEST_USER_A_EMAIL=...`
+- `ISKRA_TEST_USER_A_PASSWORD=...`
+- `ISKRA_TEST_USER_B_EMAIL=...`
+- `ISKRA_TEST_USER_B_PASSWORD=...`
 
 Запустить:
 
     npm ci
     npm run test:integration
 
-Тест намеренно пропускается, если:
-- флаг opt-in не равен true;
-- обязательные переменные отсутствуют;
-- URL не указывает на изолированный проект exvtakhkwvfqhdsuajzk.supabase.co.
+Тест намеренно пропускается, если opt-in флаг не включён, обязательные переменные отсутствуют или URL не указывает на изолированный проект `exvtakhkwvfqhdsuajzk.supabase.co`.
 
 ## GitHub Actions
 
-Добавлен отдельный job staging-integration, который запускается только при repository variable:
+Job `staging-integration` запускается только при repository variable `ISKRA_RUN_INTEGRATION_TESTS=true` и наличии шести тестовых secrets, перечисленных выше. Не вставлять пароли в pull request, логи, комментарии, исходники или чат. После теста удалять выделенные аккаунты контролируемо.
 
-ISKRA_RUN_INTEGRATION_TESTS=true
+## Известные ограничения
 
-В GitHub Actions → Settings → Secrets and variables → Actions добавить secrets:
+- Автоматический тест не заменяет браузерную проверку адаптивности, фокуса, клавиатуры, экранных состояний, OTP и восстановления пароля по email.
+- Тест оставляет один мягко удалённый DM в базе, потому что физическое удаление DM для клиента специально запрещено.
+- Тестирование реального удаления аккаунта требует отдельной disposable-учётной записи.
+- Не запускать одновременно несколько экземпляров на одной и той же паре аккаунтов.
+- Отчёт CI относится только к тому commit, на котором он выполнен.
 
-- ISKRA_TEST_SUPABASE_URL
-- ISKRA_TEST_SUPABASE_ANON_KEY
-- ISKRA_TEST_USER_A_EMAIL
-- ISKRA_TEST_USER_A_PASSWORD
-- ISKRA_TEST_USER_B_EMAIL
-- ISKRA_TEST_USER_B_PASSWORD
+## SQL preflight миграций
 
-Не вставлять пароли в pull request, логи, комментарии, исходники или чат. Использовать только тестовые учётные записи; после завершения тестирования удалить их через проверенный flow удаления аккаунта или Dashboard.
+- `tests/sql/045-personal-data-consent.sql` — требования к версиям согласий.
+- `tests/sql/048-group-rls-regression.sql` — сценарии групп, приглашений, сообщений, Match, блокировок и модерации.
+- `tests/sql/049-default-privileges.sql` — проверка default privileges.
+- `tests/sql/054-conversation-preview-regression.sql` — превью входящих/удалённых DM и unread count.
+- `tests/sql/061-private-definer-rpc-wrapper-regression.sql` — девять private SECURITY DEFINER implementations с public SECURITY INVOKER wrappers.
+- `tests/sql/062-rls-policy-consolidation.sql` — структурная проверка объединённых RLS-политик и moderator JWT initplans.
 
-## Ограничения
+Тесты 045, 048, 049, 054 и 061 ранее выполнялись на изолированном тестовом проекте. Тест 062 выполнен после миграции `20261220190110_consolidate_remaining_rls_policies`; он завершился без ошибок и откатил транзакцию.
 
-- Автоматический тест не заменяет браузерную проверку адаптивности, фокуса, клавиатуры, экранных состояний и реального OTP.
-- Тест оставляет один мягко удалённый DM в базе, потому что физическое удаление DM для клиента специально запрещено. Используйте выделенные тестовые аккаунты/тестовую базу и очищайте fixture контролируемо.
-- Перед повторным запуском проверяйте состояние тестовых аккаунтов и лимиты. Не запускать одновременно несколько экземпляров на одной и той же паре аккаунтов.
-- Отчёт CI считается доказательством только для того commit, на котором он выполнен.
+## Текущее состояние аудита (20 декабря 2026)
 
+- В рабочей ветке и тестовой Supabase зафиксировано 64 миграции из 64 файлов.
+- Девять проверяемых клиентских RPC имеют публичные SECURITY INVOKER wrappers; их приватные реализации используют SECURITY DEFINER и пустой search_path. Security Advisor больше не показывает соответствующие public RPC warnings.
+- Все пять RLS performance warnings устранены. В последнем Advisor scan нет performance warnings.
+- Security Advisor оставляет один warning: `auth_leaked_password_protection`. Проверка утёкших паролей — функция Supabase Pro и выше; на текущем Free-плане включить её нельзя.
+- Три INFO `rls_enabled_no_policy` для закрытых таблиц `private` ожидаемы: у anon/authenticated нет прямых table privileges. Не создавать для них permissive policies только ради удаления INFO.
+- Восемь INFO `unused_index` пока оставлены: проект небольшой, статистики нагрузки недостаточно для безопасного удаления индексов.
+- Storage bucket `avatars` подтверждён как private, лимит 2 MiB, разрешён только JPEG.
+- SQL query не позволяет надёжно подтвердить настройку Supabase Dashboard → API → Exposed schemas. В панели владельца нужно убедиться, что схема `private` не включена в exposed schemas.
+- CI run #309 для commit `f2f0450d6bd2fa449ea2ede879ce37a7b5cca66d` прошёл install, unit tests, typecheck, lint, dependency audit и production build. Job `staging-integration` был SKIPPED, поэтому двухаккаунтный E2E не считается пройденным.
 
-## SQL preflight миграций 047–052
+## Перед публичным запуском
 
-- `tests/sql/048-group-rls-regression.sql` проверяет ключевые RLS/RPC сценарии групп, приглашений, сообщений, Match, блокировок и модерации, а также передачу администраторской роли и удаление пустой группы.
-- `tests/sql/049-default-privileges.sql` проверяет, что новые public table/function не получают доступ anon/authenticated автоматически, но service_role остаётся доступен.
-- Оба сценария выполняются в одной транзакции с `ROLLBACK`; их запуск подтверждён на изолированном тестовом проекте после миграций 052 от 17 декабря 2026 года.
-- Эти SQL tests проверяют поведение базы с синтетическими JWT claims. Они не заменяют логин реальных Auth test accounts, email OTP и UI/E2E в браузере.
+Не считать приложение готовым к реальным школьникам, пока не выполнено следующее:
 
+1. Подтвердить в Supabase Dashboard, что `private` не опубликована через Data API.
+2. Проверить доставку signup OTP, повторного письма и reset-password email через настроенный SMTP.
+3. Запустить `staging-integration` на двух disposable test accounts и проверить удаление аккаунта отдельным тестом.
+4. Проверить Vercel Preview в браузере (регистрация, вход, поиск, Match, DM, группы, блокировка, жалоба, аватар, logout и recovery).
+5. Утвердить финальные документы: политика конфиденциальности, пользовательские правила, отдельное согласие, оператор/контакт, сроки хранения и процесс отзыва. Текущие версии 0.1/1.0 в интерфейсе прямо обозначены как проектные.
+6. Назначить совершеннолетнего ответственного оператора, модераторов, процедуру обработки жалоб/угроз и безопасную эскалацию для несовершеннолетних.
 
-## DM conversation regression after migrations 053–054
-
-- `tests/sql/054-conversation-preview-regression.sql` exercises an incoming DM conversation using two existing isolated test profiles.
-- It verifies that incoming messages appear in the recipient's conversation list, the latest soft-deleted message appears as `Сообщение удалено`, and deleted unread rows are excluded from the unread count.
-- The script wraps its fixture rows in a transaction and rolls them back.
-- Migration 053 also pins the 18 authenticated SECURITY DEFINER RPCs to an empty `search_path`; the Supabase Advisor still reports the generic authenticated-execution warning because app RPCs remain intentionally callable by signed-in users. The warning must be evaluated by function authorization and ACL, not suppressed by removing required app permissions.
+Это внешние и организационные проверки; их нельзя заменить SQL-миграцией или успешным CI. Не запускать public production до их завершения.

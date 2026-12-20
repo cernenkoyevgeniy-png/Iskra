@@ -5,6 +5,8 @@ const allowedOrigins = new Set([
   // Stable project URL and stable branch alias for the isolated Vercel Preview.
   "https://iskra-audit-preview.vercel.app",
   "https://iskra-audit-preview-git-iskra-privacy-and-launch-e32292-iskra15.vercel.app",
+  "https://iskra-audit-preview-git-iskra-remediation-2026-12-20-iskra15.vercel.app",
+  "https://iskra-audit-preview-8qn8wv42q-iskra15.vercel.app",
   "http://localhost:5173",
   ...(Deno.env.get("APP_ALLOWED_ORIGINS") ?? "")
     .split(",")
