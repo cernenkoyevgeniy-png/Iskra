@@ -76,7 +76,7 @@ Job `staging-integration` запускается только при repository 
 - Восемь INFO `unused_index` пока оставлены: проект небольшой, статистики нагрузки недостаточно для безопасного удаления индексов.
 - Storage bucket `avatars` подтверждён как private, лимит 2 MiB, разрешён только JPEG.
 - SQL query не позволяет надёжно подтвердить настройку Supabase Dashboard → API → Exposed schemas. В панели владельца нужно убедиться, что схема `private` не включена в exposed schemas.
-- CI run #309 для commit `f2f0450d6bd2fa449ea2ede879ce37a7b5cca66d` прошёл install, unit tests, typecheck, lint, dependency audit и production build. Job `staging-integration` был SKIPPED, поэтому двухаккаунтный E2E не считается пройденным.
+- CI run #311 для commit `17e939a46600ae67c6b1d32799291777f7a0eb8c` прошёл install, unit tests, typecheck, lint, dependency audit и production build. Job `staging-integration` был SKIPPED, поэтому двухаккаунтный E2E не считается пройденным.
 
 ## Перед публичным запуском
 
