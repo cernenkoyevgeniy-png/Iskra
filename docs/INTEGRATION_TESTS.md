@@ -68,7 +68,7 @@ Job `staging-integration` запускается только при repository 
 
 ## Текущее состояние аудита (20 декабря 2026)
 
-- В рабочей ветке и тестовой Supabase зафиксировано 64 миграции из 64 файлов.
+- В рабочей ветке и тестовой Supabase зафиксировано 65 миграций из 65 файлов.
 - Девять проверяемых клиентских RPC имеют публичные SECURITY INVOKER wrappers; их приватные реализации используют SECURITY DEFINER и пустой search_path. Security Advisor больше не показывает соответствующие public RPC warnings.
 - Все пять RLS performance warnings устранены. В последнем Advisor scan нет performance warnings.
 - Security Advisor оставляет один warning: `auth_leaked_password_protection`. Проверка утёкших паролей — функция Supabase Pro и выше; на текущем Free-плане включить её нельзя.

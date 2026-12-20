@@ -5,16 +5,17 @@
 
 ## Completed technical work
 
-- Migration ledger: 64 SQL migration files in the branch and 64 recorded remote migrations in the test project.
+- Migration ledger: 65 SQL migration files in the branch and 65 recorded remote migrations in the test project.
 - Nine client-facing RPCs now use public SECURITY INVOKER wrappers with private SECURITY DEFINER implementations, all with empty search paths.
 - Consolidated duplicate permissive policies for profiles, groups and group_members, preserving the previous OR-authorization branches.
+- Hardened eight legacy service-role-only public SECURITY DEFINER helpers to use an empty search_path; their bodies, grants and Auth trigger wiring remain intact.
 - Wrapped moderator JWT role checks in scalar subqueries to eliminate RLS initplan warnings.
 - Supabase Advisor: zero reported RLS performance warnings after the latest migration.
 - RLS is enabled on all 14 public tables. The anon role has no direct SELECT privilege on them.
 - Three internal private tables have RLS enabled and no direct table privileges for anon/authenticated.
 - Storage bucket `avatars` is private, with a 2 MiB file limit and JPEG-only uploads.
-- Account-deletion Edge Function is active, JWT-protected, verifies a recent session, recursively removes user avatar files and then deletes the Auth user.
-- SQL regression tests 061 and 062 passed on the isolated test database. Earlier SQL preflights 045, 048, 049 and 054 were also recorded as passing.
+- Account-deletion Edge Function is active (version 5), JWT-protected, verifies a recent session, recursively removes user avatar files and then deletes the Auth user. CORS allowlist includes the current remediation branch preview alias.
+- SQL regression tests 061, 062 and 063 passed on the isolated test database. Earlier SQL preflights 045, 048, 049 and 054 were also recorded as passing.
 
 ## Latest CI
 

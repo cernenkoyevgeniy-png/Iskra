@@ -36,3 +36,19 @@ Some routines read columns intentionally withheld from authenticated users (for 
 The remaining Supabase Security Advisor warning is `auth_leaked_password_protection`; Supabase documents this feature as Pro-plan-and-above. Three private-table `rls_enabled_no_policy` entries are INFO findings and intentional because client roles have no table privileges. Eight unused-index INFO findings are left in place until workload evidence justifies index removal.
 
 No production data or main branch changes are part of this change.
+
+
+## Legacy service-role-only public helpers
+
+Eight additional public `SECURITY DEFINER` helper functions were found in the catalog. They were not callable by `anon` or `authenticated`; only `service_role` had EXECUTE. Their table and function references are explicitly schema-qualified, so migration `20261220190741_harden_legacy_public_definer_search_paths` safely changed all eight to `SET search_path = ''` without changing their bodies or grants:
+
+- `public.check_nickname_available(text)`
+- `public.get_dm_privacy(uuid)`
+- `public.handle_new_user()`
+- `public.has_block(uuid, uuid)`
+- `public.has_match(uuid, uuid)`
+- `public.has_prior_dm(uuid, uuid)`
+- `public.is_group_admin(uuid)`
+- `public.is_group_member(uuid)`
+
+The Auth user-creation trigger still points to `public.handle_new_user()`. Regression test `tests/sql/063-legacy-public-definer-search-path.sql` checks the pinned search path for every public SECURITY DEFINER function, verifies service-role-only grants for these eight helpers, and confirms that the Auth trigger remains attached.
