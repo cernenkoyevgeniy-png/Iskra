@@ -344,9 +344,15 @@ export default function ProfilePage() {
       <div className="mt-6 rounded-3xl border border-white/10 bg-ink-900/50 p-6">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-bold">Заблокированные</h2>
-          <button onClick={loadBlocked} className="text-sm text-spark-300 hover:underline">
-            {blockedLoading ? 'Загрузка...' : 'Показать'}
-          </button>
+          {blocked === null ? (
+            <button onClick={loadBlocked} disabled={blockedLoading} className="text-sm text-spark-300 hover:underline disabled:opacity-50">
+              {blockedLoading ? 'Загрузка...' : 'Показать'}
+            </button>
+          ) : (
+            <button onClick={() => { setBlocked(null); setBlockedError(null); }} className="text-sm text-spark-300 hover:underline">
+              Скрыть
+            </button>
+          )}
         </div>
         {blockedError && (
           <p role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
