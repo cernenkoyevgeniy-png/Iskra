@@ -59,6 +59,23 @@ export type BlockedUserSummary = {
   created_at: string;
 };
 
+export type MyReportSummary = {
+  id: string;
+  reason: string;
+  status: 'new' | 'reviewing' | 'resolved' | 'dismissed';
+  created_at: string;
+};
+
+export async function listMyReports(): Promise<MyReportSummary[]> {
+  const { data, error } = await supabase
+    .from('reports')
+    .select('id, reason, status, created_at')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return (data ?? []) as MyReportSummary[];
+}
+
 export async function listBlockedUsers(): Promise<BlockedUserSummary[]> {
   // The profiles table is intentionally not directly SELECTable by authenticated
   // clients. Fetch only the caller's own block rows; do not make a privileged
