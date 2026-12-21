@@ -431,7 +431,8 @@ export default function ProfilePage() {
         <div className="mt-4 space-y-2">
           {myReports.map((report) => {
             const status = ({
-              new: 'Новая',
+              new: 'Новая · в очереди',
+              open: 'Новая · в очереди',
               reviewing: 'На проверке',
               resolved: 'Решена',
               dismissed: 'Отклонена',
