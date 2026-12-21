@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { AuthProvider, useAuth } from '@/lib/auth';
+import { useCallback, useState } from 'react';
+import { AuthProvider } from '@/lib/auth';
+import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
 
@@ -48,6 +49,7 @@ function AppShell({ isModerator }: { isModerator: boolean }) {
   const [tab, setTab] = useState<Tab>('chats');
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [showGroups, setShowGroups] = useState(false);
+  const clearInitialChat = useCallback(() => setChatWith(null), []);
 
   const openChat = (userId: string) => {
     setChatWith(userId);
@@ -67,7 +69,7 @@ function AppShell({ isModerator }: { isModerator: boolean }) {
         {tab === 'chats' && !showGroups && (
           <ChatsPage
             initialUserId={chatWith}
-            onClearInitial={() => setChatWith(null)}
+            onClearInitial={clearInitialChat}
             onOpenGroups={() => setShowGroups(true)}
           />
         )}
