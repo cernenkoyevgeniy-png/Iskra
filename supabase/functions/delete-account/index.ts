@@ -21,7 +21,7 @@ function isAllowedOrigin(origin: string | null): boolean {
   try {
     const parsedOrigin = new URL(origin);
     return parsedOrigin.protocol === "https:"
-      && /^iskra-audit-preview(?:-[a-z0-9-]+)?-iskra15\\.vercel\\.app$/i.test(parsedOrigin.hostname);
+      && /^iskra-audit-preview(?:-[a-z0-9-]+)?-iskra15\.vercel\.app$/i.test(parsedOrigin.hostname);
   } catch {
     return false;
   }
