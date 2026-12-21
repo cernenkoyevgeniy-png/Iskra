@@ -153,3 +153,22 @@ body {
     height: calc(100dvh - 4.5rem);
   }
 }
+
+/* A conversation owns the viewport; do not add a second page-level bottom gap. */
+.app-shell-main:has(.app-chat-view) {
+  padding-bottom: 0;
+}
+
+/* Prevent iOS from leaving the document scaled or horizontally shifted after input focus. */
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app-chat-view {
+    min-height: calc(100dvh - 3.25rem - env(safe-area-inset-bottom));
+  }
+}
