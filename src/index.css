@@ -94,3 +94,62 @@ body,
 #root {
   min-height: 100%;
 }
+
+
+/* Mobile Safari: account for the home indicator, keyboard and dynamic viewport. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+}
+
+body {
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
+}
+
+#root {
+  width: 100%;
+  overflow-x: clip;
+}
+
+.app-shell-main {
+  min-height: 100dvh;
+  padding-bottom: calc(3.75rem + env(safe-area-inset-bottom));
+}
+
+.app-chat-view {
+  height: calc(100dvh - 3.25rem - env(safe-area-inset-bottom));
+  min-height: 15rem;
+}
+
+.app-chat-messages {
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-sheet {
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+
+.mobile-dialog {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 768px) {
+  .app-shell-main {
+    padding-bottom: 0;
+  }
+
+  .app-chat-view {
+    height: calc(100dvh - 4.5rem);
+  }
+}
