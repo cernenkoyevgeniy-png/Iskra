@@ -269,8 +269,8 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       fallbackTimer = null;
     };
-    // Periodically refresh even when the websocket says it is subscribed.
-    fallbackTimer = window.setInterval(() => { void refreshConversationsSilently(); }, 10000);
+    // Realtime is the fast path; polling remains active if the socket silently drops events.
+    startFallback();
 
     const channel = supabase
       .channel(`dm-${user?.id}-${other.id}`)
