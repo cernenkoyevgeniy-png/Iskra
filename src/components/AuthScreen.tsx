@@ -3,7 +3,7 @@ import { supabase, supabaseConfigured } from '@/lib/supabase';
 import SparkMark from '@/components/SparkMark';
 import { Loader2, AlertCircle, Mail, Lock, User, ArrowRight, ArrowLeft, X } from 'lucide-react';
 
-type Mode = 'signin' | 'signup' | 'reset' | 'verify';
+type Mode = 'signin' | 'signup';
 
 const COMMUNITY_RULES_VERSION = '1.0';
 const PERSONAL_DATA_CONSENT_VERSION = '1.0';
@@ -13,7 +13,6 @@ export default function AuthScreen() {
   const [mode, setMode] = useState<Mode>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [otp, setOtp] = useState('');
   const [nickname, setNickname] = useState('');
   const [acceptedRules, setAcceptedRules] = useState(false);
   const [acceptedPersonalDataConsent, setAcceptedPersonalDataConsent] = useState(false);
@@ -24,30 +23,10 @@ export default function AuthScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [resending, setResending] = useState(false);
 
   const reset = () => {
     setError(null);
     setInfo(null);
-  };
-
-  const handleResendConfirmation = async () => {
-    if (!supabaseConfigured || !email.trim()) return;
-    setError(null);
-    setResending(true);
-    try {
-      const { error: resendError } = await supabase.auth.resend({
-        type: 'signup',
-        email: email.trim(),
-        options: { emailRedirectTo: window.location.origin },
-      });
-      if (resendError) throw resendError;
-      setInfo('Запрос на повторное письмо отправлен. Проверь входящие и папку «Спам».');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось повторно отправить письмо');
-    } finally {
-      setResending(false);
-    }
   };
 
   const validateNickname = (nick: string) => {
@@ -71,30 +50,6 @@ export default function AuthScreen() {
     reset();
     setLoading(true);
     try {
-      if (mode === 'verify') {
-        if (!otp.trim()) throw new Error('Введи код из письма');
-        const { error: verifyError } = await supabase.auth.verifyOtp({
-          email: email.trim(),
-          token: otp.trim(),
-          // Signup confirmation OTPs must use the 'signup' type.
-          // 'email' is for email OTP sign-in and rejects a signup confirmation token.
-          type: 'signup',
-        });
-        if (verifyError) throw verifyError;
-        setInfo('Email подтверждён. Аккаунт готов к использованию.');
-        setOtp('');
-        return;
-      }
-
-      if (mode === 'reset') {
-        const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: window.location.origin,
-        });
-        if (err) throw err;
-        setInfo('Ссылка для восстановления пароля отправлена на почту.');
-        return;
-      }
-
       if (mode === 'signup') {
         const normalizedNickname = nickname.trim();
         const nickErr = validateNickname(normalizedNickname);
@@ -120,16 +75,19 @@ export default function AuthScreen() {
         if (err) throw err;
         if (!data.user) throw new Error('Не удалось создать аккаунт');
         if (data.user.identities?.length === 0) {
-          setInfo('Не удалось начать подтверждение для этого адреса. Попробуй войти или восстановить пароль.');
+          setError('Аккаунт с таким email уже существует. Попробуй войти.');
           setMode('signin');
           setAcceptedRules(false);
           setAcceptedPersonalDataConsent(false);
           setAcknowledgedPrivacyPolicy(false);
           return;
         }
-        setInfo('Аккаунт создан. Введи код из письма, чтобы подтвердить email.');
-        setOtp('');
-        setMode('verify');
+        if (!data.session) {
+          throw new Error(
+            'Supabase всё ещё требует подтверждение email. В тестовом проекте отключи Authentication → Providers → Email → Confirm email. Не отключай это в production.'
+          );
+        }
+        setInfo('Аккаунт создан. Ты вошёл в Искру.');
         return;
       }
 
@@ -137,7 +95,7 @@ export default function AuthScreen() {
       const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (err) {
         if (err.message.toLowerCase().includes('not confirmed')) {
-          throw new Error('Подтверди email по ссылке из письма перед входом.');
+          throw new Error('Этот аккаунт был создан до отключения подтверждения email и может оставаться неподтверждённым. Создай новый тестовый аккаунт после настройки тестового проекта или проверь старый аккаунт в Supabase.');
         }
         throw err;
       }
@@ -164,9 +122,8 @@ export default function AuthScreen() {
     }
   };
 
-  const title = mode === 'signup' ? 'Создать профиль' : mode === 'signin' ? 'Войти' : mode === 'verify' ? 'Подтвердить email' : 'Восстановить пароль';
-  const buttonLabel =
-    mode === 'signup' ? 'Зарегистрироваться' : mode === 'signin' ? 'Войти' : mode === 'verify' ? 'Подтвердить код' : 'Отправить ссылку';
+  const title = mode === 'signup' ? 'Создать профиль' : 'Войти';
+  const buttonLabel = mode === 'signup' ? 'Зарегистрироваться' : 'Войти';
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-ink-950">
@@ -186,12 +143,6 @@ export default function AuthScreen() {
 
         <div className="glass rounded-3xl p-7 shadow-2xl">
           <h2 className="font-display text-xl font-bold">{title}</h2>
-          {mode === 'verify' && (
-            <p className="mt-2 text-sm leading-6 text-white/55">
-              Введи одноразовый код из письма. Если письмо не пришло, проверь адрес и запроси новый код ниже.
-            </p>
-          )}
-
           {!supabaseConfigured && (
             <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-3 text-sm text-amber-100">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -219,28 +170,7 @@ export default function AuthScreen() {
                 autoComplete="username"
               />
             )}
-            {mode === 'verify' && (
-              <Field
-                icon={<Mail className="h-4 w-4" />}
-                label="Код из письма"
-                value={otp}
-                onChange={(v) => { setOtp(v.replace(/\s/g, '')); reset(); }}
-                placeholder="Введи код из письма"
-                autoComplete="one-time-code"
-              />
-            )}
-            {mode === 'verify' && (
-              <button
-                type="button"
-                onClick={() => void handleResendConfirmation()}
-                disabled={resending || !email.trim() || !supabaseConfigured}
-                className="text-sm font-semibold text-white/65 underline decoration-white/30 underline-offset-4 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {resending ? 'Отправляем новый код...' : 'Отправить новый код на почту'}
-              </button>
-            )}
-            {mode !== 'reset' && mode !== 'verify' && (
-              <Field
+            <Field
                 icon={<Lock className="h-4 w-4" />}
                 label="Пароль"
                 type="password"
@@ -249,7 +179,6 @@ export default function AuthScreen() {
                 placeholder="минимум 8 символов"
                 autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
               />
-            )}
 
             {mode === 'signup' && (
               <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3">
@@ -357,25 +286,12 @@ export default function AuthScreen() {
               <>
                 <button
                   type="button"
-                  onClick={() => { setMode('verify'); reset(); }}
-                  className="block w-full text-white/65 transition-colors hover:text-white"
-                >
-                  Есть код из письма? Подтвердить email
-                </button>
-                <button
-                  type="button"
                   onClick={() => { setMode('signup'); setAcceptedRules(false); setAcceptedPersonalDataConsent(false); setAcknowledgedPrivacyPolicy(false); reset(); }}
                   className="block w-full text-white/65 transition-colors hover:text-white"
                 >
                   Нет аккаунта? Зарегистрироваться
                 </button>
-                <button
-                  type="button"
-                  onClick={() => { setMode('reset'); reset(); }}
-                  className="block w-full text-white/45 transition-colors hover:text-white/70"
-                >
-                  Забыли пароль?
-                </button>
+                <p className="text-xs leading-5 text-white/40">Восстановление пароля временно недоступно: отправка писем ещё не настроена.</p>
               </>
             )}
             {mode === 'signup' && (
@@ -385,15 +301,6 @@ export default function AuthScreen() {
                 className="inline-flex items-center gap-1.5 text-white/65 transition-colors hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> Уже есть аккаунт? Войти
-              </button>
-            )}
-            {(mode === 'verify' || mode === 'reset') && (
-              <button
-                type="button"
-                onClick={() => { setMode('signin'); reset(); }}
-                className="inline-flex items-center gap-1.5 text-white/65 transition-colors hover:text-white"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" /> Вернуться ко входу
               </button>
             )}
           </div>
