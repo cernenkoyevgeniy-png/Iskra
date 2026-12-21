@@ -200,6 +200,15 @@ export default function AuthScreen() {
           )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <Field
+              icon={<Mail className="h-4 w-4" />}
+              label="Email"
+              type="email"
+              value={email}
+              onChange={(v) => { setEmail(v); reset(); }}
+              placeholder="you@example.com"
+              autoComplete="email"
+            />
             {mode === 'signup' && (
               <Field
                 icon={<User className="h-4 w-4" />}
@@ -210,15 +219,6 @@ export default function AuthScreen() {
                 autoComplete="username"
               />
             )}
-            <Field
-              icon={<Mail className="h-4 w-4" />}
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(v) => { setEmail(v); reset(); }}
-              placeholder="you@example.com"
-              autoComplete="email"
-            />
             {mode === 'verify' && (
               <Field
                 icon={<Mail className="h-4 w-4" />}
