@@ -390,7 +390,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   };
 
   return (
-    <div className="relative mx-auto flex h-[calc(100dvh-4.5rem)] max-w-3xl flex-col">
+    <div className="app-chat-view relative mx-auto flex max-w-3xl flex-col">
       {/* Header */}
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
@@ -404,7 +404,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       </div>
 
       {/* Messages */}
-      <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
+      <div className="app-chat-messages flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
         {hasOlder && !loading && (
           <div className="flex justify-center">
             <button onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/70 disabled:opacity-50">
