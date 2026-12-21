@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { AuthContext, type AuthContextValue } from '@/lib/authContext';
+import type { Profile } from '@/lib/types';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -31,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('Профиль не найден');
     }
     setProfileError(null);
-    setProfile(data as import('@/lib/types').Profile);
+    setProfile(data as Profile);
   }, []);
 
   const refreshProfile = useCallback(async () => {
