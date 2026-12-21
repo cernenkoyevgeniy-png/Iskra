@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
-  updateProfile, listBlockedUsers, unblockUser, deleteOwnAccount,
-  type BlockedUserSummary,
+  updateProfile, listBlockedUsers, unblockUser, deleteOwnAccount, listMyReports,
+  type BlockedUserSummary, type MyReportSummary,
 } from '@/lib/profiles';
 import AvatarEditor from '@/components/AvatarEditor';
 import { INTEREST_CATEGORIES } from '@/lib/types';
@@ -30,6 +30,9 @@ export default function ProfilePage() {
   const [blockedLoading, setBlockedLoading] = useState(false);
   const [blockedError, setBlockedError] = useState<string | null>(null);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
+  const [myReports, setMyReports] = useState<MyReportSummary[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(true);
+  const [reportsError, setReportsError] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
@@ -51,6 +54,29 @@ export default function ProfilePage() {
     setShowSchool(profile.show_school);
     setDmPrivacy(profile.dm_privacy ?? 'all');
   }, [profile]);
+
+  useEffect(() => {
+    let active = true;
+    void listMyReports()
+      .then((items) => { if (active) setMyReports(items); })
+      .catch((error: unknown) => {
+        if (active) setReportsError(error instanceof Error ? error.message : 'Не удалось загрузить жалобы');
+      })
+      .finally(() => { if (active) setReportsLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const refreshMyReports = async () => {
+    setReportsLoading(true);
+    setReportsError(null);
+    try {
+      setMyReports(await listMyReports());
+    } catch (error) {
+      setReportsError(error instanceof Error ? error.message : 'Не удалось обновить жалобы');
+    } finally {
+      setReportsLoading(false);
+    }
+  };
 
   if (!profile || !user) return null;
 
@@ -389,6 +415,39 @@ export default function ProfilePage() {
           </div>
         )}
       </div>
+
+      <section className="mt-6 rounded-3xl border border-white/10 bg-ink-900/50 p-6">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-bold">Мои жалобы</h2>
+            <p className="mt-1 text-xs text-white/45">Здесь видны отправленные обращения и их статус.</p>
+          </div>
+          <button onClick={() => void refreshMyReports()} disabled={reportsLoading} className="text-sm text-spark-300 hover:underline disabled:opacity-50">
+            {reportsLoading ? 'Загрузка...' : 'Обновить'}
+          </button>
+        </div>
+        {reportsError && <p role="alert" className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{reportsError}</p>}
+        {!reportsLoading && !reportsError && myReports.length === 0 && <p className="mt-4 text-sm text-white/45">Ты ещё не отправлял жалобы.</p>}
+        <div className="mt-4 space-y-2">
+          {myReports.map((report) => {
+            const status = ({
+              new: 'Новая',
+              reviewing: 'На проверке',
+              resolved: 'Решена',
+              dismissed: 'Отклонена',
+            } as const)[report.status] ?? report.status;
+            return (
+              <div key={report.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="rounded-full bg-spark-500/15 px-2.5 py-1 text-xs font-semibold text-spark-200">{status}</span>
+                  <time className="text-[11px] text-white/40">{new Date(report.created_at).toLocaleString('ru-RU')}</time>
+                </div>
+                <p className="mt-2 text-sm text-white/75">{report.reason}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       <section className="mt-6 rounded-3xl border border-rose-500/25 bg-rose-500/[0.04] p-6">
         <div className="flex items-start gap-3">
