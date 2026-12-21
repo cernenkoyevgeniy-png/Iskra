@@ -448,6 +448,41 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
+    let fallbackTimer: number | null = null;
+    let active = true;
+
+    const refreshVisibleMessages = async () => {
+      try {
+        const latest = await fetchGroupMessages(group.id);
+        if (!active) return;
+        const names = memberNamesRef.current;
+        setMessages((prev) => {
+          const merged = new Map(prev.map((message) => [message.id, message]));
+          for (const message of latest) {
+            merged.set(message.id, {
+              ...message,
+              sender_nickname: names.get(message.sender_id) ?? 'Участник',
+            });
+          }
+          return [...merged.values()].sort((a, b) =>
+            a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+          );
+        });
+      } catch (error) {
+        if (active) setErr(getErrorMessage(error, 'Не удалось обновить сообщения группы.'));
+      }
+    };
+
+    const startFallback = () => {
+      if (fallbackTimer !== null) return;
+      fallbackTimer = window.setInterval(() => { void refreshVisibleMessages(); }, 5000);
+    };
+    const stopFallback = () => {
+      if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    };
+
+  useEffect(() => {
     const channel = supabase
       .channel(`group-${group.id}`)
       .on(
@@ -464,8 +499,19 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           });
         },
       )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          stopFallback();
+          void refreshVisibleMessages();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          startFallback();
+        }
+      });
+    return () => {
+      active = false;
+      stopFallback();
+      void supabase.removeChannel(channel);
+    };
   }, [group.id]);
 
   useEffect(() => {
@@ -533,6 +579,15 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           {err && <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200"><AlertCircle className="h-4 w-4" /> {err}</div>}
           {!loading && messages.length === 0 && <p className="py-10 text-center text-sm text-white/45">Напиши первым в группе</p>}
           {messages.map((m) => {
+            if (m.message_type === 'system') {
+              return (
+                <div key={m.id} className="flex justify-center py-1">
+                  <span className="max-w-[90%] rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-center text-xs text-white/50">
+                    {m.body}
+                  </span>
+                </div>
+              );
+            }
             const mine = m.sender_id === user?.id;
             return (
               <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
