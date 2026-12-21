@@ -46,6 +46,7 @@ export type GroupMessage = {
   group_id: string;
   sender_id: string;
   body: string;
+  message_type?: 'user' | 'system';
   created_at: string;
 };
 
