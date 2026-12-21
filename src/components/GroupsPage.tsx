@@ -482,7 +482,6 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       fallbackTimer = null;
     };
 
-  useEffect(() => {
     const channel = supabase
       .channel(`group-${group.id}`)
       .on(
