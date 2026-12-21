@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAuth } from '@/lib/auth';
+import { useAuth } from '@/lib/authContext';
 import { getMatchCards, recordSwipe, listMyMatches, type MatchCard, type MyMatch } from '@/lib/match';
 import {
   Loader2, AlertCircle, Heart, X, MessageCircle, Sparkles, School, Users, RotateCcw,

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useAuth } from '@/lib/auth';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/lib/authContext';
 import {
   fetchConversations, fetchDirectMessages, sendDirectMessage, markConversationRead,
   deleteDirectMessage, type ConversationRow,
@@ -27,7 +27,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [initialProfileError, setInitialProfileError] = useState<string | null>(null);
 
-  const loadConversations = async () => {
+  const loadConversations = useCallback(async () => {
     setLoading(true);
     setConversationsError(null);
     try {
@@ -37,9 +37,9 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { loadConversations(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { void loadConversations(); }, [loadConversations]);
 
   useEffect(() => {
     if (!initialUserId) return;
@@ -65,8 +65,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       });
 
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialUserId]);
+  }, [initialUserId, onClearInitial]);
 
   if (activeUser && activeId) {
     return (
@@ -157,7 +156,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   const [deleting, setDeleting] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
     try {
@@ -170,7 +169,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
     } finally {
       setLoading(false);
     }
-  };
+  }, [other.id]);
 
   const loadOlder = async () => {
     const first = messages[0];
@@ -188,7 +187,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
     }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [other.id]);
+  useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
     const channel = supabase
@@ -255,7 +254,6 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       )
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [other.id, user?.id]);
 
   useEffect(() => {
