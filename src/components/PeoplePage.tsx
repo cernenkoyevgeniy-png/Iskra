@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { searchProfiles, listRecommended, searchBySchool } from '@/lib/profiles';
 import type { Profile } from '@/lib/types';
 import { INTEREST_CATEGORIES } from '@/lib/types';
-import { useAuth } from '@/lib/auth';
+import { useAuth } from '@/lib/authContext';
 import {
   Search, MessageCircle, Info, AlertCircle, Loader2,
   Sparkles, School,
