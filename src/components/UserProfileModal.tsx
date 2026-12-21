@@ -82,7 +82,7 @@ export default function UserProfileModal({
     setErr(null);
     try {
       await reportUser(userId, reason);
-      setMsg('Жалоба отправлена модераторам');
+      setMsg('Жалоба сохранена. Её статус можно посмотреть в профиле → «Мои жалобы».');
       setReportOpen(false);
       setReason('');
     } catch (error) {
