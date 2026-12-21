@@ -35,7 +35,9 @@ const statuses = [
 ] as const;
 
 const statusLabel = (value: string | null) =>
-  statuses.find((status) => status.value === value)?.label ?? value ?? '—';
+  value === 'open'
+    ? 'Новая'
+    : statuses.find((status) => status.value === value)?.label ?? value ?? '—';
 
 export default function ModerationPage() {
   const [view, setView] = useState<'reports' | 'history'>('reports');
