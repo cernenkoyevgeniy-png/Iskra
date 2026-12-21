@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/lib/auth';
+import { useAuth } from '@/lib/authContext';
 import SparkMark from '@/components/SparkMark';
 import { Loader2, AlertCircle, Lock, ArrowRight, Check } from 'lucide-react';
 
