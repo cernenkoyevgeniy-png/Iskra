@@ -218,7 +218,6 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       fallbackTimer = null;
     };
 
-  useEffect(() => {
     const channel = supabase
       .channel(`dm-${user?.id}-${other.id}`)
       .on(
