@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useAuth } from '@/lib/auth';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/lib/authContext';
 import {
   listMyGroups, createGroup, getGroup, listGroupMembers, addGroupMember,
   removeGroupMember, setGroupAdmin, leaveGroup, fetchGroupMessages, sendGroupMessage,
@@ -41,7 +41,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   const [activeGroup, setActiveGroup] = useState<Group | null>(null);
   const [invitations, setInvitations] = useState<GroupInvitation[]>([]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
 
@@ -67,9 +67,9 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
 
     setErr(loadErrors.length > 0 ? loadErrors.join(' ') : null);
     setLoading(false);
-  };
+  }, []);
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { void load(); }, [load]);
 
   const handleCreate = async () => {
     const groupName = name.trim();
@@ -270,7 +270,7 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
 
-  const search = async () => {
+  const search = useCallback(async () => {
     setLoading(true);
     setErr(null);
     try {
@@ -282,9 +282,12 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [query]);
 
-  useEffect(() => { search(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void search(); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const handleJoin = async (groupId: string) => {
     setJoining(groupId);
@@ -384,7 +387,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   const me = members.find((m) => m.user_id === user?.id);
   const isAdmin = !!me?.is_admin;
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
     try {
@@ -422,7 +425,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
     } finally {
       setLoading(false);
     }
-  };
+  }, [group.id]);
 
   const loadOlder = async () => {
     const first = messages[0];
@@ -442,7 +445,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
     }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [group.id]);
+  useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
     const channel = supabase
@@ -463,7 +466,6 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       )
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [group.id]);
 
   useEffect(() => {
@@ -716,7 +718,7 @@ function InviteModal({
   const [inviting, setInviting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const search = async () => {
+  const search = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -727,9 +729,12 @@ function InviteModal({
     } finally {
       setLoading(false);
     }
-  };
+  }, [query, existingIds]);
 
-  useEffect(() => { search(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void search(); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const invite = async (uid: string) => {
     if (inviting) return;
