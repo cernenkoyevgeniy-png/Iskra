@@ -20,6 +20,7 @@ type Props = {
 };
 
 export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups }: Props) {
+  const { user } = useAuth();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState<string | null>(null);
@@ -40,6 +41,53 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
   }, []);
 
   useEffect(() => { void loadConversations(); }, [loadConversations]);
+
+  const refreshConversationsSilently = useCallback(async () => {
+    try {
+      setConversations(await fetchConversations());
+      setConversationsError(null);
+    } catch (error) {
+      setConversationsError(error instanceof Error ? error.message : 'Не удалось обновить список чатов');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let fallbackTimer: number | null = null;
+
+    const startFallback = () => {
+      if (fallbackTimer !== null) return;
+      fallbackTimer = window.setInterval(() => { void refreshConversationsSilently(); }, 10000);
+    };
+    const stopFallback = () => {
+      if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    };
+
+    const channel = supabase
+      .channel(`conversation-list-${user.id}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'direct_messages',
+        filter: `recipient_id=eq.${user.id}`,
+      }, () => { void refreshConversationsSilently(); })
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'direct_messages',
+        filter: `sender_id=eq.${user.id}`,
+      }, () => { void refreshConversationsSilently(); })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') stopFallback();
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') startFallback();
+      });
+
+    return () => {
+      stopFallback();
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id, refreshConversationsSilently]);
 
   useEffect(() => {
     if (!initialUserId) return;
