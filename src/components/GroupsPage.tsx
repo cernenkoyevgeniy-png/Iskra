@@ -541,7 +541,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-4.5rem)] max-w-3xl flex-col">
+    <div className="app-chat-view mx-auto flex max-w-3xl flex-col">
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <ArrowLeft className="h-5 w-5" />
@@ -565,7 +565,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4">
+      <div className="app-chat-messages flex-1 overflow-y-auto px-4 py-4">
         <div className="space-y-2.5">
           {hasOlder && !loading && (
             <div className="flex justify-center">
@@ -700,7 +700,7 @@ function MembersPanel({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+      <div className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h2 className="font-display text-lg font-bold">Участники ({members.length})</h2>
@@ -807,7 +807,7 @@ function InviteModal({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+      <div className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-bold">Пригласить в группу</h2>
           <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10"><X className="h-5 w-5" /></button>
@@ -823,7 +823,7 @@ function InviteModal({
           />
         </div>
         {error && <p role="alert" className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
-        <div className="mt-4 max-h-80 space-y-2 overflow-y-auto">
+        <div className="mt-4 max-h-[45dvh] space-y-2 overflow-y-auto">
           {loading && <p className="text-sm text-white/45">Загрузка...</p>}
           {!loading && results.length === 0 && <p className="text-sm text-white/45">Никого не найдено</p>}
           {results.map((p) => (
