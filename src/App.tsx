@@ -63,7 +63,7 @@ function AppShell({ isModerator }: { isModerator: boolean }) {
         setTab(nextTab);
         if (nextTab !== 'chats') setShowGroups(false);
       }} isModerator={isModerator} />
-      <main className="pb-20 md:pb-0">
+      <main className="app-shell-main">
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
         {tab === 'people' && <PeoplePage onOpenChat={openChat} />}
         {tab === 'chats' && !showGroups && (
