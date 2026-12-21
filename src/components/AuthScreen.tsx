@@ -10,7 +10,7 @@ const PERSONAL_DATA_CONSENT_VERSION = '1.0';
 const PRIVACY_POLICY_VERSION = '0.1';
 
 export default function AuthScreen() {
-  const [mode, setMode] = useState<Mode>('signup');
+  const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
@@ -284,13 +284,10 @@ export default function AuthScreen() {
           <div className="mt-6 space-y-2 text-center text-sm">
             {mode === 'signin' && (
               <>
-                <button
-                  type="button"
-                  onClick={() => { setMode('signup'); setAcceptedRules(false); setAcceptedPersonalDataConsent(false); setAcknowledgedPrivacyPolicy(false); reset(); }}
-                  className="block w-full text-white/65 transition-colors hover:text-white"
-                >
-                  Нет аккаунта? Зарегистрироваться
-                </button>
+                <p className="text-xs leading-5 text-white/40">
+                  Регистрация временно закрыта: документы для публичного запуска ещё не утверждены.
+                  Вход для существующих тестовых аккаунтов доступен.
+                </p>
                 <p className="text-xs leading-5 text-white/40">Восстановление пароля временно недоступно: отправка писем ещё не настроена.</p>
               </>
             )}
