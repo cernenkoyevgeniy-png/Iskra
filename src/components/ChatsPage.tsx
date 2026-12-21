@@ -63,6 +63,9 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       fallbackTimer = null;
     };
+    // Realtime is the fast path; polling remains enabled as a safety net even
+    // while the channel reports SUBSCRIBED (some networks silently drop events).
+    startFallback();
 
     const channel = supabase
       .channel(`conversation-list-${user.id}`)
@@ -252,6 +255,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
           );
         });
+        void markConversationRead(other.id).catch(() => undefined);
       } catch (error) {
         if (active) setErr(error instanceof Error ? error.message : 'Не удалось обновить сообщения.');
       }
@@ -330,7 +334,6 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
-          stopFallback();
           void refreshVisibleMessages();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           startFallback();
