@@ -82,7 +82,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
         filter: `sender_id=eq.${user.id}`,
       }, () => { void refreshConversationsSilently(); })
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') stopFallback();
+        if (status === 'SUBSCRIBED') void refreshConversationsSilently();
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') startFallback();
       });
 
@@ -269,6 +269,8 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       fallbackTimer = null;
     };
+    // Periodically refresh even when the websocket says it is subscribed.
+    fallbackTimer = window.setInterval(() => { void refreshConversationsSilently(); }, 10000);
 
     const channel = supabase
       .channel(`dm-${user?.id}-${other.id}`)
