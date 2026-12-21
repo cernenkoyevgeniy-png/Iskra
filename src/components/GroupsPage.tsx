@@ -481,6 +481,8 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       fallbackTimer = null;
     };
+    // Keep polling as a delivery fallback even if the realtime socket appears subscribed.
+    startFallback();
 
     const channel = supabase
       .channel(`group-${group.id}`)
@@ -500,7 +502,6 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
-          stopFallback();
           void refreshVisibleMessages();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           startFallback();
