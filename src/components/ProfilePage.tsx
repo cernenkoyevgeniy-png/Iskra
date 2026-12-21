@@ -494,7 +494,7 @@ export default function ProfilePage() {
           <form
             onSubmit={handleDeleteAccount}
             onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-rose-500/25 bg-ink-900 p-6 shadow-2xl"
+            className="mobile-dialog w-full max-w-md rounded-3xl border border-rose-500/25 bg-ink-900 p-6 shadow-2xl"
           >
             <div className="flex items-start gap-3">
               <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-rose-300" />
