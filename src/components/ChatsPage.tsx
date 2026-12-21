@@ -190,6 +190,35 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
+    let fallbackTimer: number | null = null;
+    let active = true;
+
+    const refreshVisibleMessages = async () => {
+      try {
+        const latest = await fetchDirectMessages(other.id);
+        if (!active) return;
+        setMessages((prev) => {
+          const merged = new Map(prev.map((message) => [message.id, message]));
+          for (const message of latest) merged.set(message.id, message);
+          return [...merged.values()].sort((a, b) =>
+            a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+          );
+        });
+      } catch (error) {
+        if (active) setErr(error instanceof Error ? error.message : 'Не удалось обновить сообщения.');
+      }
+    };
+
+    const startFallback = () => {
+      if (fallbackTimer !== null) return;
+      fallbackTimer = window.setInterval(() => { void refreshVisibleMessages(); }, 5000);
+    };
+    const stopFallback = () => {
+      if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    };
+
+  useEffect(() => {
     const channel = supabase
       .channel(`dm-${user?.id}-${other.id}`)
       .on(
@@ -252,8 +281,19 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
           }
         },
       )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          stopFallback();
+          void refreshVisibleMessages();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          startFallback();
+        }
+      });
+    return () => {
+      active = false;
+      stopFallback();
+      void supabase.removeChannel(channel);
+    };
   }, [other.id, user?.id]);
 
   useEffect(() => {
