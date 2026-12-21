@@ -14,6 +14,19 @@ const allowedOrigins = new Set([
     .filter(Boolean),
 ]);
 
+function isAllowedOrigin(origin: string | null): boolean {
+  if (!origin) return true;
+  if (allowedOrigins.has(origin)) return true;
+
+  try {
+    const parsedOrigin = new URL(origin);
+    return parsedOrigin.protocol === "https:"
+      && /^iskra-audit-preview(?:-[a-z0-9-]+)?-iskra15\\.vercel\\.app$/i.test(parsedOrigin.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function corsHeadersFor(origin: string | null): HeadersInit {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -22,7 +35,7 @@ function corsHeadersFor(origin: string | null): HeadersInit {
     "Vary": "Origin",
   };
 
-  if (origin && allowedOrigins.has(origin)) {
+  if (origin && isAllowedOrigin(origin)) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
 
@@ -85,7 +98,7 @@ Deno.serve(async (request: Request) => {
   const origin = request.headers.get("Origin");
   const corsHeaders = corsHeadersFor(origin);
 
-  if (origin && !allowedOrigins.has(origin)) {
+  if (origin && !isAllowedOrigin(origin)) {
     return response(403, { error: "Источник запроса не разрешён." }, corsHeaders);
   }
 
