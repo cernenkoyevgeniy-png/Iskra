@@ -62,7 +62,7 @@ export type BlockedUserSummary = {
 export type MyReportSummary = {
   id: string;
   reason: string;
-  status: 'new' | 'reviewing' | 'resolved' | 'dismissed';
+  status: 'new' | 'open' | 'reviewing' | 'resolved' | 'dismissed';
   created_at: string;
 };
 
