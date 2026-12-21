@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAuth } from '@/lib/auth';
+import { useAuth } from '@/lib/authContext';
 import { getProfileVisible, isBlocked, blockUser, unblockUser, reportUser } from '@/lib/profiles';
 import { recordSwipe } from '@/lib/match';
 import type { Profile } from '@/lib/types';
