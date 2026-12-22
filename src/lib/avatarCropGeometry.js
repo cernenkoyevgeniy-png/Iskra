@@ -1,4 +1,4 @@
-export const AVATAR_CROP_STAGE = 224;
+export const AVATAR_CROP_STAGE = 222;
 
 export function getAvatarCropGeometry(
   imageWidth,
