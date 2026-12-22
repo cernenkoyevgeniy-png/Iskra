@@ -27,27 +27,40 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
   const [activeUser, setActiveUser] = useState<Profile | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [initialProfileError, setInitialProfileError] = useState<string | null>(null);
+  const conversationsRequestId = useRef(0);
 
   const loadConversations = useCallback(async () => {
+    const requestId = ++conversationsRequestId.current;
     setLoading(true);
     setConversationsError(null);
     try {
-      setConversations(await fetchConversations());
+      const items = await fetchConversations();
+      if (requestId === conversationsRequestId.current) setConversations(items);
     } catch (e) {
-      setConversationsError(e instanceof Error ? e.message : 'Не удалось загрузить список чатов');
+      if (requestId === conversationsRequestId.current) {
+        setConversationsError(e instanceof Error ? e.message : 'Не удалось загрузить список чатов');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === conversationsRequestId.current) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void loadConversations(); }, [loadConversations]);
+  useEffect(() => {
+    void loadConversations();
+    return () => { conversationsRequestId.current += 1; };
+  }, [loadConversations]);
 
   const refreshConversationsSilently = useCallback(async () => {
+    const requestId = ++conversationsRequestId.current;
     try {
-      setConversations(await fetchConversations());
+      const items = await fetchConversations();
+      if (requestId !== conversationsRequestId.current) return;
+      setConversations(items);
       setConversationsError(null);
     } catch (error) {
-      setConversationsError(error instanceof Error ? error.message : 'Не удалось обновить список чатов');
+      if (requestId === conversationsRequestId.current) {
+        setConversationsError(error instanceof Error ? error.message : 'Не удалось обновить список чатов');
+      }
     }
   }, []);
 
@@ -206,13 +219,21 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const refreshRequestId = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
     try {
       const list = await fetchDirectMessages(other.id);
-      setMessages(list);
+      setMessages((prev) => {
+        const merged = new Map(list.map((message) => [message.id, message]));
+        // A realtime event may have arrived while this initial request was pending.
+        for (const message of prev) merged.set(message.id, message);
+        return [...merged.values()].sort((a, b) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+        );
+      });
       setHasOlder(list.length === 50);
       await markConversationRead(other.id);
     } catch (e) {
@@ -245,9 +266,10 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
     let active = true;
 
     const refreshVisibleMessages = async () => {
+      const requestId = ++refreshRequestId.current;
       try {
         const latest = await fetchDirectMessages(other.id);
-        if (!active) return;
+        if (!active || requestId !== refreshRequestId.current) return;
         setMessages((prev) => {
           const merged = new Map(prev.map((message) => [message.id, message]));
           for (const message of latest) merged.set(message.id, message);
@@ -257,7 +279,9 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         });
         void markConversationRead(other.id).catch(() => undefined);
       } catch (error) {
-        if (active) setErr(error instanceof Error ? error.message : 'Не удалось обновить сообщения.');
+        if (active && requestId === refreshRequestId.current) {
+          setErr(error instanceof Error ? error.message : 'Не удалось обновить сообщения.');
+        }
       }
     };
 
@@ -343,6 +367,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       });
     return () => {
       active = false;
+      refreshRequestId.current += 1;
       stopFallback();
       void supabase.removeChannel(channel);
     };

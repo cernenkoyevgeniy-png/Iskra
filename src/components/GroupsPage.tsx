@@ -406,6 +406,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   const [showMembers, setShowMembers] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const refreshRequestId = useRef(0);
 
   const me = members.find((m) => m.user_id === user?.id);
   const isAdmin = !!me?.is_admin;
@@ -432,10 +433,17 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       const memMap = new Map(mems.map((m) => [m.user_id, m.nickname]));
       memberNamesRef.current = memMap;
 
-      setMessages(msgs.map((m) => ({
-        ...m,
-        sender_nickname: memMap.get(m.sender_id) ?? 'Участник',
-      })));
+      setMessages((prev) => {
+        const merged = new Map(msgs.map((message) => [
+          message.id,
+          { ...message, sender_nickname: memMap.get(message.sender_id) ?? 'Участник' },
+        ]));
+        // Preserve messages delivered by Realtime while the initial load was pending.
+        for (const message of prev) merged.set(message.id, message);
+        return [...merged.values()].sort((a, b) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+        );
+      });
       setHasOlder(msgs.length === 50);
       setMembers(mems.map((m) => ({
         user_id: m.user_id,
@@ -479,9 +487,10 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
     let active = true;
 
     const refreshVisibleMessages = async () => {
+      const requestId = ++refreshRequestId.current;
       try {
         const latest = await fetchGroupMessages(group.id);
-        if (!active) return;
+        if (!active || requestId !== refreshRequestId.current) return;
         const names = memberNamesRef.current;
         setMessages((prev) => {
           const merged = new Map(prev.map((message) => [message.id, message]));
@@ -496,7 +505,9 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           );
         });
       } catch (error) {
-        if (active) setErr(getErrorMessage(error, 'Не удалось обновить сообщения группы.'));
+        if (active && requestId === refreshRequestId.current) {
+          setErr(getErrorMessage(error, 'Не удалось обновить сообщения группы.'));
+        }
       }
     };
 
@@ -536,6 +547,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       });
     return () => {
       active = false;
+      refreshRequestId.current += 1;
       stopFallback();
       void supabase.removeChannel(channel);
     };
