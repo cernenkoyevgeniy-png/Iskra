@@ -128,6 +128,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
         <CardsView
           loading={loading}
           current={current}
+          error={err}
           empty={!!empty}
           hasInterests={(profile?.interests.length ?? 0) > 0}
           acting={acting}
@@ -206,10 +207,11 @@ function AvatarLarge({ url, name }: { url: string | null; name: string }) {
 }
 
 function CardsView({
-  loading, current, empty, hasInterests, acting, onLike, onSkip, onReset, onOpenProfile,
+  loading, current, error, empty, hasInterests, acting, onLike, onSkip, onReset, onOpenProfile,
 }: {
   loading: boolean;
   current: MatchCard | undefined;
+  error: string | null;
   empty: boolean;
   hasInterests: boolean;
   acting: boolean;
@@ -222,6 +224,23 @@ function CardsView({
     return (
       <div className="mt-10 flex justify-center">
         <Loader2 className="h-7 w-7 animate-spin text-white/40" />
+      </div>
+    );
+  }
+
+  if (!current && error) {
+    return (
+      <div role="alert" className="mt-8 rounded-3xl border border-rose-500/25 bg-rose-500/[0.05] p-8 text-center">
+        <AlertCircle className="mx-auto h-9 w-9 text-rose-300" />
+        <p className="mt-3 font-display text-lg font-bold">Не удалось загрузить карточки</p>
+        <p className="mt-2 text-sm text-white/55">Проверь подключение и повтори попытку.</p>
+        <button
+          type="button"
+          onClick={onReset}
+          className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2.5 text-sm font-semibold text-white"
+        >
+          <RotateCcw className="h-4 w-4" /> Повторить
+        </button>
       </div>
     );
   }

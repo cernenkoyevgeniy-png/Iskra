@@ -390,8 +390,8 @@ export default function ProfilePage() {
             {blocked.length === 0 && <p className="text-sm text-white/45">Список пуст</p>}
             {blocked.map((b) => (
               <div key={b.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-                <Avatar url={null} name={`Пользователь ${b.id.slice(0, 8)}`} size="xs" />
-                <span className="flex-1 text-sm text-white">Пользователь {b.id.slice(0, 8)}</span>
+                <Avatar url={b.avatar_url} name={b.nickname} size="xs" />
+                <span className="min-w-0 flex-1 truncate text-sm text-white">{b.nickname || 'Удалённый пользователь'}</span>
                 <button
                   disabled={unblockingId === b.id}
                   onClick={async () => {

@@ -444,11 +444,13 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         )}
         {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
         {err && (
-          <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
-            <AlertCircle className="h-4 w-4" /> {err}
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">{err}</span>
+            <button type="button" onClick={() => void load()} disabled={loading} className="shrink-0 rounded-full border border-rose-300/30 px-3 py-1 text-xs font-semibold disabled:opacity-50">Обновить</button>
           </div>
         )}
-        {!loading && messages.length === 0 && (
+        {!loading && !err && messages.length === 0 && (
           <div className="py-10 text-center text-sm text-white/45">
             Пока пусто. Напиши первым — поздоровайся!
           </div>

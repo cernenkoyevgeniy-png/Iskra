@@ -56,6 +56,8 @@ export async function unblockUser(blockedId: string) {
 
 export type BlockedUserSummary = {
   id: string;
+  nickname: string;
+  avatar_url: string | null;
   created_at: string;
 };
 
@@ -77,18 +79,11 @@ export async function listMyReports(): Promise<MyReportSummary[]> {
 }
 
 export async function listBlockedUsers(): Promise<BlockedUserSummary[]> {
-  // The profiles table is intentionally not directly SELECTable by authenticated
-  // clients. Fetch only the caller's own block rows; do not make a privileged
-  // profile join just to render the unblock controls.
-  const { data, error } = await supabase
-    .from('blocks')
-    .select('blocked_id, created_at')
-    .order('created_at', { ascending: false });
+  // The server returns only the caller's own block list and the minimum
+  // display fields needed to identify each blocked account.
+  const { data, error } = await supabase.rpc('list_my_blocked_users');
   if (error) throw error;
-  return (data ?? []).map((row) => ({
-    id: row.blocked_id,
-    created_at: row.created_at,
-  }));
+  return (data ?? []) as BlockedUserSummary[];
 }
 
 export async function isBlocked(userId: string): Promise<boolean> {

@@ -68,6 +68,8 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
     setProfileUserId(p.id);
   };
 
+  useEffect(() => () => { requestId.current += 1; }, []);
+
   const list = tab === 'recommended' ? recommended : results;
 
   return (
@@ -104,6 +106,7 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && runSearch()}
+              aria-label="Поиск людей по нику"
               placeholder="Поиск по нику..."
               className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-3.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
             />
@@ -129,7 +132,8 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
 
           <button
             onClick={runSearch}
-            className="mt-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2 text-sm font-semibold text-white transition-transform hover:scale-105"
+            disabled={loading}
+            className="mt-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2 text-sm font-semibold text-white transition-transform hover:scale-105 disabled:cursor-wait disabled:opacity-60"
           >
             <Search className="h-4 w-4" /> Найти
           </button>
@@ -147,8 +151,17 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
       )}
 
       {err && (
-        <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
-          <AlertCircle className="h-4 w-4" /> {err}
+        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">{err}</span>
+          <button
+            type="button"
+            onClick={() => { if (tab === 'recommended') void loadRecommended(); else void runSearch(); }}
+            disabled={loading}
+            className="shrink-0 rounded-full border border-rose-300/30 px-3 py-1.5 text-xs font-semibold text-rose-100 disabled:opacity-50"
+          >
+            Повторить
+          </button>
         </div>
       )}
 
@@ -159,7 +172,7 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
             <Loader2 className="h-6 w-6 animate-spin text-white/40" />
           </div>
         )}
-        {!loading && list.length === 0 && (
+        {!loading && !err && list.length === 0 && (
           <div className="col-span-full rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
             <Search className="mx-auto h-10 w-10 text-white/25" />
             <p className="mt-3 text-sm text-white/55">

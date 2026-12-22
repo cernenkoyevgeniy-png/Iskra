@@ -206,6 +206,20 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
     ensureNoError(block.error, 'Block Account B');
     blockCreated = true;
 
+    const ownBlockList = await accountA.rpc('list_my_blocked_users');
+    ensureNoError(ownBlockList.error, 'List blocked users for Account A');
+    assert.ok(
+      (ownBlockList.data ?? []).some((item) => item.id === userB.id && typeof item.nickname === 'string'),
+      'Account A must see the nickname for the account it blocked',
+    );
+
+    const otherBlockList = await accountB.rpc('list_my_blocked_users');
+    ensureNoError(otherBlockList.error, 'List blocked users for Account B');
+    assert.ok(
+      !(otherBlockList.data ?? []).some((item) => item.id === userA.id),
+      'Account B must not see a block record created by Account A',
+    );
+
     const conversationAfterBlock = await accountA.rpc('list_conversations');
     ensureNoError(conversationAfterBlock.error, 'List conversations after block');
     assert.ok(
