@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
   listMyGroups, createGroup, getGroup, listGroupMembers, addGroupMember,
@@ -409,6 +409,10 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
 
   const me = members.find((m) => m.user_id === user?.id);
   const isAdmin = !!me?.is_admin;
+  const existingMemberIds = useMemo(
+    () => new Set(members.map((member) => member.user_id)),
+    [members],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -662,7 +666,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       )}
 
       {inviteOpen && (
-        <InviteModal group={group} existingIds={new Set(members.map((m) => m.user_id))} onClose={() => setInviteOpen(false)} onInvited={load} />
+        <InviteModal group={group} existingIds={existingMemberIds} onClose={() => setInviteOpen(false)} onInvited={load} />
       )}
     </div>
   );
