@@ -44,9 +44,9 @@ function Landing() {
   );
 }
 
-function AppShell({ isModerator }: { isModerator: boolean }) {
-  // Мессенджер открывается сразу в чатах, как ожидают пользователи привычных мессенджеров.
-  const [tab, setTab] = useState<Tab>('chats');
+function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTab: Tab }) {
+  // Direct /admin navigation is supported, while the moderator UI remains role-gated.
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [showGroups, setShowGroups] = useState(false);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
@@ -61,6 +61,11 @@ function AppShell({ isModerator }: { isModerator: boolean }) {
     <div className="relative min-h-screen bg-ink-950 text-white">
       <AppNav tab={tab} onChange={(nextTab) => {
         setTab(nextTab);
+        if (nextTab === 'moderation') {
+          window.history.replaceState(null, '', '/admin');
+        } else if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
+          window.history.replaceState(null, '', '/');
+        }
         if (nextTab !== 'chats') setShowGroups(false);
       }} isModerator={isModerator} />
       <main className="app-shell-main">
@@ -115,7 +120,24 @@ function Gate() {
     );
   }
 
-  return <AppShell isModerator={user?.app_metadata?.role === 'moderator'} />;
+  const isModerator = user?.app_metadata?.role === 'moderator';
+  const isAdminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin';
+
+  if (isAdminRoute && !isModerator) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-ink-950 px-5 text-white">
+        <section className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center">
+          <h1 className="font-display text-xl font-bold">Доступ запрещён</h1>
+          <p className="mt-2 text-sm text-white/55">Эта страница доступна только модераторам Искры.</p>
+          <a href="/" className="mt-5 inline-flex rounded-full bg-white/10 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/15">
+            Вернуться в Искру
+          </a>
+        </section>
+      </main>
+    );
+  }
+
+  return <AppShell isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'chats'} />;
 }
 
 export default function App() {
