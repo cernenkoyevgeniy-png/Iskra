@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2, ShieldCheck, RefreshCw, History, Flag } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
@@ -50,21 +50,35 @@ export default function ModerationPage() {
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const filterRef = useRef(filter);
+  const reportsRequestId = useRef(0);
+  filterRef.current = filter;
 
   const load = useCallback(async () => {
+    const requestId = ++reportsRequestId.current;
+    const selectedFilter = filterRef.current;
     setLoading(true);
     setError(null);
-    const { data, error: rpcError } = await supabase.rpc('list_reports', {
-      p_status: filter === 'all' ? null : filter,
-    });
-    if (rpcError) {
-      setError(rpcError.message);
-      setReports([]);
-    } else {
-      setReports((data ?? []) as ReportRow[]);
+    try {
+      const { data, error: rpcError } = await supabase.rpc('list_reports', {
+        p_status: selectedFilter === 'all' ? null : selectedFilter,
+      });
+      if (requestId !== reportsRequestId.current) return;
+      if (rpcError) {
+        setError(rpcError.message);
+        setReports([]);
+      } else {
+        setReports((data ?? []) as ReportRow[]);
+      }
+    } catch (cause) {
+      if (requestId === reportsRequestId.current) {
+        setError(cause instanceof Error ? cause.message : 'Не удалось загрузить жалобы.');
+        setReports([]);
+      }
+    } finally {
+      if (requestId === reportsRequestId.current) setLoading(false);
     }
-    setLoading(false);
-  }, [filter]);
+  }, []);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -97,19 +111,24 @@ export default function ModerationPage() {
   const updateStatus = async (report: ReportRow, status: string) => {
     setSaving(report.id);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('update_report_status', {
-      p_report_id: report.id,
-      p_new_status: status,
-      p_note: notes[report.id]?.trim() || null,
-    });
-    if (rpcError) {
-      setError(rpcError.message);
-    } else {
-      await load();
-      // Keep the audit panel fresh when a decision is made from the reports view.
-      if (view === 'history') await loadHistory();
+    try {
+      const { error: rpcError } = await supabase.rpc('update_report_status', {
+        p_report_id: report.id,
+        p_new_status: status,
+        p_note: notes[report.id]?.trim() || null,
+      });
+      if (rpcError) {
+        setError(rpcError.message);
+      } else {
+        await load();
+        // Keep the audit panel fresh when a decision is made from the reports view.
+        if (view === 'history') await loadHistory();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось обновить статус жалобы.');
+    } finally {
+      setSaving(null);
     }
-    setSaving(null);
   };
 
   return (
