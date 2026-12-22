@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { searchProfiles, listRecommended, searchBySchool } from '@/lib/profiles';
+import { searchProfiles, listRecommended } from '@/lib/profiles';
 import type { Profile } from '@/lib/types';
 import { INTEREST_CATEGORIES } from '@/lib/types';
 import { useAuth } from '@/lib/authContext';
@@ -17,8 +17,6 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
   const [tab, setTab] = useState<Tab>('recommended');
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
-  const [schoolQuery, setSchoolQuery] = useState('');
-  const [gradeQuery, setGradeQuery] = useState('');
   const [results, setResults] = useState<Profile[]>([]);
   const [recommended, setRecommended] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(false);
@@ -37,20 +35,6 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
       if (currentRequest === requestId.current) setResults(list.filter((p) => p.id !== user?.id));
     } catch (e) {
       if (currentRequest === requestId.current) setErr(e instanceof Error ? e.message : 'Ошибка поиска');
-    } finally {
-      if (currentRequest === requestId.current) setLoading(false);
-    }
-  };
-
-  const runSchoolSearch = async () => {
-    const currentRequest = ++requestId.current;
-    setLoading(true);
-    setErr(null);
-    try {
-      const list = await searchBySchool(schoolQuery, gradeQuery);
-      if (currentRequest === requestId.current) setResults(list as unknown as Profile[]);
-    } catch (e) {
-      if (currentRequest === requestId.current) setErr(e instanceof Error ? e.message : 'Ошибка поиска по школе');
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
@@ -141,33 +125,6 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
                 </button>
               );
             })}
-          </div>
-
-          {/* Фильтр школы/класса */}
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <div className="relative flex-1">
-              <School className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
-              <input
-                value={schoolQuery}
-                onChange={(e) => setSchoolQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && runSchoolSearch()}
-                placeholder="Школа..."
-                className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-3.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
-              />
-            </div>
-            <input
-              value={gradeQuery}
-              onChange={(e) => setGradeQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && runSchoolSearch()}
-              placeholder="Класс (напр. 7А)..."
-              className="flex-1 rounded-xl border border-white/10 bg-ink-900/60 py-3 px-3.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
-            />
-            <button
-              onClick={runSchoolSearch}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-white/85 transition-colors hover:bg-white/5"
-            >
-              <School className="h-4 w-4" /> По школе
-            </button>
           </div>
 
           <button

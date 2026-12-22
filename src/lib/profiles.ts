@@ -185,16 +185,6 @@ export async function listRecommended(limit = 20): Promise<RecommendedUser[]> {
   return (data ?? []) as RecommendedUser[];
 }
 
-export async function searchBySchool(school: string, grade: string, limit = 50): Promise<RecommendedUser[]> {
-  const { data, error } = await supabase.rpc('search_by_school', {
-    school_query: school,
-    grade_query: grade,
-    limit_count: limit,
-  });
-  if (error) throw error;
-  return (data ?? []) as RecommendedUser[];
-}
-
 export async function getProfileVisible(targetId: string): Promise<Profile | null> {
   const { data, error } = await supabase.rpc('get_profile_visible', { target_id: targetId });
   if (error) throw error;

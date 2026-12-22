@@ -52,6 +52,7 @@ export default function ModerationPage() {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const filterRef = useRef(filter);
   const reportsRequestId = useRef(0);
+  const historyRequestId = useRef(0);
   filterRef.current = filter;
 
   const load = useCallback(async () => {
@@ -81,26 +82,43 @@ export default function ModerationPage() {
   }, []);
 
   const loadHistory = useCallback(async () => {
+    const requestId = ++historyRequestId.current;
     setHistoryLoading(true);
     setHistoryError(null);
-    const { data, error: queryError } = await supabase
-      .from('report_logs')
-      .select('id, report_id, moderator_id, action, previous_status, new_status, note, created_at')
-      .order('created_at', { ascending: false })
-      .limit(100);
+    try {
+      const { data, error: queryError } = await supabase
+        .from('report_logs')
+        .select('id, report_id, moderator_id, action, previous_status, new_status, note, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
 
-    if (queryError) {
-      setHistoryError(queryError.message);
-      setHistory([]);
-    } else {
-      setHistory((data ?? []) as ModerationLogRow[]);
+      if (requestId !== historyRequestId.current) return;
+      if (queryError) {
+        setHistoryError(queryError.message);
+        setHistory([]);
+      } else {
+        setHistory((data ?? []) as ModerationLogRow[]);
+      }
+    } catch (cause) {
+      if (requestId === historyRequestId.current) {
+        setHistoryError(cause instanceof Error ? cause.message : 'Не удалось загрузить историю модерации.');
+        setHistory([]);
+      }
+    } finally {
+      if (requestId === historyRequestId.current) setHistoryLoading(false);
     }
-    setHistoryLoading(false);
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => {
+      reportsRequestId.current += 1;
+      historyRequestId.current += 1;
+    };
+  }, [filter, load]);
   useEffect(() => {
     if (view === 'history') void loadHistory();
+    else historyRequestId.current += 1;
   }, [view, loadHistory]);
 
   const refreshCurrentView = () => {
