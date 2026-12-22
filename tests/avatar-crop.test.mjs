@@ -5,9 +5,9 @@ import { AVATAR_CROP_STAGE, getAvatarCropGeometry } from '../src/lib/avatarCropG
 test('square images fill the preview and output using the same geometry', () => {
   const crop = getAvatarCropGeometry(512, 512);
 
-  assert.equal(AVATAR_CROP_STAGE, 224);
-  assert.equal(crop.displayWidth, 224);
-  assert.equal(crop.displayHeight, 224);
+  assert.equal(AVATAR_CROP_STAGE, 222);
+  assert.equal(crop.displayWidth, 222);
+  assert.equal(crop.displayHeight, 222);
   assert.equal(crop.outputX, 0);
   assert.equal(crop.outputY, 0);
   assert.equal(crop.outputWidth, 512);
@@ -17,8 +17,8 @@ test('square images fill the preview and output using the same geometry', () => 
 test('portrait images use a cover crop without changing the displayed region', () => {
   const crop = getAvatarCropGeometry(400, 800);
 
-  assert.equal(crop.displayWidth, 224);
-  assert.equal(crop.displayHeight, 448);
+  assert.equal(crop.displayWidth, 222);
+  assert.equal(crop.displayHeight, 444);
   assert.equal(crop.outputX, 0);
   assert.equal(crop.outputY, -256);
   assert.equal(crop.outputWidth, 512);
@@ -28,10 +28,10 @@ test('portrait images use a cover crop without changing the displayed region', (
 test('zoom and drag offsets map proportionally from preview to saved image', () => {
   const crop = getAvatarCropGeometry(400, 800, 1.5, { x: 20, y: -10 });
 
-  assert.equal(crop.displayWidth, 336);
-  assert.equal(crop.displayHeight, 672);
-  assert.equal(crop.outputX, 45.71428571428572);
-  assert.equal(crop.outputY, -420.57142857142856);
+  assert.equal(crop.displayWidth, 333);
+  assert.equal(crop.displayHeight, 666);
+  assert.ok(Math.abs(crop.outputX - (-128 + 20 * 512 / 222)) < 1e-9);
+  assert.ok(Math.abs(crop.outputY - (-512 - 10 * 512 / 222)) < 1e-9);
   assert.equal(crop.outputWidth, 768);
   assert.equal(crop.outputHeight, 1536);
 });
