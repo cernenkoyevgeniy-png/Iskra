@@ -39,7 +39,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-async function fileToImage(file: File): Promise<HTMLImageElement> {
+async function fileToImage(file: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file);
   try {
     return await loadImage(url);
@@ -120,12 +120,10 @@ export function invalidateAvatarImageUrl(value: string | null | undefined): void
 }
 
 /**
- * Нормализует выбранный файл в JPEG Blob размером 512×512.
- * Конвертирует HEIC/HEIF и неизвестные форматы через canvas.
+ * Prepares the original image for the interactive crop editor.
+ * Keep the original aspect ratio here; the editor performs the only crop.
  */
-export async function normalizeImageFile(
-  file: File,
-): Promise<{ blob: Blob; mime: string; ext: string }> {
+export async function prepareAvatarCropSource(file: File): Promise<Blob> {
   if (!file.type.startsWith('image/') && !isHeic(file)) {
     throw new Error('Можно загружать только изображения');
   }
@@ -133,31 +131,28 @@ export async function normalizeImageFile(
     throw new Error('Файл слишком большой. Выбери изображение до 20 МБ.');
   }
 
-  let workFile: File = file;
-
-  if (isHeic(file)) {
-    try {
-      const jpgBlob = await convertHeic(file);
-      workFile = new File([jpgBlob], 'photo.jpg', { type: 'image/jpeg' });
-    } catch {
-      throw new Error(
-        'Не удалось обработать HEIC-фото. Попробуй сделать снимок прямо в приложении или сохрани фото как JPG.',
-      );
-    }
-  }
+  if (!isHeic(file)) return file;
 
   try {
-    const img = await fileToImage(workFile);
-    const blob = await imageToJpegBlob(img);
-    return { blob, mime: 'image/jpeg', ext: 'jpg' };
-  } catch (firstErr) {
-    if (isHeic(file)) {
-      throw new Error(
-        'Не удалось обработать HEIC-фото. Попробуй сделать снимок прямо в приложении или сохрани фото как JPG.',
-      );
-    }
-    throw firstErr;
+    return await convertHeic(file);
+  } catch {
+    throw new Error(
+      'Не удалось обработать HEIC-фото. Попробуй сделать снимок прямо в приложении или сохрани фото как JPG.',
+    );
   }
+}
+
+/**
+ * Normalizes an image to a centered 512×512 JPEG.
+ * Use prepareAvatarCropSource when the user needs to choose the crop interactively.
+ */
+export async function normalizeImageFile(
+  file: File,
+): Promise<{ blob: Blob; mime: string; ext: string }> {
+  const source = await prepareAvatarCropSource(file);
+  const img = await fileToImage(source);
+  const blob = await imageToJpegBlob(img);
+  return { blob, mime: 'image/jpeg', ext: 'jpg' };
 }
 
 /** Обрезает выбранный файл в квадрат 512×512 (cover-crop по центру). */
