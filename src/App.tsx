@@ -68,9 +68,10 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       if (inFlight) return;
       inFlight = true;
       try {
-        const { data, error } = await supabase.rpc('list_reports', { p_status: 'new' });
+        const { data, error } = await supabase.rpc('count_new_reports');
         if (active && !error) {
-          setNewReportCount(Array.isArray(data) ? data.length : 0);
+          const count = Number(data);
+          setNewReportCount(Number.isFinite(count) ? Math.max(0, count) : 0);
         }
       } catch (error) {
         console.warn('Could not refresh the moderator report counter', error);
