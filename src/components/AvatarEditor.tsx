@@ -6,8 +6,8 @@ import { Loader2, Camera, Trash2, Check, X, ZoomIn, ZoomOut, RotateCw } from 'lu
 type Props = {
   userId: string;
   currentUrl: string | null;
-  onSaved: (url: string) => void;
-  onRemoved: () => void;
+  onSaved: (url: string) => void | Promise<void>;
+  onRemoved: () => void | Promise<void>;
 };
 
 export default function AvatarEditor({ userId, currentUrl, onSaved, onRemoved }: Props) {
@@ -30,8 +30,11 @@ export default function AvatarEditor({ userId, currentUrl, onSaved, onRemoved }:
               setErr(null);
               try {
                 const { removeAvatar } = await import('@/lib/profiles');
-                await removeAvatar(userId, currentUrl);
-                onRemoved();
+                const storageFileRemoved = await removeAvatar(userId, currentUrl);
+                await onRemoved();
+                if (!storageFileRemoved) {
+                  setErr('Фото убрано из профиля, но временный файл не удалось удалить из хранилища.');
+                }
               } catch (e) {
                 setErr(e instanceof Error ? e.message : 'Не удалось удалить фото');
               } finally {
@@ -51,8 +54,8 @@ export default function AvatarEditor({ userId, currentUrl, onSaved, onRemoved }:
         <CropModal
           userId={userId}
           onClose={() => setOpen(false)}
-          onSaved={(url) => {
-            onSaved(url);
+          onSaved={async (url) => {
+            await onSaved(url);
             setOpen(false);
           }}
         />
@@ -63,7 +66,7 @@ export default function AvatarEditor({ userId, currentUrl, onSaved, onRemoved }:
 
 function CropModal({
   userId, onClose, onSaved,
-}: { userId: string; onClose: () => void; onSaved: (url: string) => void }) {
+}: { userId: string; onClose: () => void; onSaved: (url: string) => void | Promise<void> }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [imgUrl, setImgUrl] = useState<string | null>(null);
   const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
@@ -109,7 +112,7 @@ function CropModal({
     try {
       const blob = await renderCroppedBlob(imgUrl, zoom, offset);
       const url = await uploadAvatarBlob(userId, blob, 'jpg');
-      onSaved(url);
+      await onSaved(url);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Не удалось сохранить фото');
     } finally {

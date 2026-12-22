@@ -159,12 +159,20 @@ export async function uploadAvatar(userId: string, file: File): Promise<string> 
 }
 
 /**
- * Удаляет аватар из storage (best effort) и очищает avatar_url в профиле.
+ * Сначала удаляет ссылку на аватар из профиля, затем best-effort удаляет
+ * приватный объект Storage. Сбой очистки не должен оставлять битую ссылку.
+ * Возвращает false, если профиль очищен, но объект Storage остался.
  */
-export async function removeAvatar(userId: string, currentUrl: string): Promise<void> {
-  const { removeAvatarFromStorage } = await import('@/lib/avatar');
-  await removeAvatarFromStorage(currentUrl);
+export async function removeAvatar(userId: string, currentUrl: string): Promise<boolean> {
   await updateProfile(userId, { avatar_url: null });
+  const { removeAvatarFromStorage } = await import('@/lib/avatar');
+  try {
+    await removeAvatarFromStorage(currentUrl);
+    return true;
+  } catch (error) {
+    console.error('Avatar reference cleared, but Storage cleanup failed', error);
+    return false;
+  }
 }
 
 export type RecommendedUser = {
