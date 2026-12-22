@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthProvider } from '@/lib/auth';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
@@ -50,7 +51,41 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   const [tab, setTab] = useState<Tab>(initialTab);
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [showGroups, setShowGroups] = useState(false);
+  const [newReportCount, setNewReportCount] = useState(0);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
+
+  // A lightweight in-app reminder for signed-in moderators. This is not a
+  // substitute for a staffed duty rota or an external alerting channel.
+  useEffect(() => {
+    if (!isModerator) {
+      setNewReportCount(0);
+      return;
+    }
+
+    let active = true;
+    let inFlight = false;
+    const refreshNewReportCount = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const { data, error } = await supabase.rpc('list_reports', { p_status: 'new' });
+        if (active && !error) {
+          setNewReportCount(Array.isArray(data) ? data.length : 0);
+        }
+      } catch (error) {
+        console.warn('Could not refresh the moderator report counter', error);
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void refreshNewReportCount();
+    const timer = window.setInterval(() => { void refreshNewReportCount(); }, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [isModerator]);
 
   const openChat = (userId: string) => {
     setChatWith(userId);
@@ -68,7 +103,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
           window.history.replaceState(null, '', '/');
         }
         if (nextTab !== 'chats') setShowGroups(false);
-      }} isModerator={isModerator} />
+      }} isModerator={isModerator} newReportsCount={newReportCount} />
       <main className="app-shell-main">
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
         {tab === 'people' && <PeoplePage onOpenChat={openChat} />}

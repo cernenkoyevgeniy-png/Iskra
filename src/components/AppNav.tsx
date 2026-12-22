@@ -4,8 +4,8 @@ import SparkMark from '@/components/SparkMark';
 export type Tab = 'match' | 'people' | 'chats' | 'profile' | 'moderation';
 
 export default function AppNav({
-  tab, onChange, isModerator = false,
-}: { tab: Tab; onChange: (t: Tab) => void; isModerator?: boolean }) {
+  tab, onChange, isModerator = false, newReportsCount = 0,
+}: { tab: Tab; onChange: (t: Tab) => void; isModerator?: boolean; newReportsCount?: number }) {
   // Чаты — главный раздел мессенджера; знакомства и поиск людей остаются рядом.
   const items: { key: Tab; label: string; icon: typeof Users }[] = [
     { key: 'chats', label: 'Чаты', icon: MessageCircle },
@@ -29,10 +29,17 @@ export default function AppNav({
                 key={it.key}
                 type="button"
                 aria-current={tab === it.key ? 'page' : undefined}
+                aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : undefined}
                 onClick={() => onChange(it.key)}
                 className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === it.key ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}
               >
-                <it.icon className="h-4 w-4" aria-hidden="true" />{it.label}
+                <it.icon className="h-4 w-4" aria-hidden="true" />
+                {it.label}
+                {it.key === 'moderation' && newReportsCount > 0 && (
+                  <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {newReportsCount > 99 ? '99+' : newReportsCount}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -45,10 +52,18 @@ export default function AppNav({
               key={it.key}
               type="button"
               aria-current={tab === it.key ? 'page' : undefined}
+              aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : undefined}
               onClick={() => onChange(it.key)}
               className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === it.key ? 'text-spark-300' : 'text-white/55'}`}
             >
-              <it.icon className={`h-5 w-5 ${tab === it.key ? 'scale-110' : ''} transition-transform`} aria-hidden="true" />
+              <span className="relative">
+                <it.icon className={`h-5 w-5 ${tab === it.key ? 'scale-110' : ''} transition-transform`} aria-hidden="true" />
+                {it.key === 'moderation' && newReportsCount > 0 && (
+                  <span className="absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">
+                    {newReportsCount > 99 ? '99+' : newReportsCount}
+                  </span>
+                )}
+              </span>
               <span className="truncate">{it.label}</span>
             </button>
           ))}
