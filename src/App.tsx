@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { AuthProvider } from '@/lib/auth';
+import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
@@ -142,8 +143,10 @@ function Gate() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Gate />
-    </AuthProvider>
+    <AppErrorBoundary>
+      <AuthProvider>
+        <Gate />
+      </AuthProvider>
+    </AppErrorBoundary>
   );
 }

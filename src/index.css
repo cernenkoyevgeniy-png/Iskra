@@ -172,3 +172,26 @@ body {
     min-height: calc(100dvh - 3.25rem - env(safe-area-inset-bottom));
   }
 }
+
+
+/* Visible keyboard focus across the app (including controls with custom Tailwind styles). */
+:where(a, button, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid rgba(253, 186, 116, 0.95);
+  outline-offset: 3px;
+}
+
+/* Respect the operating system motion preference and avoid forced animations. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
