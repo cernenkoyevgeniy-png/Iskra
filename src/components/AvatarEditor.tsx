@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
-import { normalizeImageFile, AVATAR_DIM, uploadAvatarBlob } from '@/lib/avatar';
+import { prepareAvatarCropSource, AVATAR_DIM, uploadAvatarBlob } from '@/lib/avatar';
+import { AVATAR_CROP_STAGE, getAvatarCropGeometry } from '@/lib/avatarCropGeometry.js';
 import { Loader2, Camera, Trash2, Check, X, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
 
 type Props = {
@@ -65,6 +66,7 @@ function CropModal({
 }: { userId: string; onClose: () => void; onSaved: (url: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [imgUrl, setImgUrl] = useState<string | null>(null);
+  const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -76,9 +78,10 @@ function CropModal({
     const f = e.target.files?.[0];
     if (!f) return;
     setErr(null);
+    setImageSize(null);
     try {
-      const { blob } = await normalizeImageFile(f);
-      const u = URL.createObjectURL(blob);
+      const source = await prepareAvatarCropSource(f);
+      const u = URL.createObjectURL(source);
       setImgUrl(u);
       setZoom(1);
       setOffset({ x: 0, y: 0 });
@@ -95,8 +98,12 @@ function CropModal({
     };
   }, [imgUrl]);
 
+  const cropGeometry = imageSize
+    ? getAvatarCropGeometry(imageSize.width, imageSize.height, zoom, offset)
+    : null;
+
   const save = async () => {
-    if (!imgUrl) return;
+    if (!imgUrl || !imageSize) return;
     setBusy(true);
     setErr(null);
     try {
@@ -149,9 +156,17 @@ function CropModal({
                 alt=""
                 draggable={false}
                 className="absolute left-1/2 top-1/2 max-h-none max-w-none select-none"
+                onLoad={(event) => {
+                  setImageSize({
+                    width: event.currentTarget.naturalWidth,
+                    height: event.currentTarget.naturalHeight,
+                  });
+                }}
                 style={{
-                  transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px) scale(${zoom})`,
-                  transformOrigin: 'center',
+                  width: cropGeometry ? `${cropGeometry.displayWidth}px` : undefined,
+                  height: cropGeometry ? `${cropGeometry.displayHeight}px` : undefined,
+                  visibility: cropGeometry ? 'visible' : 'hidden',
+                  transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px)`,
                 }}
               />
             ) : (
@@ -225,7 +240,7 @@ function CropModal({
           </button>
           <button
             onClick={save}
-            disabled={!imgUrl || busy}
+            disabled={!imgUrl || !imageSize || busy}
             className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Сохранить
@@ -244,7 +259,7 @@ async function renderCroppedBlob(
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const im = new Image();
     im.onload = () => {
-      if (im.naturalWidth === 0) {
+      if (im.naturalWidth === 0 || im.naturalHeight === 0) {
         reject(new Error('Не удалось загрузить изображение'));
         return;
       }
@@ -253,30 +268,30 @@ async function renderCroppedBlob(
     im.onerror = () => reject(new Error('Не удалось загрузить изображение'));
     im.src = imgUrl;
   });
-  const dim = AVATAR_DIM;
+
+  const crop = getAvatarCropGeometry(
+    img.naturalWidth,
+    img.naturalHeight,
+    zoom,
+    offset,
+    AVATAR_CROP_STAGE,
+    AVATAR_DIM,
+  );
   const canvas = document.createElement('canvas');
-  canvas.width = dim;
-  canvas.height = dim;
+  canvas.width = AVATAR_DIM;
+  canvas.height = AVATAR_DIM;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Не удалось обработать изображение');
 
-  const stage = 224;
-  const baseScale = Math.max(stage / img.naturalWidth, stage / img.naturalHeight);
-  const totalScale = baseScale * zoom;
-  const sw = img.naturalWidth * totalScale;
-  const sh = img.naturalHeight * totalScale;
-  const dx = (dim - sw) / 2 + (offset.x / stage) * dim;
-  const dy = (dim - sh) / 2 + (offset.y / stage) * dim;
   ctx.fillStyle = '#0b0b0f';
-  ctx.fillRect(0, 0, dim, dim);
-  ctx.drawImage(img, dx, dy, sw, sh);
+  ctx.fillRect(0, 0, AVATAR_DIM, AVATAR_DIM);
+  ctx.drawImage(img, crop.outputX, crop.outputY, crop.outputWidth, crop.outputHeight);
 
-  const blob = await new Promise<Blob>((resolve, reject) => {
+  return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (b) => (b && b.size > 0 ? resolve(b) : reject(new Error('Не удалось обработать изображение'))),
+      (blob) => (blob && blob.size > 0 ? resolve(blob) : reject(new Error('Не удалось обработать изображение'))),
       'image/jpeg',
       0.9,
     );
   });
-  return blob;
 }
