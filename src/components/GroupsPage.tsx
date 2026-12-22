@@ -39,6 +39,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   const [isPublic, setIsPublic] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [activeGroup, setActiveGroup] = useState<Group | null>(null);
+  const [openingGroupId, setOpeningGroupId] = useState<string | null>(null);
   const [invitations, setInvitations] = useState<GroupInvitation[]>([]);
 
   const load = useCallback(async () => {
@@ -70,6 +71,21 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  const handleOpenGroup = async (groupId: string) => {
+    if (openingGroupId) return;
+    setOpeningGroupId(groupId);
+    setErr(null);
+    try {
+      const full = await getGroup(groupId);
+      if (!full) throw new Error('Группа больше недоступна.');
+      setActiveGroup(full);
+    } catch (error) {
+      setErr(getErrorMessage(error, 'Не удалось открыть группу. Проверь подключение и повтори попытку.'));
+    } finally {
+      setOpeningGroupId(null);
+    }
+  };
 
   const handleCreate = async () => {
     const groupName = name.trim();
@@ -224,11 +240,10 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           {groups.map((g) => (
             <button
               key={g.id}
-              onClick={async () => {
-                const full = await getGroup(g.id);
-                if (full) setActiveGroup(full);
-              }}
-              className="card-hover flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-ink-900/50 p-4 text-left"
+              onClick={() => void handleOpenGroup(g.id)}
+              disabled={openingGroupId !== null}
+              aria-busy={openingGroupId === g.id}
+              className="card-hover flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-ink-900/50 p-4 text-left disabled:cursor-wait disabled:opacity-70"
             >
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-spark-500/40 to-rose-500/30">
                 <Users className="h-6 w-6 text-white" />
@@ -269,24 +284,33 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
   const [joining, setJoining] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
+  const requestId = useRef(0);
 
   const search = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
     setErr(null);
     try {
       const list = await searchPublicGroups(query, 30);
-      setResults(list);
-      setSearched(true);
+      if (currentRequest === requestId.current) {
+        setResults(list);
+        setSearched(true);
+      }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка поиска');
+      if (currentRequest === requestId.current) {
+        setErr(e instanceof Error ? e.message : 'Ошибка поиска');
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   }, [query]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void search(); }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      requestId.current += 1;
+    };
   }, [search]);
 
   const handleJoin = async (groupId: string) => {
@@ -310,7 +334,6 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && search()}
           placeholder="Поиск публичных групп по названию..."
           className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-3.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
         />
@@ -772,23 +795,32 @@ function InviteModal({
   const [loading, setLoading] = useState(false);
   const [inviting, setInviting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
 
   const search = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
       const list = await searchProfiles({ query, limit: 20 });
-      setResults(list.filter((p) => !existingIds.has(p.id)));
+      if (currentRequest === requestId.current) {
+        setResults(list.filter((p) => !existingIds.has(p.id)));
+      }
     } catch (cause) {
-      setError(getErrorMessage(cause, 'Не удалось найти пользователей.'));
+      if (currentRequest === requestId.current) {
+        setError(getErrorMessage(cause, 'Не удалось найти пользователей.'));
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
   }, [query, existingIds]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void search(); }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      requestId.current += 1;
+    };
   }, [search]);
 
   const invite = async (uid: string) => {
@@ -818,7 +850,6 @@ function InviteModal({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && search()}
             placeholder="Поиск по нику..."
             className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-3.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
