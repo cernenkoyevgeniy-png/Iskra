@@ -3,31 +3,68 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
-const url = process.env.ISKRA_TEST_SUPABASE_URL ?? '';
-const anonKey = process.env.ISKRA_TEST_SUPABASE_ANON_KEY ?? '';
-const emailA = process.env.ISKRA_TEST_USER_A_EMAIL ?? '';
-const passwordA = process.env.ISKRA_TEST_USER_A_PASSWORD ?? '';
-const emailB = process.env.ISKRA_TEST_USER_B_EMAIL ?? '';
-const passwordB = process.env.ISKRA_TEST_USER_B_PASSWORD ?? '';
+function withTimeout(promise, timeoutMs, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
 
-const allowedHost = 'exvtakhkwvfqhdsuajzk.supabase.co';
-const integrationEnabled =
-  process.env.ISKRA_RUN_INTEGRATION_TESTS === 'true' &&
-  Boolean(anonKey && emailA && passwordA && emailB && passwordB) &&
-  (() => {
-    try {
-      return new URL(url).hostname === allowedHost;
-    } catch {
-      return false;
-    }
-  })();
+function subscribeToInsert(client, table, filter) {
+  let resolveReady;
+  let rejectReady;
+  let resolveEvent;
+  const ready = new Promise((resolve, reject) => {
+    resolveReady = resolve;
+    rejectReady = reject;
+  });
+  const event = new Promise((resolve) => {
+    resolveEvent = resolve;
+  });
+  const channel = client
+    .channel(`integration-${table}-${randomUUID()}`)
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table, filter },
+      (payload) => resolveEvent(payload.new),
+    )
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') resolveReady();
+      if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+        rejectReady(new Error(`Realtime subscription for ${table} failed: ${status}`));
+      }
+    });
 
+  return {
+    ready: withTimeout(ready, 10000, `Realtime subscription for ${table} timed out`),
+    event: withTimeout(event, 10000, `Realtime INSERT for ${table} was not received`),
+    close: () => client.removeChannel(channel),
+  };
+}
+
+import { getIntegrationConfig } from '../../src/lib/integrationConfig.js';
+
+const integrationConfig = getIntegrationConfig(process.env);
 const skipReason =
   'Integration tests are opt-in. Configure two disposable accounts and the isolated Iskra staging project; see docs/INTEGRATION_TESTS.md.';
 
-test('Supabase two-account integration: groups, DMs, privacy and block filtering', {
-  skip: integrationEnabled ? false : skipReason,
+test('opted-in integration configuration must be complete and restricted to staging', {
+  skip: integrationConfig.enabled ? false : skipReason,
+}, () => {
+  assert.equal(integrationConfig.valid, true, integrationConfig.error);
+});
+
+test('Supabase two-account integration: groups, DMs, realtime, privacy and block filtering', {
+  skip: !integrationConfig.enabled
+    ? skipReason
+    : !integrationConfig.valid
+      ? 'Integration configuration failed validation; see the preceding test.'
+      : false,
 }, async () => {
+  const { url, anonKey, emailA, passwordA, emailB, passwordB } = integrationConfig.credentials;
   const makeClient = () =>
     createClient(url, anonKey, {
       auth: {
@@ -45,6 +82,7 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
   let blockCreated = false;
   let originalDmPrivacy;
   let originalHiddenFromMatch;
+  const realtimeSubscriptions = [];
 
   const ensureNoError = (error, context) => {
     assert.equal(error, null, `${context}: ${error?.message ?? 'unexpected error'}`);
@@ -65,8 +103,31 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
 
     const profileB = await accountB.rpc('get_profile_visible', { target_id: userB.id });
     ensureNoError(profileB.error, 'Load Account B privacy settings');
+    assert.ok(profileB.data?.nickname, 'Account B profile must be readable by its owner');
+    assert.equal(profileB.data?.school ?? null, null, 'Profile RPC must not return school data');
+    assert.equal(profileB.data?.grade ?? null, null, 'Profile RPC must not return grade data');
+    assert.equal(profileB.data?.show_school ?? false, false, 'School visibility must stay disabled');
     originalDmPrivacy = profileB.data?.dm_privacy ?? 'all';
     originalHiddenFromMatch = profileB.data?.hidden_from_match ?? false;
+
+    const publicSearch = await accountA.rpc('search_profiles', {
+      nick_query: profileB.data.nickname,
+      interest_filter: null,
+      limit_count: 20,
+    });
+    ensureNoError(publicSearch.error, 'Search profile by nickname');
+    const publicProfile = (publicSearch.data ?? []).find((item) => item.id === userB.id);
+    assert.ok(publicProfile, 'Account B must appear in nickname search while visible');
+    assert.equal(publicProfile.school ?? null, null, 'Search RPC must not return school data');
+    assert.equal(publicProfile.grade ?? null, null, 'Search RPC must not return grade data');
+    assert.equal(publicProfile.show_school ?? false, false, 'Search RPC must keep school visibility disabled');
+
+    const legacySchoolSearch = await accountA.rpc('search_by_school', {
+      p_school: 'not-a-real-school',
+      p_grade: '0',
+      p_limit: 10,
+    });
+    assert.ok(legacySchoolSearch.error, 'Legacy school search RPC must not be callable by authenticated clients');
 
     const hideBFromMatch = await accountB
       .from('profiles')
@@ -127,6 +188,14 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
     ensureNoError(membership.error, 'Read accepted group membership');
     assert.ok(membership.data, 'Invitee must become a group member after accepting');
 
+    const groupRealtime = subscribeToInsert(
+      accountA,
+      'group_messages',
+      `group_id=eq.${groupId}`,
+    );
+    realtimeSubscriptions.push(groupRealtime);
+    await groupRealtime.ready;
+
     const groupMessage = await accountB
       .from('group_messages')
       .insert({ group_id: groupId, sender_id: userB.id, body: 'integration group message' })
@@ -134,6 +203,16 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
       .single();
     ensureNoError(groupMessage.error, 'Send group message after joining');
     assert.equal(groupMessage.data.body, 'integration group message');
+    const receivedGroupMessage = await groupRealtime.event;
+    assert.equal(receivedGroupMessage.id, groupMessage.data.id, 'Account A must receive the group message through Realtime');
+
+    const dmRealtime = subscribeToInsert(
+      accountB,
+      'direct_messages',
+      `recipient_id=eq.${userB.id}`,
+    );
+    realtimeSubscriptions.push(dmRealtime);
+    await dmRealtime.ready;
 
     const dm = await accountA
       .from('direct_messages')
@@ -141,6 +220,9 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
       .select('id,body,deleted_at')
       .single();
     ensureNoError(dm.error, 'Send direct message');
+    const receivedDm = await dmRealtime.event;
+    assert.equal(receivedDm.id, dm.data.id, 'Account B must receive the DM through Realtime');
+    assert.equal(receivedDm.body, 'integration direct message');
 
     const editAttempt = await accountA
       .from('direct_messages')
@@ -215,6 +297,7 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
         .eq('id', userB.id);
     }
 
+    await Promise.all(realtimeSubscriptions.map((subscription) => subscription.close()));
     await Promise.all([
       accountA.auth.signOut({ scope: 'local' }),
       accountB.auth.signOut({ scope: 'local' }),
