@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import SparkMark from '@/components/SparkMark';
 import { Loader2, AlertCircle, Mail, Lock, User, ArrowRight, ArrowLeft, X } from 'lucide-react';
+import {
+  COMMUNITY_RULES_VERSION,
+  PERSONAL_DATA_CONSENT_VERSION,
+  PRIVACY_POLICY_VERSION,
+  buildSignupConsentMetadata,
+} from '@/lib/signupConsent';
 
 type Mode = 'signin' | 'signup' | 'reset' | 'verify';
-
-const COMMUNITY_RULES_VERSION = '1.0';
 
 export default function AuthScreen() {
   const [mode, setMode] = useState<Mode>('signup');
@@ -14,7 +18,10 @@ export default function AuthScreen() {
   const [otp, setOtp] = useState('');
   const [nickname, setNickname] = useState('');
   const [acceptedRules, setAcceptedRules] = useState(false);
+  const [acceptedPersonalData, setAcceptedPersonalData] = useState(false);
+  const [acceptedPrivacyPolicy, setAcceptedPrivacyPolicy] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [showDataDocument, setShowDataDocument] = useState<'consent' | 'privacy' | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -23,6 +30,12 @@ export default function AuthScreen() {
   const reset = () => {
     setError(null);
     setInfo(null);
+  };
+
+  const resetSignupConsents = () => {
+    setAcceptedRules(false);
+    setAcceptedPersonalData(false);
+    setAcceptedPrivacyPolicy(false);
   };
 
   const handleResendConfirmation = async () => {
@@ -56,6 +69,14 @@ export default function AuthScreen() {
     e.preventDefault();
     if (mode === 'signup' && !acceptedRules) {
       setError('Чтобы создать аккаунт, нужно принять Правила сообщества Искры.');
+      return;
+    }
+    if (mode === 'signup' && !acceptedPersonalData) {
+      setError('Для регистрации нужно отдельно дать согласие на обработку персональных данных.');
+      return;
+    }
+    if (mode === 'signup' && !acceptedPrivacyPolicy) {
+      setError('Перед регистрацией нужно ознакомиться с Политикой конфиденциальности.');
       return;
     }
     if (!supabaseConfigured) {
@@ -108,7 +129,11 @@ export default function AuthScreen() {
           options: {
             data: {
               nickname: normalizedNickname,
-              accepted_community_rules_version: COMMUNITY_RULES_VERSION,
+              ...buildSignupConsentMetadata({
+                communityRules: acceptedRules,
+                personalData: acceptedPersonalData,
+                privacyPolicy: acceptedPrivacyPolicy,
+              }),
             },
             emailRedirectTo: window.location.origin,
           },
@@ -236,7 +261,7 @@ export default function AuthScreen() {
             )}
 
             {mode === 'signup' && (
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3">
+              <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-4">
                 <div className="flex items-start gap-3">
                   <input
                     id="community-rules-consent"
@@ -246,18 +271,73 @@ export default function AuthScreen() {
                     className="mt-1 h-4 w-4 shrink-0 accent-orange-500"
                     required
                   />
-                  <label htmlFor="community-rules-consent" className="cursor-pointer text-sm leading-6 text-white/80">
-                    Я прочитал(а) Правила сообщества Искры и согласен(на) их соблюдать.
-                  </label>
+                  <div className="min-w-0">
+                    <label htmlFor="community-rules-consent" className="cursor-pointer text-sm leading-6 text-white/80">
+                      Я прочитал(а) Правила сообщества Искры и согласен(на) их соблюдать.
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowRules(true)}
+                      className="mt-1 block text-xs font-semibold text-orange-300 underline decoration-orange-300/50 underline-offset-4 hover:text-orange-200"
+                    >
+                      Открыть правила
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowRules(true)}
-                  className="ml-7 mt-2 text-xs font-semibold text-orange-300 underline decoration-orange-300/50 underline-offset-4 hover:text-orange-200"
-                >
-                  Открыть правила
-                </button>
-                <p className="mt-2 text-xs text-white/40">Без этой отметки регистрация невозможна.</p>
+
+                <div className="border-t border-white/10 pt-3">
+                  <div className="flex items-start gap-3">
+                    <input
+                      id="personal-data-consent"
+                      type="checkbox"
+                      checked={acceptedPersonalData}
+                      onChange={(e) => { setAcceptedPersonalData(e.target.checked); reset(); }}
+                      className="mt-1 h-4 w-4 shrink-0 accent-orange-500"
+                      required
+                    />
+                    <div className="min-w-0">
+                      <label htmlFor="personal-data-consent" className="cursor-pointer text-sm leading-6 text-white/80">
+                        Я отдельно даю согласие на обработку персональных данных по указанным целям и категориям.
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowDataDocument('consent')}
+                        className="mt-1 block text-xs font-semibold text-orange-300 underline decoration-orange-300/50 underline-offset-4 hover:text-orange-200"
+                      >
+                        Прочитать текст согласия
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-white/10 pt-3">
+                  <div className="flex items-start gap-3">
+                    <input
+                      id="privacy-policy-acknowledgement"
+                      type="checkbox"
+                      checked={acceptedPrivacyPolicy}
+                      onChange={(e) => { setAcceptedPrivacyPolicy(e.target.checked); reset(); }}
+                      className="mt-1 h-4 w-4 shrink-0 accent-orange-500"
+                      required
+                    />
+                    <div className="min-w-0">
+                      <label htmlFor="privacy-policy-acknowledgement" className="cursor-pointer text-sm leading-6 text-white/80">
+                        Я ознакомился(ась) с Политикой конфиденциальности Искры.
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowDataDocument('privacy')}
+                        className="mt-1 block text-xs font-semibold text-orange-300 underline decoration-orange-300/50 underline-offset-4 hover:text-orange-200"
+                      >
+                        Открыть политику
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="border-t border-amber-300/15 pt-3 text-xs leading-5 text-amber-100/70">
+                  Документы пока являются проектами. До публичного запуска их должны утвердить ответственный взрослый оператор и профильный юрист.
+                </p>
               </div>
             )}
 
@@ -275,7 +355,7 @@ export default function AuthScreen() {
 
             <button
               type="submit"
-              disabled={loading || !supabaseConfigured || (mode === 'signup' && !acceptedRules)}
+              disabled={loading || !supabaseConfigured || (mode === 'signup' && (!acceptedRules || !acceptedPersonalData || !acceptedPrivacyPolicy))}
               className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-spark-500 via-rose-500 to-ember-500 px-6 py-3.5 text-base font-semibold text-white shadow-xl shadow-spark-500/30 transition-transform duration-300 hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70"
             >
               <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
@@ -296,7 +376,7 @@ export default function AuthScreen() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setMode('signup'); setAcceptedRules(false); reset(); }}
+                  onClick={() => { setMode('signup'); resetSignupConsents(); reset(); }}
                   className="block w-full text-white/65 transition-colors hover:text-white"
                 >
                   Нет аккаунта? Зарегистрироваться
@@ -313,7 +393,7 @@ export default function AuthScreen() {
             {mode === 'signup' && (
               <button
                 type="button"
-                onClick={() => { setMode('signin'); setAcceptedRules(false); reset(); }}
+                onClick={() => { setMode('signin'); resetSignupConsents(); reset(); }}
                 className="inline-flex items-center gap-1.5 text-white/65 transition-colors hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> Уже есть аккаунт? Войти
@@ -385,6 +465,107 @@ export default function AuthScreen() {
                 <p className="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-xs text-white/55">Продолжая регистрацию, ты подтверждаешь, что ознакомился(ась) с этими правилами и согласен(на) их соблюдать.</p>
               </div>
               <button type="button" onClick={() => setShowRules(false)} className="mt-6 w-full rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-3 text-sm font-semibold text-white">Понятно</button>
+            </section>
+          </div>
+        )}
+
+        {showDataDocument && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            role="presentation"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setShowDataDocument(null); }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="data-document-title"
+              className="glass max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6 shadow-2xl"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wider text-orange-300">
+                Искра · версия {showDataDocument === 'consent' ? PERSONAL_DATA_CONSENT_VERSION : PRIVACY_POLICY_VERSION}
+              </p>
+              <h2 id="data-document-title" className="mt-2 font-display text-xl font-bold">
+                {showDataDocument === 'consent' ? 'Согласие на обработку персональных данных' : 'Политика конфиденциальности'}
+              </h2>
+              {showDataDocument === 'consent' ? (
+                <div className="mt-5 space-y-4 text-sm leading-6 text-white/75">
+                  <p>
+                    Это проект текста для тестовой версии Искры, а не утверждённый юридический документ.
+                    До публичного запуска оператор должен указать свои реквизиты, контакты, правовые основания
+                    обработки, сроки хранения и полный перечень получателей данных.
+                  </p>
+                  <div>
+                    <h3 className="font-semibold text-white">Какие данные могут обрабатываться</h3>
+                    <p>
+                      Email и идентификатор аккаунта; никнейм; сведения профиля (описание, интересы,
+                      изображение профиля, а также школа и класс, только если пользователь сам их добавил);
+                      личные и групповые сообщения; членство и приглашения в группы; действия в подборе
+                      друзей по интересам; настройки видимости; блокировки, жалобы и записи модерации;
+                      технические данные для защиты аккаунта и ограничения злоупотреблений; версии и время
+                      фиксации согласий.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-white">Для чего</h3>
+                    <p>
+                      Для регистрации и защиты аккаунта, отображения профиля, поиска друзей по интересам,
+                      работы личных и групповых чатов, обработки жалоб, модерации, предотвращения спама
+                      и обеспечения безопасности сервиса.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-white">Что ещё должен утвердить оператор</h3>
+                    <p>
+                      Кто является оператором, точные сроки хранения и удаления, контакты для запросов
+                      и отзыва согласия, перечень обработчиков и поставщиков, география основной базы и
+                      резервных копий, порядок работы с данными несовершеннолетних. Эти сведения пока
+                      не подтверждены как финальные.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-5 space-y-4 text-sm leading-6 text-white/75">
+                  <p>
+                    Это предварительное уведомление для тестовой версии. Оно не заменяет полную Политику
+                    конфиденциальности, утверждённую оператором и проверенную профильным юристом.
+                  </p>
+                  <div>
+                    <h3 className="font-semibold text-white">Профиль и общение</h3>
+                    <p>
+                      Видимость профиля зависит от его настроек. Сервис хранит данные аккаунта, профиля,
+                      переписки, групп, блокировок и жалоб для работы функций. Не отправляй в чат пароли,
+                      документы, адрес, телефон или другие чувствительные сведения. Переписка не заявляется
+                      как сквозным образом зашифрованная.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-white">Инфраструктура и регион</h3>
+                    <p>
+                      Подключённая тестовая база Supabase размещена в регионе EU West (Ирландия).
+                      Production-регион, резервные копии, почтовый провайдер и полный перечень
+                      субподрядчиков должны быть отдельно определены и опубликованы до запуска.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-white">Сроки хранения и запросы</h3>
+                    <p>
+                      Окончательные сроки хранения, исключения для материалов жалоб и модерации,
+                      процедура доступа, исправления, удаления данных и отзыва согласия ещё не утверждены.
+                      Их необходимо установить до публичной регистрации.
+                    </p>
+                  </div>
+                </div>
+              )}
+              <p className="mt-5 rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-xs leading-5 text-amber-100/80">
+                Важно: это проектные тексты. Наличие отметки в тестовой версии не означает, что сервис готов к публичному сбору данных несовершеннолетних.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowDataDocument(null)}
+                className="mt-5 w-full rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-3 text-sm font-semibold text-white"
+              >
+                Закрыть
+              </button>
             </section>
           </div>
         )}
