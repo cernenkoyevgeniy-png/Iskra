@@ -31,9 +31,7 @@ export default function Header() {
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
         <a href="#top" className="group flex items-center gap-2.5">
           <SparkMark className="h-8 w-8 transition-transform duration-500 group-hover:rotate-[18deg]" animate />
-          <span className="font-display text-xl font-extrabold tracking-tight">
-            Искра
-          </span>
+          <span className="font-display text-xl font-extrabold tracking-tight">ISKRA <span className="text-spark-500">SPORT</span></span>
         </a>
 
         <nav className="hidden items-center gap-8 md:flex">
@@ -57,7 +55,7 @@ export default function Header() {
           </a>
           <a
             href="#join"
-            className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-spark-500/30 transition-transform duration-300 hover:scale-[1.04]"
+            className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-spark-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-spark-500/30 transition-transform duration-300 hover:scale-[1.04]"
           >
             <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
             Начать
@@ -93,7 +91,7 @@ export default function Header() {
             <a
               href="#join"
               onClick={() => setOpen(false)}
-              className="mt-2 inline-flex items-center justify-center rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-3 text-sm font-semibold text-white"
+              className="mt-2 inline-flex items-center justify-center rounded-full bg-spark-500 px-5 py-3 text-sm font-semibold text-white"
             >
               Начать
             </a>
