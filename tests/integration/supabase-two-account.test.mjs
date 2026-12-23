@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { getIntegrationConfig } from '../../src/lib/integrationConfig.js';
 
 function withTimeout(promise, timeoutMs, message) {
   let timer;
@@ -40,12 +41,10 @@ function subscribeToInsert(client, table, filter) {
 
   return {
     ready: withTimeout(ready, 10000, `Realtime subscription for ${table} timed out`),
-    event: withTimeout(event, 10000, `Realtime INSERT for ${table} was not received`),
+    waitForEvent: () => withTimeout(event, 10000, `Realtime INSERT for ${table} was not received`),
     close: () => client.removeChannel(channel),
   };
 }
-
-import { getIntegrationConfig } from '../../src/lib/integrationConfig.js';
 
 const integrationConfig = getIntegrationConfig(process.env);
 const skipReason =
@@ -203,7 +202,7 @@ test('Supabase two-account integration: groups, DMs, realtime, privacy and block
       .single();
     ensureNoError(groupMessage.error, 'Send group message after joining');
     assert.equal(groupMessage.data.body, 'integration group message');
-    const receivedGroupMessage = await groupRealtime.event;
+    const receivedGroupMessage = await groupRealtime.waitForEvent();
     assert.equal(receivedGroupMessage.id, groupMessage.data.id, 'Account A must receive the group message through Realtime');
 
     const dmRealtime = subscribeToInsert(
@@ -220,7 +219,7 @@ test('Supabase two-account integration: groups, DMs, realtime, privacy and block
       .select('id,body,deleted_at')
       .single();
     ensureNoError(dm.error, 'Send direct message');
-    const receivedDm = await dmRealtime.event;
+    const receivedDm = await dmRealtime.waitForEvent();
     assert.equal(receivedDm.id, dm.data.id, 'Account B must receive the DM through Realtime');
     assert.equal(receivedDm.body, 'integration direct message');
 
