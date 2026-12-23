@@ -76,6 +76,38 @@ export const INTEREST_CATEGORIES: { key: string; label: string }[] = [
   { key: 'путешествия', label: 'Путешествия' },
 ];
 
+export const SPORT_CATEGORIES: { key: string; label: string }[] = [
+  { key: 'volleyball', label: 'Волейбол' },
+  { key: 'football', label: 'Футбол' },
+  { key: 'basketball', label: 'Баскетбол' },
+  { key: 'tennis', label: 'Теннис' },
+  { key: 'table_tennis', label: 'Настольный теннис' },
+  { key: 'badminton', label: 'Бадминтон' },
+  { key: 'running', label: 'Бег' },
+  { key: 'cycling', label: 'Велоспорт' },
+  { key: 'swimming', label: 'Плавание' },
+  { key: 'fitness', label: 'Фитнес' },
+  { key: 'gym', label: 'Тренажёрный зал' },
+  { key: 'boxing', label: 'Бокс' },
+  { key: 'mma', label: 'ММА' },
+  { key: 'wrestling', label: 'Борьба' },
+  { key: 'martial_arts', label: 'Единоборства' },
+  { key: 'skiing', label: 'Лыжный спорт' },
+  { key: 'snowboarding', label: 'Сноуборд' },
+  { key: 'skating', label: 'Катание на коньках' },
+  { key: 'climbing', label: 'Скалолазание' },
+  { key: 'hiking', label: 'Походы' },
+  { key: 'athletics', label: 'Лёгкая атлетика' },
+  { key: 'handball', label: 'Гандбол' },
+  { key: 'rugby', label: 'Регби' },
+  { key: 'hockey', label: 'Хоккей' },
+  { key: 'figure_skating', label: 'Фигурное катание' },
+  { key: 'dance', label: 'Танцы' },
+  { key: 'yoga', label: 'Йога' },
+  { key: 'crossfit', label: 'Кроссфит' },
+  { key: 'multisport', label: 'Мультиспорт' },
+];
+
 export const REPORT_REASONS = [
   'Спам или реклама',
   'Оскорбления или буллинг',
