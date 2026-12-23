@@ -60,6 +60,7 @@ export type Report = {
 };
 
 export const INTEREST_CATEGORIES: { key: string; label: string }[] = [
+  ...SPORT_CATEGORIES,
   { key: 'спорт', label: 'Спорт' },
   { key: 'игры', label: 'Игры' },
   { key: 'программирование', label: 'Программирование' },
