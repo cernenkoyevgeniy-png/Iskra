@@ -291,7 +291,7 @@ export default function ProfilePage() {
           <div className="mt-3 flex flex-col gap-2">
             {([
               { value: 'all', label: 'Все пользователи' },
-              { value: 'matches', label: 'Только из взаимных матчей' },
+              { value: 'matches', label: 'Только от взаимных спортивных партнёров' },
               { value: 'none', label: 'Никто (только если я писал первым)' },
             ] as const).map((opt) => (
               <label
@@ -428,8 +428,8 @@ export default function ProfilePage() {
             <h2 className="font-display text-lg font-bold text-white">Удаление аккаунта</h2>
             <p className="mt-2 text-sm leading-6 text-white/60">
               Удаление необратимо. Будут удалены профиль, аватар, блокировки,
-              совпадения, переписки, жалобы и группы, созданные этим аккаунтом.
-              Сообщения и созданные группы могут исчезнуть из истории других участников.
+              взаимные интересы, переписки, жалобы и сообщества, созданные этим аккаунтом.
+              Сообщения и созданные сообщества могут исчезнуть из истории других участников.
             </p>
             <button
               type="button"
