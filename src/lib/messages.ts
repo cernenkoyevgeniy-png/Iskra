@@ -24,7 +24,7 @@ export async function fetchDirectMessages(
   return ((data ?? []) as DirectMessage[]).reverse();
 }
 
-export async function sendDirectMessage(recipientId: string, body: string): Promise<DirectMessage> {
+export async function sendDirectMessage(recipientId: string, body: string): Promise<DirectMessage | null> {
   const trimmed = normalizeMessageBody(body);
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
@@ -34,12 +34,8 @@ export async function sendDirectMessage(recipientId: string, body: string): Prom
     .select('*')
     .maybeSingle();
   if (error) throw error;
-  if (!data) {
-    // Never invent a database ID: delete/read actions must target a real row.
-    // The insert may have succeeded, so refresh the conversation before retrying.
-    throw new Error('Сообщение отправлено, но сервер не вернул его запись. Обнови чат перед повторной отправкой.');
-  }
-  return data as DirectMessage;
+  // A null result means the INSERT succeeded but PostgREST did not return the row.
+  return (data ?? null) as DirectMessage | null;
 }
 
 export async function markDirectMessageRead(messageId: string) {
