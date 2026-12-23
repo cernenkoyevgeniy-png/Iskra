@@ -366,7 +366,7 @@ export default function EventsPage() {
   const navClass = (selected: boolean) => 'rounded-full border px-4 py-2 text-xs font-semibold transition ' + (selected ? 'border-spark-400 bg-spark-500/15 text-white' : 'border-white/10 text-white/55 hover:bg-white/5');
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9">
+    <section className="iskra-page mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
