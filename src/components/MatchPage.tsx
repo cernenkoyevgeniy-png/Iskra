@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
+import { LAUNCH_CITY } from '@/lib/types';
 import { getMatchCards, recordSwipe, listMyMatches, type MatchCard, type MyMatch } from '@/lib/match';
 import {
-  Loader2, AlertCircle, Handshake, X, MessageCircle, Sparkles, UserRound, Users, RotateCcw,
+  Loader2, AlertCircle, Handshake, X, MessageCircle, Sparkles, UserRound, Users, RotateCcw, MapPin,
 } from 'lucide-react';
 import SparkMark from './SparkMark';
 import Avatar from './Avatar';
@@ -30,7 +31,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
     setLoading(true);
     setErr(null);
     try {
-      const list = await getMatchCards(20);
+      const list = await getMatchCards(20, profile?.city?.trim() || LAUNCH_CITY);
       setCards(list);
       setIndex(0);
     } catch (e) {
@@ -142,7 +143,8 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
               avatar_url: card.avatar_url,
               bio: card.bio,
               interests: card.interests,
-                          });
+              city: card.city,
+            });
           }}
         />
       )}
@@ -278,6 +280,7 @@ function CardsView({
           >
             {current.nickname}
           </button>
+          <p className="mt-1 inline-flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />{current.city || LAUNCH_CITY}</p>
           <button
             onClick={() => onOpenProfile(current)}
             className="mt-2 inline-flex items-center gap-1 text-xs text-spark-300 transition-colors hover:text-spark-200"
