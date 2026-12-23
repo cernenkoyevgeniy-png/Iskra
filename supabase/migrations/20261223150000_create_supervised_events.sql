@@ -164,7 +164,7 @@ BEGIN
   END IF;
   v_public_text := concat_ws(' ', v_title, v_description, v_organizer, v_venue, v_area);
   IF v_public_text ~* '(https?://|www[.]|t[.]me|telegram|instagram|vk[.]com|@|улиц[[:alpha:]]*|проспект|пр-т|переулок|бульвар|шоссе|набережная|подъезд|корпус|(^|[[:space:],])ул[.]?[[:space:]]|(^|[[:space:],])д[.]?[[:space:]])'
-     OR v_public_text ~ '([+]?[0-9]([[:space:]()-]?[0-9]){8,})' THEN
+     OR v_public_text ~ '([+]?[0-9]([[:space:]()-]*[0-9]){8,})' THEN
     RAISE EXCEPTION 'Не добавляй точный адрес, телефон или личные контакты в публичные поля';
   END IF;
   IF p_capacity IS NULL OR p_capacity NOT BETWEEN 2 AND 30 THEN

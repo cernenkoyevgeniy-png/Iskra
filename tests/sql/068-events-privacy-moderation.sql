@@ -34,6 +34,14 @@ BEGIN
     RAISE EXCEPTION 'The adult-operator config must not be accessible to client roles';
   END IF;
 
+  IF NOT (
+    '+7 (999) 123-45-67' ~ '([+]?[0-9]([[:space:]()-]*[0-9]){8,})'
+  ) OR (
+    'отработка 3x10, 4x10, 12 повторений' ~ '([+]?[0-9]([[:space:]()-]*[0-9]){8,})'
+  ) THEN
+    RAISE EXCEPTION 'Phone filter must match formatted phone numbers without rejecting ordinary training notes';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'private'
