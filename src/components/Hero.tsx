@@ -13,7 +13,7 @@ export default function Hero() {
       <div className="absolute inset-0 -z-10 bg-grid [mask-image:radial-gradient(70%_60%_at_50%_30%,black,transparent)]" />
       {/* Floating orbs */}
       <div className="absolute -left-24 top-40 -z-10 h-72 w-72 rounded-full bg-spark-500/20 blur-3xl animate-glow" />
-      <div className="absolute right-0 top-24 -z-10 h-96 w-96 rounded-full bg-rose-500/15 blur-3xl animate-glow [animation-delay:1.5s]" />
+      <div className="absolute right-0 top-24 -z-10 h-96 w-96 rounded-full bg-spark-500/12 blur-3xl animate-glow [animation-delay:1.5s]" />
 
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-24 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 lg:pb-32">
         {/* Left: copy */}
@@ -72,7 +72,7 @@ export default function Hero() {
         <div className="relative animate-rise [animation-delay:200ms]">
           <div className="relative mx-auto max-w-md lg:max-w-none">
             {/* Glowing frame */}
-            <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-tr from-spark-500/40 via-rose-500/20 to-ember-500/40 blur-2xl animate-glow" />
+            <div className="absolute -inset-4 -z-10 rounded-[2rem] bg-gradient-to-tr from-spark-500/30 to-spark-500/10 blur-2xl animate-glow" />
             <div className="relative overflow-hidden rounded-[1.75rem] border border-white/15 bg-ink-900/70 shadow-2xl">
               <img
                 src={SPARK_IMAGE}
