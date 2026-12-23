@@ -136,6 +136,20 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
         </button>
       </div>
 
+      <label className="mt-3 block">
+        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Вид спорта</span>
+        <select
+          value={sportFilter}
+          onChange={(event) => setSportFilter(event.target.value)}
+          className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white outline-none focus:border-spark-500/60"
+        >
+          <option value="all">Все виды спорта</option>
+          {SPORT_CATEGORIES.map((sport) => (
+            <option key={sport.key} value={sport.key}>{sport.label}</option>
+          ))}
+        </select>
+      </label>
+
       {err && (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
           <AlertCircle className="h-4 w-4 shrink-0" />
@@ -270,7 +284,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
               aria-busy={openingGroupId === g.id}
               className="card-hover flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-ink-900/50 p-4 text-left disabled:cursor-wait disabled:opacity-70"
             >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-spark-500/40 to-rose-500/30">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-spark-500/35">
                 <Users className="h-6 w-6 text-white" />
               </div>
               <div className="min-w-0 flex-1">
@@ -304,12 +318,17 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
 
 function DiscoverView({ onJoined }: { onJoined: () => void }) {
   const [query, setQuery] = useState('');
+  const [sportFilter, setSportFilter] = useState('all');
   const [results, setResults] = useState<PublicGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [joining, setJoining] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
   const requestId = useRef(0);
+  const selectedSport = SPORT_CATEGORIES.find((sport) => sport.key === sportFilter);
+  const visibleResults = selectedSport
+    ? results.filter((group) => group.name.startsWith(`${selectedSport.label} ·`))
+    : results;
 
   const search = useCallback(async () => {
     const currentRequest = ++requestId.current;
@@ -372,19 +391,19 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
 
       <div className="mt-4 space-y-2">
         {loading && <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
-        {!loading && searched && results.length === 0 && (
+        {!loading && searched && visibleResults.length === 0 && (
           <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
             <Search className="mx-auto h-10 w-10 text-white/30" />
-            <p className="mt-3 text-sm text-white/55">Ничего не найдено</p>
+            <p className="mt-3 text-sm text-white/55">{selectedSport ? `Пока нет сообществ по направлению «${selectedSport.label}»` : "Ничего не найдено"}</p>
             <p className="mt-1 text-xs text-white/40">Попробуй другой запрос или создай своё сообщество</p>
           </div>
         )}
-        {results.map((g) => (
+        {visibleResults.map((g) => (
           <div
             key={g.id}
             className="flex items-center gap-3 rounded-2xl border border-white/10 bg-ink-900/50 p-4"
           >
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-spark-500/40 to-rose-500/30">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-spark-500/35">
               <Users className="h-6 w-6 text-white" />
             </div>
             <div className="min-w-0 flex-1">
@@ -611,7 +630,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-spark-500/40 to-rose-500/30">
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-spark-500/35">
           <Users className="h-5 w-5 text-white" />
         </div>
         <div className="min-w-0 flex-1">
@@ -907,7 +926,7 @@ function InviteModal({
           {!loading && results.length === 0 && <p className="text-sm text-white/45">Никого не найдено</p>}
           {results.map((p) => (
             <div key={p.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-spark-500/40 to-rose-500/30 text-sm font-bold uppercase text-white">{p.nickname[0]}</div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-spark-500/35 text-sm font-bold uppercase text-white">{p.nickname[0]}</div>
               <span className="flex-1 text-sm text-white">{p.nickname}</span>
               <button
                 onClick={() => void invite(p.id)}
@@ -978,7 +997,7 @@ function InvitationsView({
           key={inv.id}
           className="flex items-center gap-3 rounded-2xl border border-white/10 bg-ink-900/50 p-4"
         >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-spark-500/40 to-rose-500/30">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-spark-500/35">
             <Users className="h-6 w-6 text-white" />
           </div>
           <div className="min-w-0 flex-1">
