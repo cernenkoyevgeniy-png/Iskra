@@ -152,7 +152,7 @@ function SubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => void; on
     <form onSubmit={(e) => void handleSubmit(e)} className="rounded-3xl border border-white/10 bg-ink-900/70 p-5 sm:p-7">
       <div className="mb-5">
         <h2 className="text-xl font-extrabold">Предложить мероприятие</h2>
-        <p className="mt-1 text-sm leading-6 text-white/50">Заявка станет видна участникам только после проверки модератором.</p>
+        <p className="mt-1 text-sm leading-6 text-white/50">Заявка останется закрытой до независимой проверки и назначения взрослого оператора.</p>
       </div>
       {error && <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -373,7 +373,7 @@ export default function EventsPage() {
             <CalendarDays className="h-6 w-6 text-spark-400" />
             <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Спортивные события</h1>
           </div>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/55">Москва · открытые тренировки и соревнования от спортивных секций. Каждое мероприятие проходит проверку перед публикацией.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/55">Москва · заявки на открытые тренировки и соревнования. Публикация и запись закрыты, пока доверенный взрослый оператор не назначен и не подтверждён администратором.</p>
         </div>
         <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/70 disabled:opacity-40">
           <RefreshCw className="h-4 w-4" /> Обновить
@@ -417,12 +417,12 @@ export default function EventsPage() {
 
       {view === 'review' && (
         <div className="mt-5">
-          <p className="mb-4 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-4 text-sm leading-6 text-amber-100/80">Одобрять можно только после независимой проверки площадки и подтверждения тренера / ответственного взрослого. Самоподтверждения автора заявки недостаточно.</p>
+          <p className="mb-4 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-4 text-sm leading-6 text-amber-100/80">Проверять и одобрять может только назначенный взрослый оператор с ролью модератора. Пока администратор базы не назначит его и не включит публикацию, сервер отклоняет все попытки одобрения.</p>
           {loading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div> : <EventReviewQueue rows={pending} onReviewed={() => void refresh()} />}
         </div>
       )}
 
-      <p className="mt-8 border-t border-white/10 pt-4 text-xs leading-5 text-white/35">Площадка: {LAUNCH_CITY}. Точные адреса, телефоны и список участников публично не раскрываются.</p>
+      <p className="mt-8 border-t border-white/10 pt-4 text-xs leading-5 text-white/35">Площадка: {LAUNCH_CITY}. Публикация отключена до назначения взрослого оператора. Точные адреса, телефоны и список участников публично не раскрываются.</p>
     </section>
   );
 }

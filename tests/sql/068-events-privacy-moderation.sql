@@ -6,6 +6,7 @@ DECLARE
   v_events oid := 'public.events'::regclass;
   v_registrations oid := 'public.event_registrations'::regclass;
   v_logs oid := 'public.event_moderation_logs'::regclass;
+  v_config oid := 'private.event_safety_config'::regclass;
   v_public_list oid := to_regprocedure('public.list_events(text,text,integer)');
   v_private_list oid := to_regprocedure('private.iskra_rpc_list_events(text,text,integer)');
   v_public_create oid := to_regprocedure('public.create_event_submission(text,text,text,timestamp with time zone,timestamp with time zone,text,text,text,integer,boolean,boolean)');
@@ -25,6 +26,22 @@ BEGIN
      OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = v_registrations)
      OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = v_logs) THEN
     RAISE EXCEPTION 'All event tables must have RLS enabled';
+  END IF;
+
+  IF has_table_privilege('authenticated', v_config, 'SELECT')
+     OR has_table_privilege('authenticated', v_config, 'UPDATE')
+     OR has_table_privilege('anon', v_config, 'SELECT') THEN
+    RAISE EXCEPTION 'The adult-operator config must not be accessible to client roles';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM private.event_safety_config
+    WHERE singleton = true
+      AND operator_user_id IS NULL
+      AND operator_verified = false
+      AND publishing_enabled = false
+  ) THEN
+    RAISE EXCEPTION 'Event publication must be disabled by default until an adult operator is verified';
   END IF;
 
   IF has_table_privilege('authenticated', v_events, 'SELECT')
@@ -78,6 +95,11 @@ BEGIN
   EXECUTE 'RESET ROLE';
   IF NOT v_failed THEN
     RAISE EXCEPTION 'Non-moderator unexpectedly reached event review';
+  END IF;
+
+  IF position('event_safety_config' IN pg_get_functiondef(v_private_list)) = 0
+     OR position('event_safety_config' IN pg_get_functiondef(v_private_review)) = 0 THEN
+    RAISE EXCEPTION 'Public listing and moderator approval must enforce the adult-operator gate';
   END IF;
 
   IF to_regprocedure('public.list_event_attendees(uuid)') IS NOT NULL

@@ -60,6 +60,28 @@ CREATE TABLE IF NOT EXISTS public.event_moderation_logs (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Default-closed safety gate. No moderator can enable publication from the client.
+-- A trusted adult operator must be assigned and verified by a database owner.
+CREATE TABLE IF NOT EXISTS private.event_safety_config (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton = true),
+  operator_user_id uuid,
+  operator_verified boolean NOT NULL DEFAULT false,
+  publishing_enabled boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE private.event_safety_config ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.event_safety_config FROM PUBLIC, anon, authenticated, service_role;
+
+INSERT INTO private.event_safety_config (
+  singleton, operator_user_id, operator_verified, publishing_enabled
+)
+VALUES (true, NULL, false, false)
+ON CONFLICT (singleton) DO NOTHING;
+
+COMMENT ON TABLE private.event_safety_config IS
+  'Private control: only the database owner may designate and verify the adult event-safety operator and enable public event publication. Client roles have no access.';
+
 CREATE INDEX IF NOT EXISTS events_public_upcoming_idx
   ON public.events (city, starts_at)
   WHERE status = 'approved';
@@ -111,6 +133,7 @@ DECLARE
   v_organizer text := btrim(COALESCE(p_organizer_name, ''));
   v_venue text := btrim(COALESCE(p_venue_name, ''));
   v_area text := btrim(COALESCE(p_venue_area, ''));
+  v_public_text text;
 BEGIN
   IF me IS NULL THEN
     RAISE EXCEPTION 'Не авторизован';
@@ -135,14 +158,9 @@ BEGIN
      OR char_length(v_area) NOT BETWEEN 2 AND 100 THEN
     RAISE EXCEPTION 'Укажи спортивную секцию, публичную площадку и район';
   END IF;
-  IF v_area ~ '[0-9]{3,}'
-     OR v_area ~* '(улица|ул\.?|дом|д\.|квартира|кв\.|подъезд|корпус|https?://|t\.me|@)' THEN
-    RAISE EXCEPTION 'В поле района укажи только район или метро, без адреса и контактов';
-  END IF;
-  IF v_venue ~* '(улиц|ул |дом|д |квартир|кв |подъезд|корпус|https?://|t.me|@)'
-     OR v_organizer ~* '(https?://|t.me|@)'
-     OR v_description ~* '(https?://|t.me/|telegram|@)'
-     OR char_length(regexp_replace(v_description, '[^0-9]', '', 'g')) >= 9 THEN
+  v_public_text := concat_ws(' ', v_title, v_description, v_organizer, v_venue, v_area);
+  IF v_public_text ~* '(https?://|www[.]|t[.]me|telegram|instagram|vk[.]com|@|улиц[[:alpha:]]*|проспект|пр-т|переулок|бульвар|шоссе|набережная|подъезд|корпус|(^|[[:space:],])ул[.]?[[:space:]]|(^|[[:space:],])д[.]?[[:space:]])'
+     OR v_public_text ~ '([+]?[0-9]([[:space:]()-]?[0-9]){8,})' THEN
     RAISE EXCEPTION 'Не добавляй точный адрес, телефон или личные контакты в публичные поля';
   END IF;
   IF p_capacity IS NULL OR p_capacity NOT BETWEEN 2 AND 30 THEN
@@ -239,6 +257,16 @@ BEGIN
   END IF;
   IF lower(v_city) <> lower('Москва') THEN
     RAISE EXCEPTION 'Пока доступен только запуск в Москве';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM private.event_safety_config c
+    WHERE c.singleton = true
+      AND c.operator_user_id IS NOT NULL
+      AND c.operator_verified = true
+      AND c.publishing_enabled = true
+  ) THEN
+    RETURN;
   END IF;
   IF v_sport_key IS NOT NULL AND v_sport_key !~ '^[a-z0-9_]{2,40}$' THEN
     RAISE EXCEPTION 'Некорректный фильтр вида спорта';
@@ -367,6 +395,16 @@ BEGIN
   IF me IS NULL THEN
     RAISE EXCEPTION 'Не авторизован';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM private.event_safety_config c
+    WHERE c.singleton = true
+      AND c.operator_user_id IS NOT NULL
+      AND c.operator_verified = true
+      AND c.publishing_enabled = true
+  ) THEN
+    RAISE EXCEPTION 'Запись на мероприятия пока отключена: взрослый оператор не назначен';
+  END IF;
 
   PERFORM pg_advisory_xact_lock(hashtextextended(p_event_id::text, 0));
   SELECT * INTO v_event
@@ -476,6 +514,15 @@ BEGIN
   IF COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'moderator' THEN
     RAISE EXCEPTION 'Доступ только для модераторов';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM private.event_safety_config c
+    WHERE c.singleton = true
+      AND c.operator_user_id = me
+      AND c.operator_verified = true
+  ) THEN
+    RAISE EXCEPTION 'Очередь доступна только назначенному взрослому оператору';
+  END IF;
 
   RETURN QUERY
   SELECT
@@ -537,6 +584,15 @@ BEGIN
   IF COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'moderator' THEN
     RAISE EXCEPTION 'Доступ только для модераторов';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM private.event_safety_config c
+    WHERE c.singleton = true
+      AND c.operator_user_id = me
+      AND c.operator_verified = true
+  ) THEN
+    RAISE EXCEPTION 'Решение доступно только назначенному взрослому оператору';
+  END IF;
   IF p_decision NOT IN ('approved', 'rejected') THEN
     RAISE EXCEPTION 'Недопустимое решение';
   END IF;
@@ -550,6 +606,16 @@ BEGIN
      AND (p_public_venue_verified IS DISTINCT FROM true
        OR p_adult_supervision_verified IS DISTINCT FROM true) THEN
     RAISE EXCEPTION 'Перед одобрением проверь площадку и ответственного взрослого';
+  END IF;
+  IF p_decision = 'approved' AND NOT EXISTS (
+    SELECT 1
+    FROM private.event_safety_config c
+    WHERE c.singleton = true
+      AND c.operator_user_id = me
+      AND c.operator_verified = true
+      AND c.publishing_enabled = true
+  ) THEN
+    RAISE EXCEPTION 'Публикация отключена до назначения взрослого оператора администратором базы';
   END IF;
 
   SELECT e.status, e.starts_at, e.created_by
