@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { getProfileVisible, isBlocked, blockUser, unblockUser, reportUser } from '@/lib/profiles';
 import { recordSwipe } from '@/lib/match';
-import type { Profile } from '@/lib/types';
+import { LAUNCH_CITY, type Profile } from '@/lib/types';
 import { REPORT_REASONS } from '@/lib/types';
 import Avatar from './Avatar';
 import {
-  X, MessageCircle, Handshake, Ban, Flag, Check, Loader2, Lock, AlertCircle,
+  X, MessageCircle, Handshake, Ban, Flag, Check, Loader2, Lock, AlertCircle, MapPin,
 } from 'lucide-react';
 
 type Props = {
@@ -117,6 +117,7 @@ export default function UserProfileModal({
   const avatarUrl = profile?.avatar_url ?? (allowFallback ? fallback?.avatar_url : null) ?? null;
   const bio = profile?.bio ?? (allowFallback ? fallback?.bio : null) ?? '';
   const interests = profile?.interests ?? (allowFallback ? fallback?.interests : null) ?? [];
+  const city = profile?.city ?? (allowFallback ? fallback?.city : null) ?? LAUNCH_CITY;
   const createdAt = profile?.created_at ?? '';
 
   return (
@@ -131,6 +132,7 @@ export default function UserProfileModal({
             <Avatar url={avatarUrl} name={nickname} size="lg" className="!h-16 !w-16 !text-2xl" />
             <div>
               <p className="font-display text-lg font-bold">{nickname}</p>
+              <p className="mt-1 flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />{city}</p>
               {createdAt && (
                 <p className="text-xs text-white/45">В ISKRA SPORT с {new Date(createdAt).toLocaleDateString('ru-RU')}</p>
               )}
