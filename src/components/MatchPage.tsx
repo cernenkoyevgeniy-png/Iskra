@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { getMatchCards, recordSwipe, listMyMatches, type MatchCard, type MyMatch } from '@/lib/match';
 import {
-  Loader2, AlertCircle, Heart, X, MessageCircle, Sparkles, School, Users, RotateCcw,
+  Loader2, AlertCircle, Heart, X, MessageCircle, Sparkles, UserRound, Users, RotateCcw,
 } from 'lucide-react';
 import SparkMark from './SparkMark';
 import Avatar from './Avatar';
@@ -142,9 +142,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
               avatar_url: card.avatar_url,
               bio: card.bio,
               interests: card.interests,
-              school: card.school,
-              grade: card.grade,
-            });
+                          });
           }}
         />
       )}
@@ -284,13 +282,13 @@ function CardsView({
             onClick={() => onOpenProfile(current)}
             className="mt-2 inline-flex items-center gap-1 text-xs text-spark-300 transition-colors hover:text-spark-200"
           >
-            <School className="h-3 w-3" /> Смотреть профиль
+            <UserRound className="h-3 w-3" /> Смотреть профиль
           </button>
           {current.bio && <p className="mt-1 text-center text-sm text-white/65">{current.bio}</p>}
           {/* Процент совпадения */}
           <div className="mt-4 w-full">
             <div className="flex items-center justify-between text-xs text-white/55">
-              <span>Совпадение интересов</span>
+              <span>Совпадение спортивных интересов</span>
               <span className="font-semibold text-spark-300">{pct}%</span>
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
@@ -300,7 +298,7 @@ function CardsView({
               />
             </div>
             <p className="mt-1.5 text-[11px] text-white/40">
-              {current.common_interests} общих из общего числа интересов
+              {current.common_interests} общих интересов
             </p>
           </div>
 
@@ -398,7 +396,7 @@ function MatchesView({
             <button onClick={() => onOpenProfile(m)} className="min-w-0 flex-1 text-left">
               <p className="truncate font-display text-base font-bold">{m.nickname}</p>
               <p className="text-[11px] text-white/45">
-                Совпадение с {new Date(m.matched_at).toLocaleDateString('ru-RU')}
+                Вы нашли общие спортивные интересы · {new Date(m.matched_at).toLocaleDateString('ru-RU')}
               </p>
             </button>
             {m.common_interests > 0 && (
