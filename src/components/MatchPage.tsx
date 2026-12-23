@@ -85,16 +85,16 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
     <div className="mx-auto max-w-2xl px-5 py-8 sm:px-6">
       <div className="flex items-center gap-2">
         <SparkMark className="h-7 w-7" animate />
-        <h1 className="font-display text-2xl font-extrabold tracking-tight">Искра Match</h1>
+        <h1 className="font-display text-2xl font-extrabold tracking-tight">Спортивные партнёры</h1>
       </div>
-      <p className="mt-1 text-sm text-white/55">Находи друзей с похожими интересами</p>
+      <p className="mt-1 text-sm text-white/55">Находи людей для тренировок, матчей и общих спортивных целей</p>
 
       {/* Вкладки */}
       <div className="mt-5 inline-flex rounded-full border border-white/10 bg-ink-900/60 p-1">
         <button
           onClick={() => setView('cards')}
           className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-            view === 'cards' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
+            view === 'cards' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
           }`}
         >
           <Sparkles className="h-4 w-4" /> Карточки
@@ -102,7 +102,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
         <button
           onClick={() => setView('matches')}
           className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-            view === 'matches' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
+            view === 'matches' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
           }`}
         >
           <Heart className="h-4 w-4" /> Совпадения
@@ -237,7 +237,7 @@ function CardsView({
         <button
           type="button"
           onClick={onReset}
-          className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2.5 text-sm font-semibold text-white"
+          className="mt-5 inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-2.5 text-sm font-semibold text-white"
         >
           <RotateCcw className="h-4 w-4" /> Повторить
         </button>
@@ -253,11 +253,11 @@ function CardsView({
         <p className="mt-1 text-sm text-white/55">
           {hasInterests
             ? 'Ты посмотрел все доступные карточки. Загрузи ещё или зайди позже — могут появиться новые люди.'
-            : 'Укажи интересы в профиле — тогда здесь появятся подходящие люди.'}
+            : 'Выбери виды спорта и интересы в профиле — тогда здесь появятся подходящие партнёры.'}
         </p>
         <button
           onClick={onReset}
-          className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-105"
+          className="mt-5 inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-105"
         >
           <RotateCcw className="h-4 w-4" /> Загрузить ещё
         </button>
@@ -287,13 +287,6 @@ function CardsView({
             <School className="h-3 w-3" /> Смотреть профиль
           </button>
           {current.bio && <p className="mt-1 text-center text-sm text-white/65">{current.bio}</p>}
-          {(current.school || current.grade) && (
-            <p className="mt-1.5 flex items-center gap-1 text-xs text-white/45">
-              <School className="h-3 w-3" />
-              {[current.school, current.grade].filter(Boolean).join(', ')}
-            </p>
-          )}
-
           {/* Процент совпадения */}
           <div className="mt-4 w-full">
             <div className="flex items-center justify-between text-xs text-white/55">
@@ -302,7 +295,7 @@ function CardsView({
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-spark-500 to-rose-500 transition-all"
+                className="h-full rounded-full bg-spark-500 transition-all"
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -344,8 +337,8 @@ function CardsView({
         <button
           onClick={onLike}
           disabled={acting}
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-r from-spark-500 to-rose-500 text-white shadow-xl transition-all hover:scale-110 disabled:opacity-50"
-          title="Хочу общаться"
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-spark-500 text-white shadow-xl transition-all hover:scale-110 disabled:opacity-50"
+          title="Хочу тренироваться вместе"
         >
           {acting ? <Loader2 className="h-6 w-6 animate-spin" /> : <Heart className="h-7 w-7" fill="currentColor" />}
         </button>
@@ -425,7 +418,7 @@ function MatchesView({
           <div className="mt-3 flex gap-2">
             <button
               onClick={() => onOpenChat(m.id)}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.02]"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-spark-500 px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.02]"
             >
               <MessageCircle className="h-4 w-4" /> Написать
             </button>
@@ -451,7 +444,7 @@ function MatchToast({ card, onChat, onClose }: { card: MatchCard; onChat: () => 
         className="w-full max-w-sm rounded-3xl border border-spark-500/30 bg-ink-900 p-6 text-center shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-r from-spark-500 to-rose-500">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-spark-500">
           <Heart className="h-8 w-8 text-white" fill="currentColor" />
         </div>
         <p className="mt-4 font-display text-xl font-extrabold">Это совпадение!</p>
@@ -464,7 +457,7 @@ function MatchToast({ card, onChat, onClose }: { card: MatchCard; onChat: () => 
           </button>
           <button
             onClick={onChat}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-2.5 text-sm font-semibold text-white"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-spark-500 py-2.5 text-sm font-semibold text-white"
           >
             <MessageCircle className="h-4 w-4" /> Написать
           </button>
