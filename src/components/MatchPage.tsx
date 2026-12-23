@@ -83,7 +83,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
   const empty = !loading && index >= cards.length && cards.length > 0;
 
   return (
-    <div className="mx-auto max-w-2xl px-5 py-8 sm:px-6">
+    <div className="iskra-page mx-auto max-w-2xl px-5 py-8 sm:px-6">
       <div className="flex items-center gap-2">
         <SparkMark className="h-7 w-7" animate />
         <h1 className="font-display text-2xl font-extrabold tracking-tight">Спортивные партнёры</h1>
