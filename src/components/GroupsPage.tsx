@@ -136,20 +136,6 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
         </button>
       </div>
 
-      <label className="mt-3 block">
-        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Вид спорта</span>
-        <select
-          value={sportFilter}
-          onChange={(event) => setSportFilter(event.target.value)}
-          className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white outline-none focus:border-spark-500/60"
-        >
-          <option value="all">Все виды спорта</option>
-          {SPORT_CATEGORIES.map((sport) => (
-            <option key={sport.key} value={sport.key}>{sport.label}</option>
-          ))}
-        </select>
-      </label>
-
       {err && (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
           <AlertCircle className="h-4 w-4 shrink-0" />
@@ -382,6 +368,20 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
           className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-3.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
         />
       </div>
+
+      <label className="mt-3 block">
+        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Вид спорта</span>
+        <select
+          value={sportFilter}
+          onChange={(event) => setSportFilter(event.target.value)}
+          className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white outline-none focus:border-spark-500/60"
+        >
+          <option value="all">Все виды спорта</option>
+          {SPORT_CATEGORIES.map((sport) => (
+            <option key={sport.key} value={sport.key}>{sport.label}</option>
+          ))}
+        </select>
+      </label>
 
       {err && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
