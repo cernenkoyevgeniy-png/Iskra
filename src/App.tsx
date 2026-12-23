@@ -23,6 +23,7 @@ import PeoplePage from '@/components/PeoplePage';
 import MatchPage from '@/components/MatchPage';
 import ChatsPage from '@/components/ChatsPage';
 import GroupsPage from '@/components/GroupsPage';
+import EventsPage from '@/components/EventsPage';
 import ProfilePage from '@/components/ProfilePage';
 import ModerationPage from '@/components/ModerationPage';
 
@@ -113,6 +114,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
           />
         )}
         {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
+        {tab === 'events' && <EventsPage />}
         {tab === 'profile' && <ProfilePage />}
         {tab === 'moderation' && isModerator && <ModerationPage />}
       </main>

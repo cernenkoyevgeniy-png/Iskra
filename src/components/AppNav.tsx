@@ -1,7 +1,7 @@
-import { Users, MessageCircle, User, Handshake, ShieldCheck, Search } from 'lucide-react';
+import { Users, MessageCircle, User, Handshake, ShieldCheck, Search, CalendarDays } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
 
-export type Tab = 'match' | 'people' | 'communities' | 'chats' | 'profile' | 'moderation';
+export type Tab = 'match' | 'people' | 'communities' | 'events' | 'chats' | 'profile' | 'moderation';
 
 export default function AppNav({
   tab, onChange, isModerator = false, newReportsCount = 0,
@@ -9,6 +9,7 @@ export default function AppNav({
   const items: { key: Tab; label: string; icon: typeof Users }[] = [
     { key: 'people', label: 'Найти', icon: Search },
     { key: 'communities', label: 'Сообщества', icon: Users },
+    { key: 'events', label: 'События', icon: CalendarDays },
     { key: 'chats', label: 'Чаты', icon: MessageCircle },
     { key: 'match', label: 'Партнёры', icon: Handshake },
     { key: 'profile', label: 'Профиль', icon: User },
