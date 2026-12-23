@@ -19,7 +19,7 @@ export default function CTA() {
               Найди свою <span className="text-gradient-spark">команду</span>
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-lg text-white/70">
-              Находи спортсменов, присоединяйся к сообществам и планируй совместные тренировки.
+              Первый запуск — в Москве. Находи спортсменов, присоединяйся к сообществам и планируй совместные тренировки.
             </p>
 
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
