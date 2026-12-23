@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getPasswordValidationError } from '@/lib/passwordRules.js';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import SparkMark from '@/components/SparkMark';
 import { Loader2, AlertCircle, Mail, Lock, User, ArrowRight, ArrowLeft, X } from 'lucide-react';
@@ -114,7 +115,8 @@ export default function AuthScreen() {
         const normalizedNickname = nickname.trim();
         const nickErr = validateNickname(normalizedNickname);
         if (nickErr) throw new Error(nickErr);
-        if (password.length < 8) throw new Error('Пароль должен быть не короче 8 символов');
+        const passwordError = getPasswordValidationError(password);
+        if (passwordError) throw new Error(passwordError);
 
         const { data: nickAvailable, error: nickCheckError } = await supabase.rpc('check_nickname_available', {
           p_nickname: normalizedNickname,
