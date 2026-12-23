@@ -30,8 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // A newer auth/profile request wins; a late response for a previous user
     // must never overwrite the currently authenticated user's profile.
     const requestId = ++profileRequestId.current;
-    // Используем SECURITY DEFINER RPC, чтобы получить school/grade/show_school
-    // (они не входят в публичный GRANT SELECT на profiles).
+    // Серверный RPC проверяет видимость профиля и не раскрывает данные о школе/классе.
     const { data, error } = await supabase.rpc('get_profile_visible', { target_id: uid });
     if (requestId !== profileRequestId.current) return;
     if (error) {
