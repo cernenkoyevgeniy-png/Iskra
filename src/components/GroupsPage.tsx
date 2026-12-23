@@ -481,8 +481,23 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
     setErr(null);
     try {
       const m = await sendGroupMessage(group.id, body);
-      setMessages((prev) => appendUniqueMessage(prev, { ...m, sender_nickname: 'ты' }));
       setText('');
+      if (m) {
+        setMessages((prev) => appendUniqueMessage(prev, { ...m, sender_nickname: 'ты' }));
+      } else {
+        try {
+          const refreshed = await fetchGroupMessages(group.id);
+          setMessages(refreshed.map((message) => ({
+            ...message,
+            sender_nickname: message.sender_id === user?.id
+              ? 'ты'
+              : memberNamesRef.current.get(message.sender_id) ?? 'Участник',
+          })));
+          setHasOlder(refreshed.length === 50);
+        } catch {
+          setErr('Сообщение отправлено, но историю не удалось обновить. Не отправляй его повторно; обнови чат.');
+        }
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Не удалось отправить');
     } finally {
