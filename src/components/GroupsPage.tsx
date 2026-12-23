@@ -9,6 +9,7 @@ import {
 import { searchProfiles } from '@/lib/profiles';
 import type { Group, GroupMessage, Profile } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
+import { appendUniqueMessage } from '@/lib/realtimeMessages.js';
 import {
   Send, ArrowLeft, Loader2, AlertCircle, Users, Plus, X, Search, Crown,
   UserMinus, Shield, LogOut, Check, Globe, Lock, UserPlus, Mail,
@@ -453,12 +454,11 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         (payload) => {
           const m = payload.new as GroupMessage;
           const nickname = memberNamesRef.current.get(m.sender_id) ?? 'Участник';
-          setMessages((prev) => {
-            if (prev.some((x) => x.id === m.id)) return prev;
-            const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.group_id === m.group_id && x.created_at <= m.created_at);
-            if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? { ...m, sender_nickname: nickname } : x);
-            return [...prev, { ...m, sender_nickname: nickname }];
-          });
+          const incoming = {
+            ...m,
+            sender_nickname: m.sender_id === user?.id ? 'ты' : nickname,
+          };
+          setMessages((prev) => appendUniqueMessage(prev, incoming));
         },
       )
       .subscribe();
@@ -481,10 +481,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
     setErr(null);
     try {
       const m = await sendGroupMessage(group.id, body);
-      setMessages((prev) => {
-        if (prev.some((x) => x.id === m.id)) return prev;
-        return [...prev, { ...m, sender_nickname: 'ты' }];
-      });
+      setMessages((prev) => appendUniqueMessage(prev, { ...m, sender_nickname: 'ты' }));
       setText('');
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Не удалось отправить');
