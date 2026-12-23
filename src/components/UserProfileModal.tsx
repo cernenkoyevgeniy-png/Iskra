@@ -6,7 +6,7 @@ import type { Profile } from '@/lib/types';
 import { REPORT_REASONS } from '@/lib/types';
 import Avatar from './Avatar';
 import {
-  X, MessageCircle, Heart, Ban, Flag, Check, Loader2, Lock, AlertCircle,
+  X, MessageCircle, Handshake, Ban, Flag, Check, Loader2, Lock, AlertCircle,
 } from 'lucide-react';
 
 type Props = {
@@ -15,9 +15,9 @@ type Props = {
   onOpenChat: (id: string) => void;
   /** Дополнительные данные для отображения, пока грузится полный профиль. */
   fallback?: Partial<Profile>;
-  /** Показывать кнопку «Хочу общаться» (для Искра Match). */
+  /** Показывать кнопку «Хочу тренироваться вместе». */
   showLike?: boolean;
-  /** Вызывается после успешного «Хочу общаться». */
+  /** Вызывается после успешного запроса на совместные тренировки. */
   onLiked?: (matched: boolean) => void;
 };
 
@@ -98,9 +98,9 @@ export default function UserProfileModal({
     try {
       const res = await recordSwipe(userId, 'like');
       if (res.matched) {
-        setLikeResult('Взаимное совпадение! Можно начать переписку.');
+        setLikeResult('Вы выбрали друг друга как спортивных партнёров. Можно связаться.');
       } else {
-        setLikeResult('Отмечено! Если человек тоже отметит тебя — появится в совпадениях.');
+        setLikeResult('Интерес отправлен. Если он будет взаимным, вы сможете связаться.');
       }
       onLiked?.(res.matched);
     } catch {
@@ -173,7 +173,7 @@ export default function UserProfileModal({
         {msg && <p className="mt-4 text-sm text-emerald-300">{msg}</p>}
         {likeResult && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border border-spark-500/30 bg-spark-500/10 px-3.5 py-2.5 text-sm text-spark-200">
-            <Heart className="h-4 w-4 shrink-0" /> {likeResult}
+            <Handshake className="h-4 w-4 shrink-0" /> {likeResult}
           </div>
         )}
 
@@ -195,8 +195,8 @@ export default function UserProfileModal({
               disabled={liking}
               className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-spark-500/40 px-5 py-3 text-sm font-semibold text-spark-200 transition-colors hover:bg-spark-500/10 disabled:opacity-50"
             >
-              {liking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Heart className="h-4 w-4" />}
-              Хочу общаться
+              {liking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Handshake className="h-4 w-4" />}
+              Хочу тренироваться вместе
             </button>
           )}
 
