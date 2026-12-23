@@ -7,7 +7,7 @@ import {
   listMyInvitations, acceptInvitation, declineInvitation, type GroupInvitation,
 } from '@/lib/groups';
 import { searchProfiles } from '@/lib/profiles';
-import type { Group, GroupMessage, Profile } from '@/lib/types';
+import { SPORT_CATEGORIES, type Group, type GroupMessage, type Profile } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import {
   Send, ArrowLeft, Loader2, AlertCircle, Users, Plus, X, Search, Crown,
@@ -35,6 +35,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   const [creating, setCreating] = useState(false);
   const [savingGroup, setSavingGroup] = useState(false);
   const [name, setName] = useState('');
+  const [sportKey, setSportKey] = useState('volleyball');
   const [desc, setDesc] = useState('');
   const [isPublic, setIsPublic] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -57,7 +58,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
     if (groupsResult.status === 'fulfilled') {
       setGroups(groupsResult.value);
     } else {
-      loadErrors.push(`Не удалось загрузить группы: ${getErrorMessage(groupsResult.reason, 'ошибка сервера')}`);
+      loadErrors.push(`Не удалось загрузить сообщества: ${getErrorMessage(groupsResult.reason, 'ошибка сервера')}`);
     }
 
     if (invitationsResult.status === 'fulfilled') {
@@ -78,10 +79,10 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
     setErr(null);
     try {
       const full = await getGroup(groupId);
-      if (!full) throw new Error('Группа больше недоступна.');
+      if (!full) throw new Error('Сообщество больше недоступно.');
       setActiveGroup(full);
     } catch (error) {
-      setErr(getErrorMessage(error, 'Не удалось открыть группу. Проверь подключение и повтори попытку.'));
+      setErr(getErrorMessage(error, 'Не удалось открыть сообщество. Проверь подключение и повтори попытку.'));
     } finally {
       setOpeningGroupId(null);
     }
@@ -94,8 +95,11 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
     setSavingGroup(true);
     setErr(null);
     try {
-      const createdGroup = await createGroup(groupName, desc, isPublic);
+      const sportLabel = SPORT_CATEGORIES.find((item) => item.key === sportKey)?.label ?? 'Спорт';
+      const communityName = `${sportLabel} · ${groupName}`.slice(0, 100);
+      const createdGroup = await createGroup(communityName, desc, isPublic);
       setName('');
+      setSportKey('volleyball');
       setDesc('');
       setIsPublic(true);
       setCreating(false);
@@ -105,7 +109,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
       // usable even if a separate list refresh later encounters an error.
       setActiveGroup(createdGroup);
     } catch (e) {
-      setErr(getErrorMessage(e, 'Не удалось создать группу. Проверь подключение и повтори попытку.'));
+      setErr(getErrorMessage(e, 'Не удалось создать сообщество. Проверь подключение и повтори попытку.'));
     } finally {
       setSavingGroup(false);
     }
@@ -122,7 +126,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
             <ArrowLeft className="h-5 w-5" />
           </button>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight">Группы</h1>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight">Сообщества</h1>
         </div>
         <button
           onClick={() => setCreating((v) => !v)}
@@ -152,9 +156,21 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Название группы"
+            placeholder="Название сообщества"
             className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
+          <label className="mt-3 block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Вид спорта</span>
+            <select
+              value={sportKey}
+              onChange={(event) => setSportKey(event.target.value)}
+              className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white outline-none focus:border-spark-500/60"
+            >
+              {SPORT_CATEGORIES.map((sport) => (
+                <option key={sport.key} value={sport.key}>{sport.label}</option>
+              ))}
+            </select>
+          </label>
           <textarea
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
@@ -162,9 +178,9 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
             placeholder="Описание (необязательно)"
             className="mt-3 w-full resize-none rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
-          {/* Тип группы */}
+          {/* Тип сообщества */}
           <div className="mt-4">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-white/55">Тип группы</span>
+            <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-white/55">Тип сообщества</span>
             <div className="flex gap-2">
               <button
                 onClick={() => setIsPublic(true)}
@@ -212,7 +228,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
               view === 'my' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
             }`}
           >
-            <Users className="h-4 w-4" /> Мои группы
+            <Users className="h-4 w-4" /> Мои сообщества
           </button>
           <button
             onClick={() => setView('discover')}
@@ -242,7 +258,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           {!loading && !err && groups.length === 0 && (
             <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
               <Users className="mx-auto h-10 w-10 text-white/30" />
-              <p className="mt-3 text-sm text-white/55">Пока нет групп</p>
+              <p className="mt-3 text-sm text-white/55">Пока нет сообществ</p>
               <p className="mt-1 text-xs text-white/40">Создай свою или найди публичную во вкладке «Поиск»</p>
             </div>
           )}
@@ -343,7 +359,7 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Поиск публичных групп по названию..."
+          placeholder="Поиск публичных сообществ по названию..."
           className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-3.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
         />
       </div>
@@ -360,7 +376,7 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
           <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
             <Search className="mx-auto h-10 w-10 text-white/30" />
             <p className="mt-3 text-sm text-white/55">Ничего не найдено</p>
-            <p className="mt-1 text-xs text-white/40">Попробуй другой запрос или создай свою группу</p>
+            <p className="mt-1 text-xs text-white/40">Попробуй другой запрос или создай своё сообщество</p>
           </div>
         )}
         {results.map((g) => (
@@ -465,7 +481,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         setErr(`История сообщений загружена, но список участников недоступен: ${getErrorMessage(membersResult.reason, 'ошибка загрузки')}.`);
       }
     } catch (e) {
-      setErr(getErrorMessage(e, 'Не удалось загрузить сообщения группы.'));
+      setErr(getErrorMessage(e, 'Не удалось загрузить сообщения сообщества.'));
     } finally {
       setLoading(false);
     }
@@ -515,7 +531,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         });
       } catch (error) {
         if (active && requestId === refreshRequestId.current) {
-          setErr(getErrorMessage(error, 'Не удалось обновить сообщения группы.'));
+          setErr(getErrorMessage(error, 'Не удалось обновить сообщения сообщества.'));
         }
       }
     };
@@ -631,7 +647,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
               <button type="button" onClick={() => void load()} disabled={loading} className="shrink-0 rounded-full border border-rose-300/30 px-3 py-1 text-xs font-semibold disabled:opacity-50">Обновить</button>
             </div>
           )}
-          {!loading && !err && messages.length === 0 && <p className="py-10 text-center text-sm text-white/45">Напиши первым в группе</p>}
+          {!loading && !err && messages.length === 0 && <p className="py-10 text-center text-sm text-white/45">Напиши первым в сообществе</p>}
           {messages.map((m) => {
             if (m.message_type === 'system') {
               return (
@@ -666,7 +682,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }}
             rows={1}
-            placeholder="Сообщение в группу..."
+            placeholder="Сообщение в сообщество..."
             className="max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
           <button
@@ -748,7 +764,7 @@ function MembersPanel({
       await leaveGroup(group.id);
       onLeave();
     } catch (error) {
-      setActionError(getErrorMessage(error, 'Не удалось покинуть группу.'));
+      setActionError(getErrorMessage(error, 'Не удалось покинуть сообщество.'));
       setBusyAction(null);
     }
   };
@@ -778,7 +794,7 @@ function MembersPanel({
         )}
         {group.is_public && (
           <p className="mt-3 text-[11px] text-white/40">
-            Публичная группа: любой может найти её в поиске и вступить сам. Приглашение нужно только для частных групп.
+            Публичное сообщество: любой может найти её в поиске и вступить сам. Приглашение нужно только для частных групп.
           </p>
         )}
         {actionError && (
@@ -806,7 +822,7 @@ function MembersPanel({
           ))}
         </div>
         <button onClick={() => void handleLeave()} disabled={busyAction !== null} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 py-2.5 text-sm text-white/80 hover:bg-white/5 disabled:opacity-50">
-          <LogOut className="h-4 w-4" /> Покинуть группу
+          <LogOut className="h-4 w-4" /> Покинуть сообщество
         </button>
       </div>
     </div>
@@ -873,7 +889,7 @@ function InviteModal({
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
       <div className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold">Пригласить в группу</h2>
+          <h2 className="font-display text-lg font-bold">Пригласить в сообщество</h2>
           <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10"><X className="h-5 w-5" /></button>
         </div>
         <div className="relative mt-4">
