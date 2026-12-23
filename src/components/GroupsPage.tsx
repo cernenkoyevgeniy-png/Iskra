@@ -120,7 +120,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
+    <div className="iskra-page mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
