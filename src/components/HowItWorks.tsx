@@ -4,26 +4,26 @@ const steps = [
   {
     n: '01',
     icon: UserPlus,
-    title: 'Создай профиль',
-    desc: 'Придумай ник и выбери интересы. Без телефона и личных данных — за минуту.',
+    title: 'Создай спортивный профиль',
+    desc: 'Выбери виды спорта, уровень подготовки и цели. Укажи только те данные, которыми хочешь делиться.',
   },
   {
     n: '02',
     icon: Search,
     title: 'Найди своих',
-    desc: 'Ищи людей по увлечениям: музыка, игры, наука, книги. Смотри карточки и откликайся.',
+    desc: 'Ищи спортсменов и сообщества по виду спорта и общим интересам.',
   },
   {
     n: '03',
     icon: MessageCircle,
-    title: 'Начни диалог',
-    desc: 'Напиши в личные сообщения. Переписка видна только вам двоим — без посторонних.',
+    title: 'Общайся и планируй',
+    desc: 'Обсуждай тренировки и игры в личных и групповых чатах.',
   },
   {
     n: '04',
     icon: Sparkles,
-    title: 'Поддерживай искру',
-    desc: 'Общайся, обменивайся идеями и находи новых друзей на общей волне.',
+    title: 'Тренируйтесь вместе',
+    desc: 'Собирай команду, участвуй в активностях и развивай своё спортивное окружение.',
   },
 ];
 
@@ -37,7 +37,7 @@ export default function HowItWorks() {
             Как это работает
           </span>
           <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-            Четыре шага до <span className="text-gradient-spark">нового друга</span>
+            Четыре шага до <span className="text-gradient-spark">своей команды</span>
           </h2>
         </div>
 
@@ -51,7 +51,7 @@ export default function HowItWorks() {
                 className="card-hover group relative rounded-3xl border border-white/10 bg-ink-900/60 p-7 text-center"
                 style={{ animationDelay: `${i * 100}ms` }}
               >
-                <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-spark-500/20 to-rose-500/10">
+                <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-spark-500/20 to-spark-500/5">
                   <s.icon className="h-7 w-7 text-spark-300" />
                   <span className="absolute -right-2 -top-2 rounded-full bg-ink-800 px-2 py-0.5 text-[11px] font-bold text-spark-200 ring-1 ring-white/10">
                     {s.n}
