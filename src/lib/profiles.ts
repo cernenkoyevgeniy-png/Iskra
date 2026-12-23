@@ -28,7 +28,7 @@ export async function checkNicknameTaken(nickname: string): Promise<boolean> {
 
 export async function updateProfile(
   id: string,
-  patch: Partial<Pick<Profile, 'nickname' | 'avatar_url' | 'bio' | 'interests' | 'hidden_from_search' | 'hidden_from_match' | 'school' | 'grade' | 'show_school' | 'dm_privacy'>>,
+  patch: Partial<Pick<Profile, 'nickname' | 'avatar_url' | 'bio' | 'interests' | 'hidden_from_search' | 'hidden_from_match' | 'dm_privacy'>>,
 ) {
   // Без .select(): RETURNING * запросил бы приватные поля профиля, на которые
   // у authenticated нет SELECT-привилегии. Обновлённый профиль грузится через RPC.
