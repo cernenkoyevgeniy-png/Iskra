@@ -12,14 +12,14 @@ html {
 
 body {
   font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
-  background-color: #0a0710;
-  color: #f5f3ff;
+  background-color: #101114;
+  color: #ffffff;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background-color: rgba(249, 115, 22, 0.35);
+  background-color: rgba(255, 106, 0, 0.38);
   color: #fff;
 }
 
@@ -28,12 +28,12 @@ body {
   width: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: #0a0710;
+  background: #101114;
 }
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #f97316, #d97706);
+  background: #ff6a00;
   border-radius: 999px;
-  border: 2px solid #0a0710;
+  border: 2px solid #101114;
 }
 
 .font-display {
@@ -41,12 +41,12 @@ body {
 }
 
 .text-gradient-spark {
-  background: linear-gradient(100deg, #fdba74 0%, #f97316 40%, #f43f5e 75%, #fbbf24 100%);
-  background-size: 200% auto;
+  background: #ff6a00;
+  background-size: auto;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: shimmer 8s linear infinite;
+  animation: none;
 }
 
 .bg-grid {
@@ -58,13 +58,11 @@ body {
 
 .bg-radial-spark {
   background:
-    radial-gradient(60% 50% at 50% 0%, rgba(249,115,22,0.25) 0%, rgba(244,63,94,0.10) 40%, transparent 70%),
-    radial-gradient(40% 40% at 85% 20%, rgba(251,191,36,0.18) 0%, transparent 60%),
-    radial-gradient(50% 60% at 10% 80%, rgba(244,63,94,0.16) 0%, transparent 60%);
+    radial-gradient(60% 50% at 50% 0%, rgba(255,106,0,0.18) 0%, rgba(255,106,0,0.06) 42%, transparent 72%);
 }
 
 .glass {
-  background: rgba(28, 20, 40, 0.55);
+  background: rgba(32, 34, 40, 0.78);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(255,255,255,0.08);
@@ -75,8 +73,8 @@ body {
 }
 .card-hover:hover {
   transform: translateY(-6px);
-  border-color: rgba(249,115,22,0.45);
-  box-shadow: 0 20px 60px -20px rgba(249,115,22,0.35);
+  border-color: rgba(255,106,0,0.48);
+  box-shadow: 0 20px 60px -20px rgba(255,106,0,0.25);
 }
 
 
@@ -176,7 +174,7 @@ body {
 
 /* Visible keyboard focus across the app (including controls with custom Tailwind styles). */
 :where(a, button, input, textarea, select, [role="button"], [tabindex]):focus-visible {
-  outline: 2px solid rgba(253, 186, 116, 0.95);
+  outline: 2px solid rgba(255, 106, 0, 0.95);
   outline-offset: 3px;
 }
 
