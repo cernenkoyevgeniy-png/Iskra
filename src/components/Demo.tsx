@@ -12,10 +12,10 @@ export default function Demo() {
     setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
 
   const mockPeople = [
-    { nick: 'миша', interests: ['музыка', 'игры'], match: 2 },
-    { nick: 'лена', interests: ['музыка', 'аниме'], match: 1 },
-    { nick: 'костя', interests: ['программирование', 'игры'], match: 1 },
-    { nick: 'софия', interests: ['музыка', 'книги'], match: 1 },
+    { nick: 'миша', interests: ['Волейбол', 'Фитнес'], match: 2 },
+    { nick: 'лена', interests: ['Бег', 'Йога'], match: 1 },
+    { nick: 'костя', interests: ['Футбол', 'Баскетбол'], match: 1 },
+    { nick: 'софия', interests: ['Теннис', 'Плавание'], match: 1 },
   ];
 
   const filtered = mockPeople.filter(
@@ -32,10 +32,10 @@ export default function Demo() {
             Демонстрация
           </span>
           <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-            Как Искра <span className="text-gradient-spark">зажигает</span> общение
+            Как ISKRA SPORT <span className="text-gradient-spark">объединяет</span> спортсменов
           </h2>
           <p className="mt-5 text-lg text-white/65">
-            Три коротких шага — выбери интересы, найди людей, начни переписку.
+            Три коротких шага — выбери спорт, найди партнёров, собери команду.
           </p>
         </div>
 
@@ -56,7 +56,7 @@ export default function Demo() {
             {step === 0 && (
               <div className="animate-rise">
                 <div className="flex items-center gap-2 text-sm font-semibold text-spark-200">
-                  <Sparkles className="h-4 w-4" /> Шаг 1 · Выбери интересы
+                  <Sparkles className="h-4 w-4" /> Шаг 1 · Выбери виды спорта
                 </div>
                 <div className="mt-5 flex flex-wrap gap-2.5">
                   {INTEREST_CATEGORIES.map((c) => {
@@ -82,7 +82,7 @@ export default function Demo() {
                   <button
                     onClick={() => setStep(1)}
                     disabled={picked.length === 0}
-                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Дальше
                   </button>
@@ -93,7 +93,7 @@ export default function Demo() {
             {step === 1 && (
               <div className="animate-rise">
                 <div className="flex items-center gap-2 text-sm font-semibold text-spark-200">
-                  <Search className="h-4 w-4" /> Шаг 2 · Найди людей
+                  <Search className="h-4 w-4" /> Шаг 2 · Найди спортсменов
                 </div>
                 <div className="relative mt-5">
                   <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
@@ -113,7 +113,7 @@ export default function Demo() {
                       key={p.nick}
                       className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
                     >
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-spark-500/40 to-rose-500/30 font-display text-sm font-bold uppercase text-white">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-spark-500/40 font-display text-sm font-bold uppercase text-white">
                         {p.nick[0]}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -157,11 +157,11 @@ export default function Demo() {
             {step === 2 && (
               <div className="animate-rise">
                 <div className="flex items-center gap-2 text-sm font-semibold text-spark-200">
-                  <MessageCircle className="h-4 w-4" /> Шаг 3 · Начни переписку
+                  <MessageCircle className="h-4 w-4" /> Шаг 3 · Собери команду
                 </div>
                 <div className="mt-5 rounded-2xl border border-white/10 bg-ink-900/60 p-4">
                   <div className="flex items-center gap-3 pb-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-spark-500 to-rose-500 font-display text-sm font-bold text-white">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-spark-500 font-display text-sm font-bold text-white">
                       М
                     </div>
                     <div>
@@ -172,10 +172,10 @@ export default function Demo() {
                   </div>
                   <div className="space-y-2.5">
                     <div className="max-w-[80%] rounded-2xl rounded-tl-sm bg-white/10 px-3.5 py-2.5 text-sm text-white">
-                      привет! вижу, ты тоже в музыку и игры 🎸
+                      Привет! Вижу, ты тоже играешь в волейбол. Ищешь команду?
                     </div>
                     <div className="ml-auto max-w-[80%] rounded-2xl rounded-tr-sm bg-gradient-to-br from-spark-500 to-rose-500 px-3.5 py-2.5 text-sm text-white">
-                      да! что сейчас играешь?
+                      Да! Давай соберёмся на тренировку.
                     </div>
                   </div>
                 </div>
