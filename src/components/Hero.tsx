@@ -20,7 +20,7 @@ export default function Hero() {
         <div className="animate-rise">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-spark-200">
             <Sparkles className="h-3.5 w-3.5" />
-            СПОРТИВНОЕ СООБЩЕСТВО · ВСЕ ВИДЫ СПОРТА
+            МОСКВА · ПЕРВЫЙ ГОРОД ЗАПУСКА
           </div>
 
           <h1 className="mt-6 font-display text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
@@ -30,7 +30,7 @@ export default function Hero() {
           </h1>
 
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/70">
-            Находи спортсменов, команды и сообщества. Организуй тренировки, участвуй в играх и оставайся на связи.
+            Находи спортсменов, команды и сообщества в Москве. Организуй тренировки, участвуй в играх и оставайся на связи.
           </p>
 
           <div className="mt-9 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
