@@ -221,16 +221,15 @@ export default function ProfilePage() {
       <div className="mt-8 space-y-5 rounded-3xl border border-white/10 bg-ink-900/50 p-6">
         <Field label="Никнейм" value={nickname} onChange={setNickname} />
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Город</span>
-          <input
+          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Город запуска</span>
+          <select
             value={city}
             onChange={(event) => setCity(event.target.value)}
-            maxLength={64}
-            autoComplete="address-level2"
-            placeholder={LAUNCH_CITY}
-            className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
-          />
-          <span className="mt-1 block text-[11px] text-white/40">Для подбора спортсменов и сообществ. Указывай только город, не адрес и не точное местоположение.</span>
+            className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white outline-none focus:border-spark-500/60"
+          >
+            <option value={LAUNCH_CITY}>{LAUNCH_CITY} · первый город</option>
+          </select>
+          <span className="mt-1 block text-[11px] text-white/40">Первый запуск проходит в Москве. Точный адрес и геолокацию приложение не запрашивает.</span>
         </label>
         <label className="block">
           <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">О себе</span>
