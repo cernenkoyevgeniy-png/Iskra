@@ -2,7 +2,7 @@ import SparkMark from './SparkMark';
 
 const cols = [
   {
-    title: 'Искра',
+    title: 'ISKRA SPORT',
     links: ['Возможности', 'Как это работает', 'Безопасность', 'Вопросы'],
   },
   {
@@ -23,11 +23,10 @@ export default function Footer() {
           <div>
             <a href="#top" className="flex items-center gap-2.5">
               <SparkMark className="h-8 w-8" />
-              <span className="font-display text-xl font-extrabold tracking-tight">Искра</span>
+              <span className="font-display text-xl font-extrabold tracking-tight">ISKRA <span className="text-spark-500">SPORT</span></span>
             </a>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/55">
-              Сообщество для школьников, где легко находить друзей по интересам
-              и безопасно переписываться.
+              Место, где спортсмены находят партнёров, команды и сообщества для совместного развития.
             </p>
           </div>
 
@@ -54,7 +53,7 @@ export default function Footer() {
 
         <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row">
           <p className="text-xs text-white/45">
-            © {new Date().getFullYear()} Искра. Сделано с теплом для школьников.
+            © {new Date().getFullYear()} ISKRA SPORT. Найди свою команду.
           </p>
           <div className="flex items-center gap-2 text-xs text-white/45">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
