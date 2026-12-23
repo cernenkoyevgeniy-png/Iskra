@@ -6,8 +6,6 @@ export type MatchCard = {
   avatar_url: string | null;
   bio: string;
   interests: string[];
-  school: string | null;
-  grade: string | null;
   common_interests: number;
   recommended_reason: string[];
   match_percent: number;
