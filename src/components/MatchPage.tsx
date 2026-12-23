@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { getMatchCards, recordSwipe, listMyMatches, type MatchCard, type MyMatch } from '@/lib/match';
 import {
-  Loader2, AlertCircle, Heart, X, MessageCircle, Sparkles, UserRound, Users, RotateCcw,
+  Loader2, AlertCircle, Handshake, X, MessageCircle, Sparkles, UserRound, Users, RotateCcw,
 } from 'lucide-react';
 import SparkMark from './SparkMark';
 import Avatar from './Avatar';
@@ -46,7 +46,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
     try {
       setMatches(await listMyMatches());
     } catch (error) {
-      setMatchesError(error instanceof Error ? error.message : 'Не удалось загрузить совпадения');
+      setMatchesError(error instanceof Error ? error.message : 'Не удалось загрузить список партнёров');
     } finally {
       setMatchesLoading(false);
     }
@@ -67,7 +67,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
       const res = await recordSwipe(card.id, action);
       if (action === 'like' && res.matched) {
         setMatchPartner(card);
-        setToast('Взаимное совпадение! Можно начать переписку.');
+        setToast('Вы выбрали друг друга как спортивных партнёров. Можно связаться.');
         await loadMatches();
       }
       setIndex((i) => i + 1);
@@ -105,7 +105,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
             view === 'matches' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
           }`}
         >
-          <Heart className="h-4 w-4" /> Совпадения
+          <Handshake className="h-4 w-4" /> Взаимный интерес
           {matches.length > 0 && (
             <span className="ml-0.5 rounded-full bg-spark-500/30 px-1.5 text-[11px] font-bold">{matches.length}</span>
           )}
@@ -120,7 +120,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
 
       {toast && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-2.5 text-sm text-emerald-200">
-          <Heart className="h-4 w-4 shrink-0" /> {toast}
+          <Handshake className="h-4 w-4 shrink-0" /> {toast}
         </div>
       )}
 
@@ -338,11 +338,11 @@ function CardsView({
           className="flex h-16 w-16 items-center justify-center rounded-full bg-spark-500 text-white shadow-xl transition-all hover:scale-110 disabled:opacity-50"
           title="Хочу тренироваться вместе"
         >
-          {acting ? <Loader2 className="h-6 w-6 animate-spin" /> : <Heart className="h-7 w-7" fill="currentColor" />}
+          {acting ? <Loader2 className="h-6 w-6 animate-spin" /> : <Handshake className="h-7 w-7" />}
         </button>
       </div>
       <p className="mt-3 text-center text-xs text-white/40">
-        <Heart className="mr-1 inline h-3 w-3 text-spark-300" /> Хочу тренироваться вместе
+        <Handshake className="mr-1 inline h-3 w-3 text-spark-300" /> Хочу тренироваться вместе
         <span className="mx-2">·</span>
         <X className="mr-1 inline h-3 w-3" /> Пропустить
       </p>
@@ -378,10 +378,10 @@ function MatchesView({
       )}
       {!error && matches.length === 0 && (
         <div className="mt-8 rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
-          <Heart className="mx-auto h-10 w-10 text-white/25" />
-          <p className="mt-3 font-display text-lg font-bold">Пока нет совпадений</p>
+          <Handshake className="mx-auto h-10 w-10 text-white/25" />
+          <p className="mt-3 font-display text-lg font-bold">Пока нет взаимных партнёров</p>
           <p className="mt-1 text-sm text-white/55">
-            Отмечай «Хочу общаться» в карточках — когда оба выразят желание, вы появитесь здесь.
+            Отмечай «Хочу тренироваться вместе». Когда интерес будет взаимным, вы сможете начать общение.
           </p>
         </div>
       )}
@@ -443,11 +443,11 @@ function MatchToast({ card, onChat, onClose }: { card: MatchCard; onChat: () => 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-spark-500">
-          <Heart className="h-8 w-8 text-white" fill="currentColor" />
+          <Handshake className="h-8 w-8 text-white" />
         </div>
-        <p className="mt-4 font-display text-xl font-extrabold">Это совпадение!</p>
+        <p className="mt-4 font-display text-xl font-extrabold">Есть взаимный интерес!</p>
         <p className="mt-1 text-sm text-white/65">
-          Ты и <span className="font-semibold text-spark-300">{card.nickname}</span> хотите общаться.
+          Вы с <span className="font-semibold text-spark-300">{card.nickname}</span> хотите заниматься спортом вместе.
         </p>
         <div className="mt-5 flex gap-2">
           <button onClick={onClose} className="flex-1 rounded-full border border-white/15 py-2.5 text-sm text-white/70">
