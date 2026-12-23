@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getPasswordValidationError } from '@/lib/passwordRules.js';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import SparkMark from '@/components/SparkMark';
@@ -15,12 +16,9 @@ export default function ResetPasswordScreen() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (password.length < 8) {
-      setError('Пароль должен быть не короче 8 символов');
-      return;
-    }
-    if (password !== confirm) {
-      setError('Пароли не совпадают');
+    const passwordError = getPasswordValidationError(password, confirm);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
     setLoading(true);
