@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
-  Plus, RefreshCw, ShieldCheck, Users, XCircle,
+  Plus, RefreshCw, Users, XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { LAUNCH_CITY, SPORT_CATEGORIES } from '@/lib/types';
