@@ -139,10 +139,10 @@ BEGIN
      OR v_area ~* '(улица|ул\.?|дом|д\.|квартира|кв\.|подъезд|корпус|https?://|t\.me|@)' THEN
     RAISE EXCEPTION 'В поле района укажи только район или метро, без адреса и контактов';
   END IF;
-  IF v_venue ~* '(улица|ул\\.?|дом|д\\.|квартира|кв\\.|подъезд|корпус|https?://|t\\.me|@)'
-     OR v_organizer ~* '(https?://|t\\.me|@)'
-     OR v_description ~* '(https?://|t\\.me/|telegram|@)'
-     OR v_description ~ '(\\+?[0-9][0-9 ()-]{8,}[0-9])' THEN
+  IF v_venue ~* '(улиц|ул |дом|д |квартир|кв |подъезд|корпус|https?://|t.me|@)'
+     OR v_organizer ~* '(https?://|t.me|@)'
+     OR v_description ~* '(https?://|t.me/|telegram|@)'
+     OR char_length(regexp_replace(v_description, '[^0-9]', '', 'g')) >= 9 THEN
     RAISE EXCEPTION 'Не добавляй точный адрес, телефон или личные контакты в публичные поля';
   END IF;
   IF p_capacity IS NULL OR p_capacity NOT BETWEEN 2 AND 30 THEN
