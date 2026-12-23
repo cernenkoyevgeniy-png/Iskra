@@ -31,7 +31,7 @@ export default function Hero() {
 
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/70">
             Сообщество для школьников, где легко найти друзей по интересам
-            и безопасно переписываться.
+            и самим управлять приватностью общения.
           </p>
 
           <div className="mt-9 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
