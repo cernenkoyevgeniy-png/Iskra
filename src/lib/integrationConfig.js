@@ -47,11 +47,19 @@ export function getIntegrationConfig(env = {}) {
     };
   }
 
-  if (parsedUrl.protocol !== 'https:' || parsedUrl.hostname !== ISKRA_TEST_ALLOWED_HOST) {
+  if (parsedUrl.protocol !== 'https:') {
     return {
       enabled: true,
       valid: false,
-      error: `Integration tests are restricted to https://${ISKRA_TEST_ALLOWED_HOST}.`,
+      error: 'ISKRA_TEST_SUPABASE_URL must use HTTPS.',
+    };
+  }
+
+  if (parsedUrl.hostname !== ISKRA_TEST_ALLOWED_HOST) {
+    return {
+      enabled: true,
+      valid: false,
+      error: `Integration tests are restricted to ${ISKRA_TEST_ALLOWED_HOST}.`,
     };
   }
 
