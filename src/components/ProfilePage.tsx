@@ -7,7 +7,7 @@ import {
 import AvatarEditor from '@/components/AvatarEditor';
 import { INTEREST_CATEGORIES } from '@/lib/types';
 import {
-  Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, School, Lock, Heart, MessageCircle,
+  Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, Lock, Heart, MessageCircle,
   Trash2, ShieldAlert,
 } from 'lucide-react';
 import Avatar from './Avatar';
@@ -227,7 +227,7 @@ export default function ProfilePage() {
         </label>
 
         <div>
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-white/55">Интересы</span>
+          <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-white/55">Виды спорта и интересы</span>
           <div className="flex flex-wrap gap-2">
             {INTEREST_CATEGORIES.map((c) => {
               const on = interests.includes(c.key);
@@ -263,7 +263,7 @@ export default function ProfilePage() {
         <label className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
           <span className="flex items-center gap-2 text-sm text-white/80">
             {hiddenMatch ? <EyeOff className="h-4 w-4 text-spark-300" /> : <Heart className="h-4 w-4 text-spark-300" />}
-            Не участвовать в Искра Match
+            Не показывать меня в подборе партнёров
           </span>
           <button
             onClick={() => setHiddenMatch((v) => !v)}
@@ -273,42 +273,13 @@ export default function ProfilePage() {
           </button>
         </label>
         <p className="-mt-2 text-[11px] text-white/40">
-          Включи, чтобы твои карточки не появлялись у других в Искра Match.
+          Включи, чтобы твой профиль не попадал в подбор спортивных партнёров.
         </p>
 
-        {/* Школа и класс */}
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-          <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/55">
-            <School className="h-3.5 w-3.5 text-spark-300" /> Школа и класс
-          </span>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <input
-              value={school}
-              onChange={(e) => setSchool(e.target.value)}
-              placeholder="Название школы"
-              className="flex-1 rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
-            />
-            <input
-              value={grade}
-              onChange={(e) => setGrade(e.target.value)}
-              placeholder="Класс (напр. 7А)"
-              className="flex-1 rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
-            />
-          </div>
-          <label className="mt-3 flex items-center justify-between rounded-xl border border-white/10 bg-ink-900/40 px-3.5 py-2.5">
-            <span className="flex items-center gap-2 text-sm text-white/80">
-              {showSchool ? <Eye className="h-4 w-4 text-spark-300" /> : <Lock className="h-4 w-4 text-white/50" />}
-              Показывать школу и класс другим
-            </span>
-            <button
-              onClick={() => setShowSchool((v) => !v)}
-              className={`relative h-6 w-11 rounded-full transition-colors ${showSchool ? 'bg-spark-500' : 'bg-white/15'}`}
-            >
-              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${showSchool ? 'translate-x-5' : ''}`} style={{ left: '2px' }} />
-            </button>
-          </label>
-          <p className="mt-2 text-[11px] text-white/40">
-            По умолчанию школа и класс скрыты. При включении эти сведения будут отображаться другим пользователям в профиле и карточках.
+          <span className="block text-xs font-semibold uppercase tracking-wider text-white/55">Спортивный профиль</span>
+          <p className="mt-2 text-sm leading-relaxed text-white/55">
+            Выбери виды спорта и интересы, которыми хочешь делиться с сообществом. Школа и класс не отображаются в спортивном профиле.
           </p>
         </div>
 
@@ -360,7 +331,7 @@ export default function ProfilePage() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-6 py-3 text-sm font-semibold text-white transition-transform hover:scale-105 disabled:opacity-70"
+          className="inline-flex items-center gap-2 rounded-full bg-spark-500 px-6 py-3 text-sm font-semibold text-white transition-transform hover:scale-105 disabled:opacity-70"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           Сохранить
