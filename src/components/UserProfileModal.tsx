@@ -6,7 +6,7 @@ import type { Profile } from '@/lib/types';
 import { REPORT_REASONS } from '@/lib/types';
 import Avatar from './Avatar';
 import {
-  X, MessageCircle, Heart, Ban, Flag, Check, Loader2, Lock, School, AlertCircle,
+  X, MessageCircle, Heart, Ban, Flag, Check, Loader2, Lock, AlertCircle,
 } from 'lucide-react';
 
 type Props = {
@@ -117,8 +117,6 @@ export default function UserProfileModal({
   const avatarUrl = profile?.avatar_url ?? (allowFallback ? fallback?.avatar_url : null) ?? null;
   const bio = profile?.bio ?? (allowFallback ? fallback?.bio : null) ?? '';
   const interests = profile?.interests ?? (allowFallback ? fallback?.interests : null) ?? [];
-  const school = profile?.school ?? (allowFallback ? fallback?.school : null) ?? null;
-  const grade = profile?.grade ?? (allowFallback ? fallback?.grade : null) ?? null;
   const createdAt = profile?.created_at ?? '';
 
   return (
@@ -159,12 +157,6 @@ export default function UserProfileModal({
           <>
             {bio && <p className="mt-4 text-sm text-white/75">{bio}</p>}
 
-            {(school || grade) && (
-              <div className="mt-3 flex items-center gap-1.5 text-xs text-white/60">
-                <School className="h-3.5 w-3.5 text-spark-300" />
-                {[school, grade].filter(Boolean).join(', ')}
-              </div>
-            )}
 
             {interests.length > 0 && (
               <div className="mt-4">
