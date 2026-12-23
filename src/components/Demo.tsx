@@ -12,10 +12,10 @@ export default function Demo() {
     setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
 
   const mockPeople = [
-    { nick: 'миша', interests: ['Волейбол', 'Фитнес'], match: 2 },
-    { nick: 'лена', interests: ['Бег', 'Йога'], match: 1 },
-    { nick: 'костя', interests: ['Футбол', 'Баскетбол'], match: 1 },
-    { nick: 'софия', interests: ['Теннис', 'Плавание'], match: 1 },
+    { nick: 'миша', interests: ['volleyball', 'fitness'], match: 2 },
+    { nick: 'лена', interests: ['running', 'yoga'], match: 1 },
+    { nick: 'костя', interests: ['football', 'basketball'], match: 1 },
+    { nick: 'софия', interests: ['tennis', 'swimming'], match: 1 },
   ];
 
   const filtered = mockPeople.filter(
@@ -124,7 +124,7 @@ export default function Demo() {
                               key={i}
                               className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70"
                             >
-                              #{i}
+                              #{INTEREST_CATEGORIES.find((category) => category.key === i)?.label ?? i}
                             </span>
                           ))}
                         </div>
@@ -146,7 +146,7 @@ export default function Demo() {
                   </button>
                   <button
                     onClick={() => setStep(2)}
-                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-105"
+                    className="inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-105"
                   >
                     Дальше
                   </button>
@@ -174,7 +174,7 @@ export default function Demo() {
                     <div className="max-w-[80%] rounded-2xl rounded-tl-sm bg-white/10 px-3.5 py-2.5 text-sm text-white">
                       Привет! Вижу, ты тоже играешь в волейбол. Ищешь команду?
                     </div>
-                    <div className="ml-auto max-w-[80%] rounded-2xl rounded-tr-sm bg-gradient-to-br from-spark-500 to-rose-500 px-3.5 py-2.5 text-sm text-white">
+                    <div className="ml-auto max-w-[80%] rounded-2xl rounded-tr-sm bg-spark-500 px-3.5 py-2.5 text-sm text-white">
                       Да! Давай соберёмся на тренировку.
                     </div>
                   </div>
@@ -189,7 +189,7 @@ export default function Demo() {
                   <a
                     href="#join"
                     onClick={() => { setStep(0); setPicked([]); setQuery(''); }}
-                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-105"
+                    className="inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-105"
                   >
                     <X className="hidden h-3 w-3" /> Попробовать
                   </a>
