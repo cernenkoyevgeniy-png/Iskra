@@ -268,7 +268,7 @@ export default function ProfilePage() {
         <label className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
           <span className="flex items-center gap-2 text-sm text-white/80">
             {hidden ? <EyeOff className="h-4 w-4 text-spark-300" /> : <Eye className="h-4 w-4 text-spark-300" />}
-            Скрыть из поиска
+            {hidden ? 'Профиль скрыт из поиска' : 'Твой профиль виден спортсменам'}
           </span>
           <button
             onClick={() => setHidden((v) => !v)}

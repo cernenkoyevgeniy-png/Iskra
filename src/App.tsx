@@ -20,6 +20,7 @@ import AuthScreen from '@/components/AuthScreen';
 import ResetPasswordScreen from '@/components/ResetPasswordScreen';
 import AppNav, { type Tab } from '@/components/AppNav';
 import PeoplePage from '@/components/PeoplePage';
+import HomePage from '@/components/HomePage';
 import MatchPage from '@/components/MatchPage';
 import ChatsPage from '@/components/ChatsPage';
 import GroupsPage from '@/components/GroupsPage';
@@ -104,6 +105,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
         }
       }} isModerator={isModerator} newReportsCount={newReportCount} />
       <main className="app-shell-main">
+        {tab === 'home' && <HomePage onNavigate={setTab} />}
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
         {tab === 'people' && <PeoplePage onOpenChat={openChat} />}
         {tab === 'chats' && (
@@ -173,7 +175,7 @@ function Gate() {
     );
   }
 
-  return <AppShell isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'people'} />;
+  return <AppShell isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'home'} />;
 }
 
 export default function App() {
