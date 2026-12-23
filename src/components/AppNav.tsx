@@ -1,4 +1,4 @@
-import { Users, MessageCircle, User, Heart, ShieldCheck } from 'lucide-react';
+import { Users, MessageCircle, User, ShieldCheck } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
 
 export type Tab = 'match' | 'people' | 'chats' | 'profile' | 'moderation';
@@ -6,11 +6,11 @@ export type Tab = 'match' | 'people' | 'chats' | 'profile' | 'moderation';
 export default function AppNav({
   tab, onChange, isModerator = false,
 }: { tab: Tab; onChange: (t: Tab) => void; isModerator?: boolean }) {
-  // Чаты — главный раздел мессенджера; знакомства и поиск людей остаются рядом.
+  // Чаты — главный раздел мессенджера; поиск друзей и людей по интересам рядом.
   const items: { key: Tab; label: string; icon: typeof Users }[] = [
     { key: 'chats', label: 'Чаты', icon: MessageCircle },
     { key: 'people', label: 'Люди', icon: Users },
-    { key: 'match', label: 'Знакомства', icon: Heart },
+    { key: 'match', label: 'Друзья', icon: Users },
     { key: 'profile', label: 'Профиль', icon: User },
     ...(isModerator ? [{ key: 'moderation' as Tab, label: 'Модерация', icon: ShieldCheck }] : []),
   ];
