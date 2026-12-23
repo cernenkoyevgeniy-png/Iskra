@@ -197,7 +197,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
+    <div className="iskra-page mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <h1 className="font-display text-2xl font-extrabold tracking-tight">Мой профиль</h1>
 
       <div className="mt-6 flex items-center gap-4">
