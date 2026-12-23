@@ -271,10 +271,13 @@ export default function ProfilePage() {
             {hidden ? 'Профиль скрыт из поиска' : 'Твой профиль виден спортсменам'}
           </span>
           <button
+            type="button"
+            aria-label={hidden ? 'Показать профиль в поиске' : 'Скрыть профиль из поиска'}
+            aria-pressed={!hidden}
             onClick={() => setHidden((v) => !v)}
-            className={`relative h-6 w-11 rounded-full transition-colors ${hidden ? 'bg-spark-500' : 'bg-white/15'}`}
+            className={`relative h-6 w-11 rounded-full transition-colors ${hidden ? 'bg-white/15' : 'bg-spark-500'}`}
           >
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${hidden ? 'translate-x-5' : ''}`} style={{ left: '2px' }} />
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${hidden ? '' : 'translate-x-5'}`} style={{ left: '2px' }} />
           </button>
         </label>
 
@@ -285,7 +288,7 @@ export default function ProfilePage() {
           </span>
           <button
             onClick={() => setHiddenMatch((v) => !v)}
-            className={`relative h-6 w-11 rounded-full transition-colors ${hiddenMatch ? 'bg-spark-500' : 'bg-white/15'}`}
+            className={`relative h-6 w-11 rounded-full transition-colors ${hiddenMatch ? 'bg-white/15' : 'bg-spark-500'}`}
           >
             <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${hiddenMatch ? 'translate-x-5' : ''}`} style={{ left: '2px' }} />
           </button>
