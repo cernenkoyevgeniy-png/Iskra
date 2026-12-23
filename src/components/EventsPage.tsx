@@ -109,10 +109,13 @@ function SubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => void; on
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    const start = new Date(toIso(startsAt));
-    const end = new Date(toIso(endsAt));
-    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
-      setError('Укажи корректные дату и время.');
+    let start: Date;
+    let end: Date;
+    try {
+      start = new Date(toIso(startsAt));
+      end = new Date(toIso(endsAt));
+    } catch {
+      setError('Укажи корректные дату и время по Москве.');
       return;
     }
     if (start.getTime() < Date.now() + 12 * 60 * 60 * 1000) {
