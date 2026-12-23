@@ -56,8 +56,8 @@ export default function Footer() {
             © {new Date().getFullYear()} ISKRA SPORT. Найди свою команду.
           </p>
           <div className="flex items-center gap-2 text-xs text-white/45">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            Все системы работают
+            <span className="h-1.5 w-1.5 rounded-full bg-spark-500" />
+            Готовимся к запуску
           </div>
         </div>
       </div>
