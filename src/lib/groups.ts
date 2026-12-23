@@ -1,18 +1,20 @@
 import { normalizeMessageBody } from '@/lib/messageRules.js';
 import { supabase } from '@/lib/supabase';
-import type { Group, GroupMember, GroupMessage } from '@/lib/types';
+import { LAUNCH_CITY, type Group, type GroupMember, type GroupMessage } from '@/lib/types';
 
 export async function listMyGroups(): Promise<(Group & { member_count: number })[]> {
-  const { data, error } = await supabase.rpc('list_my_groups');
+  const { data, error } = await supabase.rpc('list_sport_communities');
   if (error) throw error;
   return (data ?? []) as (Group & { member_count: number })[];
 }
 
-export async function createGroup(name: string, description: string, isPublic: boolean): Promise<Group> {
-  const { data, error } = await supabase.rpc('create_group', {
+export async function createGroup(name: string, description: string, isPublic: boolean, sportKey: string, city = LAUNCH_CITY): Promise<Group> {
+  const { data, error } = await supabase.rpc('create_sport_community', {
     p_name: name.trim(),
     p_description: description.trim(),
     p_is_public: isPublic,
+    p_sport_key: sportKey,
+    p_city: city,
   });
   if (error) throw error;
   if (!data) throw new Error('Не удалось создать группу');
@@ -38,12 +40,16 @@ export type PublicGroup = {
   created_at: string;
   member_count: number;
   is_member: boolean;
+  city: string;
+  sport_key: string;
 };
 
-export async function searchPublicGroups(query: string, limit = 20): Promise<PublicGroup[]> {
-  const { data, error } = await supabase.rpc('search_public_groups', {
+export async function searchPublicGroups(query: string, limit = 20, city = LAUNCH_CITY, sportKey?: string): Promise<PublicGroup[]> {
+  const { data, error } = await supabase.rpc('search_sport_communities', {
     p_query: query.trim(),
     p_limit: limit,
+    p_city: city,
+    p_sport_key: sportKey ?? null,
   });
   if (error) throw error;
   return (data ?? []) as PublicGroup[];
