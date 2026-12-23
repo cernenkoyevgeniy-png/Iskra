@@ -19,7 +19,7 @@ export default function AppNav({
   return (
     <>
       <header className="sticky top-0 z-40 hidden border-b border-white/10 bg-ink-950/90 backdrop-blur-md md:block">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <div className="flex items-center gap-2">
             <SparkMark className="h-7 w-7" />
             <span className="font-display text-lg font-extrabold tracking-tight">ISKRA <span className="text-spark-500">SPORT</span></span>
@@ -47,7 +47,7 @@ export default function AppNav({
         </div>
       </header>
       <nav aria-label="Основная навигация" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-950/96 backdrop-blur-md md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="mx-auto flex max-w-2xl items-center justify-around px-1 py-1.5">
+        <div className="mx-auto flex max-w-2xl items-center justify-around gap-1 px-2 py-2">
           {items.map((it) => (
             <button
               key={it.key}
@@ -55,7 +55,7 @@ export default function AppNav({
               aria-current={tab === it.key ? 'page' : undefined}
               aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : undefined}
               onClick={() => onChange(it.key)}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-2 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === it.key ? 'text-spark-500' : 'text-white/55'}`}
+              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-2.5 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === it.key ? 'text-spark-500' : 'text-white/55'}`}
             >
               <span className="relative">
                 <it.icon className={`h-5 w-5 ${tab === it.key ? 'scale-110' : ''} transition-transform`} aria-hidden="true" />
