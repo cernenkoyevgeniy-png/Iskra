@@ -26,20 +26,29 @@ function sportLabel(key: string) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Moscow',
     weekday: 'short', day: 'numeric', month: 'long',
     hour: '2-digit', minute: '2-digit',
   }).format(new Date(value));
 }
 
+function moscowLocalInput(date: Date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Moscow',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return get('year') + '-' + get('month') + '-' + get('day') + 'T' + get('hour') + ':' + get('minute');
+}
+
 function minLocalDateTime() {
-  const date = new Date(Date.now() + 12 * 60 * 60 * 1000);
-  date.setMinutes(0, 0, 0);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
+  return moscowLocalInput(new Date(Date.now() + 13 * 60 * 60 * 1000));
 }
 
 function toIso(value: string) {
-  const parsed = new Date(value);
+  // The form is explicitly labelled MSK; Moscow currently uses UTC+03:00.
+  const parsed = new Date(value + ':00+03:00');
   if (!Number.isFinite(parsed.getTime())) throw new Error('Проверь дату и время.');
   return parsed.toISOString();
 }
@@ -62,7 +71,7 @@ function EventCard({
       <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/65">{event.description}</p>
       <div className="mt-4 space-y-2 text-sm text-white/75">
         <p className="flex items-start gap-2"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-spark-400" />{formatDate(event.starts_at)}</p>
-        <p className="flex items-start gap-2"><Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />До {new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date(event.ends_at))}</p>
+        <p className="flex items-start gap-2"><Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />До {new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' }).format(new Date(event.ends_at))}</p>
         <p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-white/45" /><span>{event.venue_name} · {event.venue_area}</span></p>
         <p className="flex items-start gap-2"><Users className="mt-0.5 h-4 w-4 shrink-0 text-white/45" /><span>{event.organizer_name}</span></p>
       </div>
@@ -100,8 +109,8 @@ function SubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => void; on
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    const start = new Date(startsAt);
-    const end = new Date(endsAt);
+    const start = new Date(toIso(startsAt));
+    const end = new Date(toIso(endsAt));
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) {
       setError('Укажи корректные дату и время.');
       return;
@@ -152,10 +161,10 @@ function SubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => void; on
             {SPORT_CATEGORIES.map((sport) => <option key={sport.key} value={sport.key}>{sport.label}</option>)}
           </select>
         </label>
-        <label className={labelClass}>Начало
+        <label className={labelClass}>Начало (МСК)
           <input required type="datetime-local" min={minLocalDateTime()} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={fieldClass} />
         </label>
-        <label className={labelClass}>Окончание
+        <label className={labelClass}>Окончание (МСК)
           <input required type="datetime-local" min={startsAt || minLocalDateTime()} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className={fieldClass} />
         </label>
         <label className={labelClass + ' sm:col-span-2'}>Описание
