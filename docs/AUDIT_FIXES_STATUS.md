@@ -213,3 +213,41 @@ Connected test organization `doyxzesuigjksqlxnmol` имеет план `free`. S
 - Последний видимый READY Preview на Vercel был собран на SHA `af254bb51cd4fe61b8567f0ce9b1796802b80064`, то есть не на актуальном `d03b02e`. Новую сборку по текущему SHA в этом цикле не удалось подтвердить.
 
 **Production и main не изменялись.** Интеграционный тестовый проект не получил новых постоянных пользователей или строк от транзакционного теста.
+
+## Итерация — двухаккаунтный контур, приватность и восстановление пароля, 23 декабря 2026
+
+Рабочая ветка: iskra/audit-fixes. Актуальный кодовый commit: 973b28835875de768b60de0c9ff1c5af6240c53b.
+
+### Новые автоматические проверки
+
+- Добавлен fail-closed конфиг интеграционных тестов: при включённом opt-in отсутствие секрета, одинаковые email, неверный hostname или не-HTTPS приводят к явной ошибке; значения секретов не выводятся.
+- Двухаккаунтный набор расширен проверкой приватности профиля/поиска, запретом прямого SELECT/UPDATE школьных полей, запретом прямого чтения consent table и запретом старого RPC школьного поиска.
+- Добавлены сценарии Realtime: group message INSERT от B должен быть получен A; DM INSERT от A должен быть получен B.
+- Добавлена проверка правильного FK для roster группы: group_members_profile_id_fkey.
+- Добавлена проверка read receipt: отправитель не может ставить read_at, получатель может.
+- Регистрация и восстановление пароля используют общий passwordRules.js; добавлены unit-тесты длины пароля и подтверждения совпадения.
+- CI 51437753985 — SUCCESS на SHA 973b28835875de768b60de0c9ff1c5af6240c53b: Unit tests, TypeScript, ESLint, production dependency audit, production build.
+- Job staging-integration пропущен, поскольку opt-in variable и тестовые secrets для двух disposable аккаунтов не настроены. Следовательно, новый двухаккаунтный сценарий ещё не исполнен через реальные Supabase-сессии.
+
+### Проверки тестовой Supabase
+
+- direct_messages и group_messages включены в supabase_realtime.
+- Под ролью authenticated с тестовым JWT subject подтверждено: профильный RPC скрывает school/grade/show_school; search_profiles возвращает 0 строк с заполненными school/grade; прямой SELECT/UPDATE школьных колонок запрещён; старый search_by_school не исполняется.
+- У роли authenticated нет прав SELECT/INSERT/UPDATE на private.personal_data_consents, private.community_rule_acceptances и private.user_activity_rate_limits; у anon также нет прямых прав.
+- Транзакционный тест auth triggers: каждый из трёх неверных consent versions отклоняется отдельно; корректные версии создают профиль, community acceptance и personal data consent; trigger профиля обнуляет школу/класс при INSERT. Транзакция полностью откатилась.
+- После rollback количество записей осталось неизменным: 7 auth users, 7 profiles, 2 community acceptances, 2 personal-data consents.
+
+### Legacy consent — новый release blocker
+
+В тестовой базе 7 аккаунтов. Два аккаунта, созданные 21.12.2026, имеют обе записи согласий. Пять аккаунтов от 12–13.12.2026 не имеют одной или обеих записей; это аккаунты, созданные до consent migrations 044/045 (версии 20261213220420 и 20261213221937). Автоматически проставлять им согласие нельзя. До публичного использования эти аккаунты нужно либо провести через реальный повторный opt-in после юридического утверждения документов, либо списать как disposable тестовые учётные записи в контролируемой процедуре.
+
+### Email и recovery
+
+- В UI-логике регистрации и восстановления используется общая проверка пароля; unit-тесты проходят.
+- Фактическая отправка OTP, подтверждение email и recovery link не проверены: disposable mailbox/secrets не подключены. В доступных логах за последние 24 часа не найдено signup/confirmation/recovery-событий; отсутствие событий не доказывает работоспособность SMTP.
+
+### Preview и release state
+
+- Последний видимый READY Vercel Preview на ветке — SHA af254bb51cd4fe61b8567f0ce9b1796802b80064; он старее актуального 973b288.
+- Текущий кодовый commit прошёл GitHub CI, но готовый Preview с этим commit не найден.
+- main и production не изменялись. Публичный запуск по-прежнему заблокирован: нужны реальные двухаккаунтные E2E, SMTP/OTP/recovery, юридически утверждённые согласия и решение по пяти legacy test accounts.
