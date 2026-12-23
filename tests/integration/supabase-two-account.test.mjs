@@ -106,6 +106,28 @@ test('Supabase two-account integration: groups, DMs, realtime, privacy and block
     assert.equal(profileB.data?.school ?? null, null, 'Profile RPC must not return school data');
     assert.equal(profileB.data?.grade ?? null, null, 'Profile RPC must not return grade data');
     assert.equal(profileB.data?.show_school ?? false, false, 'School visibility must stay disabled');
+
+    const rawSchoolRead = await accountA
+      .from('profiles')
+      .select('school,grade,show_school')
+      .eq('id', userB.id)
+      .maybeSingle();
+    assert.ok(rawSchoolRead.error, 'Authenticated clients must not SELECT school fields directly');
+
+    const schoolWriteAttempt = await accountB
+      .from('profiles')
+      .update({ school: 'privacy-test-value', grade: 'privacy-test-value', show_school: true })
+      .eq('id', userB.id);
+    assert.ok(schoolWriteAttempt.error, 'Authenticated clients must not write school fields');
+
+    const privateConsentRead = await accountA
+      .schema('private')
+      .from('personal_data_consents')
+      .select('user_id')
+      .eq('user_id', userB.id)
+      .maybeSingle();
+    assert.ok(privateConsentRead.error, 'Consent records must not be directly readable by authenticated clients');
+
     originalDmPrivacy = profileB.data?.dm_privacy ?? 'all';
     originalHiddenFromMatch = profileB.data?.hidden_from_match ?? false;
 
