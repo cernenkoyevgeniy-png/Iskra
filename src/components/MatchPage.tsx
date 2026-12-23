@@ -25,7 +25,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
   const [matchesError, setMatchesError] = useState<string | null>(null);
   const [matchPartner, setMatchPartner] = useState<MatchCard | null>(null);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
-  const [profileFallback, setProfileFallback] = useState<Partial<{ nickname: string; avatar_url: string | null; bio: string; interests: string[]; school: string | null; grade: string | null }> | undefined>(undefined);
+  const [profileFallback, setProfileFallback] = useState<Partial<{ nickname: string; avatar_url: string | null; bio: string; interests: string[]; city: string | null; school: string | null; grade: string | null }> | undefined>(undefined);
 
   const loadCards = async () => {
     setLoading(true);
