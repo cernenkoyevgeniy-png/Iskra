@@ -1,9 +1,8 @@
-name: Deploy Iskra preview to GitHub Pages
+name: Optional GitHub Pages publish (manual only)
 
+# Vercel Git integration creates the active branch preview automatically.
+# Keep Pages available for an explicit manual run once repository Pages is configured.
 on:
-  push:
-    branches:
-      - iskra/audit-fixes
   workflow_dispatch:
 
 permissions:
