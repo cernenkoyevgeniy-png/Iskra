@@ -5,7 +5,7 @@ import { INTEREST_CATEGORIES } from '@/lib/types';
 import { useAuth } from '@/lib/authContext';
 import {
   Search, MessageCircle, Info, AlertCircle, Loader2,
-  Sparkles, School,
+  Sparkles,
 } from 'lucide-react';
 import Avatar from './Avatar';
 import UserProfileModal from './UserProfileModal';
@@ -75,14 +75,14 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-6">
       <h1 className="font-display text-2xl font-extrabold tracking-tight">Люди</h1>
-      <p className="mt-1 text-sm text-white/55">Найди друзей по интересам</p>
+      <p className="mt-1 text-sm text-white/55">Находи спортсменов и единомышленников</p>
 
       {/* Вкладки */}
       <div className="mt-5 inline-flex rounded-full border border-white/10 bg-ink-900/60 p-1">
         <button
           onClick={() => setTab('recommended')}
           className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-            tab === 'recommended' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
+            tab === 'recommended' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
           }`}
         >
           <Sparkles className="h-4 w-4" /> Рекомендации
@@ -90,7 +90,7 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
         <button
           onClick={() => setTab('search')}
           className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-            tab === 'search' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
+            tab === 'search' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
           }`}
         >
           <Search className="h-4 w-4" /> Поиск
@@ -133,7 +133,7 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
           <button
             onClick={runSearch}
             disabled={loading}
-            className="mt-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2 text-sm font-semibold text-white transition-transform hover:scale-105 disabled:cursor-wait disabled:opacity-60"
+            className="mt-3 inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-2 text-sm font-semibold text-white transition-transform hover:scale-105 disabled:cursor-wait disabled:opacity-60"
           >
             <Search className="h-4 w-4" /> Найти
           </button>
@@ -145,8 +145,8 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
         <div className="mt-5 mb-2 flex items-center gap-2 text-sm text-white/55">
           <Sparkles className="h-4 w-4 text-spark-300" />
           {profile && profile.interests.length > 0
-            ? 'Подобрано по твоим интересам'
-            : 'Укажи интересы в профиле — и здесь появятся рекомендации'}
+            ? 'Подобрано по выбранным видам спорта'
+            : 'Выбери виды спорта в профиле — и здесь появятся рекомендации'}
         </div>
       )}
 
@@ -180,7 +180,7 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
             </p>
             <p className="mt-1 text-xs text-white/40">
               {tab === 'recommended'
-                ? 'Заполни интересы в профиле, чтобы получить рекомендации'
+                ? 'Выбери виды спорта в профиле, чтобы получить рекомендации'
                 : 'Попробуй изменить запрос или фильтры'}
             </p>
           </div>
@@ -199,12 +199,6 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
                 <button onClick={() => openProfile(p)} className="min-w-0 flex-1 text-left">
                   <p className="truncate font-display text-base font-bold text-white">{p.nickname}</p>
                   {p.bio && <p className="truncate text-xs text-white/55">{p.bio}</p>}
-                  {(p.school || p.grade) && (
-                    <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-white/45">
-                      <School className="h-3 w-3" />
-                      {[p.school, p.grade].filter(Boolean).join(', ')}
-                    </p>
-                  )}
                 </button>
               </div>
               {p.interests.length > 0 && (
@@ -227,7 +221,7 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => onOpenChat(p.id)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-4 py-2 text-xs font-semibold text-white transition-transform hover:scale-105"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-spark-500 px-4 py-2 text-xs font-semibold text-white transition-transform hover:scale-105"
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> Написать
                 </button>
