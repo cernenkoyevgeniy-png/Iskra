@@ -1,4 +1,4 @@
-import { Search, MessageCircle, ShieldCheck, Users, Bell, Heart } from 'lucide-react';
+import { Search, MessageCircle, ShieldCheck, Users, Bell } from 'lucide-react';
 
 const features = [
   {
@@ -37,7 +37,7 @@ const features = [
     iconColor: 'text-ember-400',
   },
   {
-    icon: Heart,
+    icon: Users,
     title: 'Дружба, а не лайки',
     desc: 'Здесь нет гонки за охватами. Главная метрика — живое общение и тёплые диалоги.',
     accent: 'from-rose-500/30 to-spark-500/0',
