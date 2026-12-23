@@ -73,7 +73,7 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
   const list = tab === 'recommended' ? recommended : results;
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-8 sm:px-6">
+    <div className="iskra-page mx-auto max-w-5xl px-5 py-8 sm:px-6">
       <h1 className="font-display text-2xl font-extrabold tracking-tight">Спортсмены</h1>
       <p className="mt-1 text-sm text-white/55">Находи спортсменов и единомышленников</p>
       <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-spark-500/25 bg-spark-500/10 px-3 py-1.5 text-xs font-semibold text-spark-200"><MapPin className="h-3.5 w-3.5" /> Поиск в {profile?.city?.trim() || LAUNCH_CITY}</p>
