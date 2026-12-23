@@ -7,11 +7,11 @@ import {
   listMyInvitations, acceptInvitation, declineInvitation, type GroupInvitation,
 } from '@/lib/groups';
 import { searchProfiles } from '@/lib/profiles';
-import { SPORT_CATEGORIES, type Group, type GroupMessage, type Profile } from '@/lib/types';
+import { LAUNCH_CITY, SPORT_CATEGORIES, type Group, type GroupMessage, type Profile } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import {
   Send, ArrowLeft, Loader2, AlertCircle, Users, Plus, X, Search, Crown,
-  UserMinus, Shield, LogOut, Check, Globe, Lock, UserPlus, Mail,
+  UserMinus, Shield, LogOut, Check, Globe, Lock, UserPlus, Mail, MapPin,
 } from 'lucide-react';
 import Avatar from './Avatar';
 
@@ -29,6 +29,8 @@ function getErrorMessage(error: unknown, fallback: string): string {
 type View = 'my' | 'discover' | 'invites';
 
 export default function GroupsPage({ onBack }: { onBack: () => void }) {
+  const { profile } = useAuth();
+  const launchCity = profile?.city?.trim() || LAUNCH_CITY;
   const [view, setView] = useState<View>('my');
   const [groups, setGroups] = useState<(Group & { member_count: number })[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,9 +97,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
     setSavingGroup(true);
     setErr(null);
     try {
-      const sportLabel = SPORT_CATEGORIES.find((item) => item.key === sportKey)?.label ?? 'Спорт';
-      const communityName = `${sportLabel} · ${groupName}`.slice(0, 100);
-      const createdGroup = await createGroup(communityName, desc, isPublic);
+      const createdGroup = await createGroup(groupName, desc, isPublic, sportKey, launchCity);
       setName('');
       setSportKey('volleyball');
       setDesc('');
@@ -159,6 +159,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
             placeholder="Название сообщества"
             className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
+          <p className="mt-2 inline-flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />Город сообщества: {launchCity}</p>
           <label className="mt-3 block">
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Вид спорта</span>
             <select
@@ -283,6 +284,8 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
                   )}
                 </div>
                 {g.description && <p className="truncate text-sm text-white/55">{g.description}</p>}
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-white/45"><MapPin className="h-3 w-3" />{SPORT_CATEGORIES.find((sport) => sport.key === g.sport_key)?.label ?? 'Спорт'} · {g.city || city}</p>
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-white/45"><MapPin className="h-3 w-3" />{SPORT_CATEGORIES.find((sport) => sport.key === g.sport_key)?.label ?? 'Спорт'} · {g.city || LAUNCH_CITY}</p>
               </div>
               <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/70">{g.member_count}</span>
             </button>
@@ -290,7 +293,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
         </div>
       )}
 
-      {view === 'discover' && <DiscoverView onJoined={load} />}
+      {view === 'discover' && <DiscoverView onJoined={load} city={launchCity} />}
 
       {view === 'invites' && (
         <InvitationsView
@@ -302,7 +305,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   );
 }
 
-function DiscoverView({ onJoined }: { onJoined: () => void }) {
+function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }) {
   const [query, setQuery] = useState('');
   const [sportFilter, setSportFilter] = useState('all');
   const [results, setResults] = useState<PublicGroup[]>([]);
@@ -312,16 +315,14 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
   const [searched, setSearched] = useState(false);
   const requestId = useRef(0);
   const selectedSport = SPORT_CATEGORIES.find((sport) => sport.key === sportFilter);
-  const visibleResults = selectedSport
-    ? results.filter((group) => group.name.startsWith(`${selectedSport.label} ·`))
-    : results;
+  const visibleResults = results;
 
   const search = useCallback(async () => {
     const currentRequest = ++requestId.current;
     setLoading(true);
     setErr(null);
     try {
-      const list = await searchPublicGroups(query, 30);
+      const list = await searchPublicGroups(query, 30, city, sportFilter === 'all' ? undefined : sportFilter);
       if (currentRequest === requestId.current) {
         setResults(list);
         setSearched(true);
@@ -333,7 +334,7 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
-  }, [query]);
+  }, [query, city, sportFilter]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void search(); }, 250);
@@ -382,6 +383,7 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
           ))}
         </select>
       </label>
+      <p className="mt-2 inline-flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />Публичные сообщества в городе: {city}</p>
 
       {err && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
@@ -394,7 +396,7 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
         {!loading && searched && visibleResults.length === 0 && (
           <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
             <Search className="mx-auto h-10 w-10 text-white/30" />
-            <p className="mt-3 text-sm text-white/55">{selectedSport ? `Пока нет сообществ по направлению «${selectedSport.label}»` : "Ничего не найдено"}</p>
+            <p className="mt-3 text-sm text-white/55">{selectedSport ? `Пока нет сообществ по направлению «${selectedSport?.label ?? "выбранному виду спорта"}»` : "Ничего не найдено"}</p>
             <p className="mt-1 text-xs text-white/40">Попробуй другой запрос или создай своё сообщество</p>
           </div>
         )}
