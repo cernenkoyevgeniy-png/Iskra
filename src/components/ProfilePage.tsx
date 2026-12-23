@@ -7,7 +7,7 @@ import {
 import AvatarEditor from '@/components/AvatarEditor';
 import { INTEREST_CATEGORIES } from '@/lib/types';
 import {
-  Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, Lock, Heart, MessageCircle,
+  Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, Heart, MessageCircle,
   Trash2, ShieldAlert,
 } from 'lucide-react';
 import Avatar from './Avatar';
