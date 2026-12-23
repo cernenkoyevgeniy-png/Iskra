@@ -264,8 +264,16 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
     setErr(null);
     try {
       const m = await sendDirectMessage(other.id, body);
-      setMessages((prev) => appendUniqueMessage(prev, m));
       setText('');
+      if (m) {
+        setMessages((prev) => appendUniqueMessage(prev, m));
+      } else {
+        try {
+          setMessages(await fetchDirectMessages(other.id));
+        } catch {
+          setErr('Сообщение отправлено, но историю не удалось обновить. Не отправляй его повторно; обнови чат.');
+        }
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Не удалось отправить');
     } finally {
