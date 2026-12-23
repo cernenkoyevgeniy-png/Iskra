@@ -193,3 +193,84 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* ISKRA SPORT — shared visual system */
+:root {
+  --iskra-bg: #101114;
+  --iskra-panel: #191a1e;
+  --iskra-panel-soft: #202228;
+  --iskra-orange: #ff6a00;
+  --iskra-muted: #a1a1aa;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 50% -18rem, rgba(255,106,0,.10), transparent 42rem),
+    var(--iskra-bg);
+}
+
+.app-shell-main {
+  isolation: isolate;
+}
+
+.app-shell-main > * {
+  animation: iskra-page-in .24s ease-out both;
+}
+
+@keyframes iskra-page-in {
+  from { opacity: .72; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.iskra-desktop-nav {
+  box-shadow: 0 8px 30px rgba(0,0,0,.16);
+}
+
+.iskra-mobile-nav {
+  box-shadow: 0 -12px 32px rgba(0,0,0,.28);
+  border-color: rgba(255,255,255,.09);
+}
+
+.iskra-mobile-nav button[aria-current="page"] {
+  background: rgba(255,106,0,.11);
+  color: #ff8a3d;
+}
+
+.iskra-mobile-nav button[aria-current="page"] svg {
+  filter: drop-shadow(0 0 7px rgba(255,106,0,.28));
+}
+
+@media (max-width: 380px) {
+  .iskra-mobile-nav button {
+    font-size: 9px;
+  }
+  .iskra-mobile-nav button svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+::placeholder {
+  color: rgba(255,255,255,.32);
+  opacity: 1;
+}
+
+:where(input, textarea, select):focus {
+  border-color: rgba(255,106,0,.7) !important;
+  box-shadow: 0 0 0 3px rgba(255,106,0,.09);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell-main > * {
+    animation: none;
+  }
+}
