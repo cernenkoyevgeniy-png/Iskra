@@ -139,6 +139,12 @@ BEGIN
      OR v_area ~* '(улица|ул\.?|дом|д\.|квартира|кв\.|подъезд|корпус|https?://|t\.me|@)' THEN
     RAISE EXCEPTION 'В поле района укажи только район или метро, без адреса и контактов';
   END IF;
+  IF v_venue ~* '(улица|ул\\.?|дом|д\\.|квартира|кв\\.|подъезд|корпус|https?://|t\\.me|@)'
+     OR v_organizer ~* '(https?://|t\\.me|@)'
+     OR v_description ~* '(https?://|t\\.me/|telegram|@)'
+     OR v_description ~ '(\\+?[0-9][0-9 ()-]{8,}[0-9])' THEN
+    RAISE EXCEPTION 'Не добавляй точный адрес, телефон или личные контакты в публичные поля';
+  END IF;
   IF p_capacity IS NULL OR p_capacity NOT BETWEEN 2 AND 30 THEN
     RAISE EXCEPTION 'Лимит мест должен быть от 2 до 30';
   END IF;
@@ -522,6 +528,7 @@ DECLARE
   me uuid := auth.uid();
   v_old_status text;
   v_starts_at timestamptz;
+  v_created_by uuid;
   v_note text := NULLIF(btrim(p_note), '');
 BEGIN
   IF me IS NULL THEN
@@ -545,14 +552,17 @@ BEGIN
     RAISE EXCEPTION 'Перед одобрением проверь площадку и ответственного взрослого';
   END IF;
 
-  SELECT e.status, e.starts_at
-  INTO v_old_status, v_starts_at
+  SELECT e.status, e.starts_at, e.created_by
+  INTO v_old_status, v_starts_at, v_created_by
   FROM public.events e
   WHERE e.id = p_event_id
   FOR UPDATE;
 
   IF NOT FOUND OR v_old_status <> 'pending' THEN
     RAISE EXCEPTION 'Заявка не найдена или уже рассмотрена';
+  END IF;
+  IF v_created_by = me THEN
+    RAISE EXCEPTION 'Нельзя одобрить собственную заявку';
   END IF;
   IF p_decision = 'approved' AND v_starts_at <= now() + interval '12 hours' THEN
     RAISE EXCEPTION 'Слишком мало времени для безопасной проверки мероприятия';
