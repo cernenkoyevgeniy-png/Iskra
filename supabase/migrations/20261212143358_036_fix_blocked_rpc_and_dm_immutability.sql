@@ -1,5 +1,5 @@
 -- Fix symmetric block enforcement in privileged RPCs and make sent DMs immutable.
--- Apply to isolated staging first; do not apply to production without separate approval.
+-- This migration is intended for the isolated audit/staging project first.
 
 CREATE OR REPLACE FUNCTION public.list_conversations()
 RETURNS TABLE (
@@ -171,7 +171,9 @@ BEGIN
       END IF;
     ELSIF NEW.body IS DISTINCT FROM OLD.body
        OR NEW.deleted_at IS DISTINCT FROM OLD.deleted_at THEN
-      IF NEW.deleted_at IS NULL OR NEW.body IS DISTINCT FROM '' THEN
+      IF OLD.deleted_at IS NOT NULL
+         OR NEW.deleted_at IS NULL
+         OR NEW.body IS DISTINCT FROM '' THEN
         RAISE EXCEPTION 'Отправитель может только один раз удалить сообщение';
       END IF;
     END IF;
@@ -182,6 +184,3 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-
--- Trigger functions are invoked by the trigger, not exposed as callable RPCs.
-REVOKE EXECUTE ON FUNCTION public.enforce_dm_update_rules() FROM PUBLIC, anon, authenticated;

@@ -1,6 +1,3 @@
--- Prevent the client from writing school and grade identifiers.
--- A trigger also clears legacy values whenever a profile row changes.
--- Historical values are not bulk-deleted; they are cleared on the next profile write.
 
 CREATE OR REPLACE FUNCTION private.clear_profile_school_fields()
 RETURNS trigger

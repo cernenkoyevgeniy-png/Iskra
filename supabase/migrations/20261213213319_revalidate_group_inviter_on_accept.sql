@@ -1,6 +1,3 @@
--- Refuse invitation acceptance if the original inviter is no longer
--- an administrator of the invited group. This also invalidates any invitation
--- that may have been modified before the stricter column permissions were set.
 CREATE OR REPLACE FUNCTION public.accept_group_invitation(p_invitation_id uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -11,9 +8,7 @@ DECLARE
   me uuid := auth.uid();
   v_inv record;
 BEGIN
-  IF me IS NULL THEN
-    RAISE EXCEPTION 'Не авторизован';
-  END IF;
+  IF me IS NULL THEN RAISE EXCEPTION 'Не авторизован'; END IF;
 
   SELECT *
   INTO v_inv
@@ -23,9 +18,7 @@ BEGIN
     AND status = 'pending'
   FOR UPDATE;
 
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Приглашение не найдено';
-  END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Приглашение не найдено'; END IF;
 
   IF NOT EXISTS (
     SELECT 1

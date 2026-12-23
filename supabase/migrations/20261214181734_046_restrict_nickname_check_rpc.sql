@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.check_nickname_available(text) FROM PUBLIC, anon, authenticated;

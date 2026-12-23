@@ -1,7 +1,3 @@
--- Iskra privacy hardening.
--- School and grade are no longer returned by profile, people-search, recommendations,
--- or Match RPCs. The legacy school-search RPC is disabled for client roles.
--- Existing stored values are not bulk-deleted by this migration.
 
 CREATE OR REPLACE FUNCTION private.iskra_rpc_get_profile_visible(target_id uuid)
 RETURNS jsonb

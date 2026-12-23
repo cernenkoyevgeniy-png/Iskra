@@ -1,6 +1,3 @@
--- Require explicit acceptance of the current Community Rules for every new Auth user.
--- The server records the accepted version and database timestamp in the private schema.
-
 create table if not exists private.community_rule_acceptances (
   user_id uuid primary key references auth.users(id) on delete cascade,
   rules_version text not null,
