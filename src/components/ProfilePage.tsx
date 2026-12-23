@@ -5,7 +5,7 @@ import {
   type BlockedUserSummary, type MyReportSummary,
 } from '@/lib/profiles';
 import AvatarEditor from '@/components/AvatarEditor';
-import { INTEREST_CATEGORIES } from '@/lib/types';
+import { INTEREST_CATEGORIES, LAUNCH_CITY } from '@/lib/types';
 import {
   Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, Handshake, MessageCircle,
   Trash2, ShieldAlert,
@@ -18,6 +18,7 @@ export default function ProfilePage() {
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [avatar, setAvatar] = useState(profile?.avatar_url ?? '');
   const [interests, setInterests] = useState<string[]>(profile?.interests ?? []);
+  const [city, setCity] = useState(profile?.city ?? LAUNCH_CITY);
   const [hidden, setHidden] = useState(profile?.hidden_from_search ?? false);
   const [hiddenMatch, setHiddenMatch] = useState(profile?.hidden_from_match ?? false);
   const [school, setSchool] = useState(profile?.school ?? '');
@@ -47,6 +48,7 @@ export default function ProfilePage() {
     setBio(profile.bio);
     setAvatar(profile.avatar_url ?? '');
     setInterests(profile.interests);
+    setCity(profile.city?.trim() || LAUNCH_CITY);
     setHidden(profile.hidden_from_search);
     setHiddenMatch(profile.hidden_from_match);
     setSchool(profile.school ?? '');
@@ -111,6 +113,10 @@ export default function ProfilePage() {
       setMsg({ kind: 'err', text: 'Никнейм должен содержать от 3 до 24 символов' });
       return;
     }
+    if (!city.trim() || city.trim().length > 64) {
+      setMsg({ kind: 'err', text: 'Укажи название города длиной до 64 символов' });
+      return;
+    }
     if (!/^[a-zA-Z0-9_а-яА-ЯёЁ.-]+$/.test(normalizedNickname)) {
       setMsg({ kind: 'err', text: 'В никнейме допустимы буквы, цифры, _, . и -' });
       return;
@@ -122,6 +128,7 @@ export default function ProfilePage() {
         bio: bio.trim(),
         avatar_url: avatar.trim() || null,
         interests,
+        city: city.trim(),
         hidden_from_search: hidden,
         hidden_from_match: hiddenMatch,
         school: school.trim() || null,
@@ -213,6 +220,18 @@ export default function ProfilePage() {
 
       <div className="mt-8 space-y-5 rounded-3xl border border-white/10 bg-ink-900/50 p-6">
         <Field label="Никнейм" value={nickname} onChange={setNickname} />
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Город</span>
+          <input
+            value={city}
+            onChange={(event) => setCity(event.target.value)}
+            maxLength={64}
+            autoComplete="address-level2"
+            placeholder={LAUNCH_CITY}
+            className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
+          />
+          <span className="mt-1 block text-[11px] text-white/40">Для подбора спортсменов и сообществ. Указывай только город, не адрес и не точное местоположение.</span>
+        </label>
         <label className="block">
           <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">О себе</span>
           <textarea
