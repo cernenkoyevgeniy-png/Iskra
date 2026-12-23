@@ -284,7 +284,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
                   )}
                 </div>
                 {g.description && <p className="truncate text-sm text-white/55">{g.description}</p>}
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-white/45"><MapPin className="h-3 w-3" />{SPORT_CATEGORIES.find((sport) => sport.key === g.sport_key)?.label ?? 'Спорт'} · {g.city || launchCity}</p>
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-white/45"><MapPin className="h-3 w-3" />{SPORT_CATEGORIES.find((sport) => sport.key === g.sport_key)?.label ?? 'Спорт'} · {g.city || 'Город не указан'}</p>
                 
               </div>
               <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/70">{g.member_count}</span>
