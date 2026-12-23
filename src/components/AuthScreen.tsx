@@ -143,7 +143,7 @@ export default function AuthScreen() {
         if (data.user.identities?.length === 0) {
           setInfo('Не удалось начать подтверждение для этого адреса. Попробуй войти или восстановить пароль.');
           setMode('signin');
-          setAcceptedRules(false);
+          resetSignupConsents();
           return;
         }
         setInfo('Аккаунт создан. Введи код из письма, чтобы подтвердить email.');
