@@ -5,6 +5,7 @@ import {
   deleteDirectMessage, type ConversationRow,
 } from '@/lib/messages';
 import { getProfile } from '@/lib/profiles';
+import { appendUniqueMessage } from '@/lib/realtimeMessages.js';
 import type { DirectMessage, Profile } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import {
@@ -204,12 +205,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         (payload) => {
           const m = payload.new as DirectMessage;
           if (m.sender_id === other.id) {
-            setMessages((prev) => {
-              if (prev.some((x) => x.id === m.id)) return prev;
-              const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.recipient_id === m.recipient_id && x.created_at <= m.created_at);
-              if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? m : x);
-              return [...prev, m];
-            });
+            setMessages((prev) => appendUniqueMessage(prev, m));
             void markConversationRead(other.id).catch((error: unknown) => {
               setErr(error instanceof Error ? error.message : 'Не удалось отметить сообщения прочитанными.');
             });
@@ -227,12 +223,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         (payload) => {
           const m = payload.new as DirectMessage;
           if (m.recipient_id === other.id) {
-            setMessages((prev) => {
-              if (prev.some((x) => x.id === m.id)) return prev;
-              const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.recipient_id === m.recipient_id && x.created_at <= m.created_at);
-              if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? m : x);
-              return [...prev, m];
-            });
+            setMessages((prev) => appendUniqueMessage(prev, m));
           }
         },
       )
@@ -273,10 +264,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
     setErr(null);
     try {
       const m = await sendDirectMessage(other.id, body);
-      setMessages((prev) => {
-        if (prev.some((x) => x.id === m.id)) return prev;
-        return [...prev, m];
-      });
+      setMessages((prev) => appendUniqueMessage(prev, m));
       setText('');
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Не удалось отправить');
