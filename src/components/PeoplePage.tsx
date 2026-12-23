@@ -64,7 +64,7 @@ export default function PeoplePage({ onOpenChat }: { onOpenChat: (userId: string
     setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
 
   const openProfile = (p: Profile) => {
-    setProfileFallback({ nickname: p.nickname, avatar_url: p.avatar_url, bio: p.bio, interests: p.interests, school: p.school, grade: p.grade, created_at: p.created_at });
+    setProfileFallback({ nickname: p.nickname, avatar_url: p.avatar_url, bio: p.bio, interests: p.interests, created_at: p.created_at });
     setProfileUserId(p.id);
   };
 
