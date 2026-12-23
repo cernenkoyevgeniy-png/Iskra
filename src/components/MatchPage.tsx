@@ -342,7 +342,7 @@ function CardsView({
         </button>
       </div>
       <p className="mt-3 text-center text-xs text-white/40">
-        <Heart className="mr-1 inline h-3 w-3 text-spark-300" /> Хочу общаться
+        <Heart className="mr-1 inline h-3 w-3 text-spark-300" /> Хочу тренироваться вместе
         <span className="mx-2">·</span>
         <X className="mr-1 inline h-3 w-3" /> Пропустить
       </p>
