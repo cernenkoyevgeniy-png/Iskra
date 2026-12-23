@@ -157,6 +157,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Название сообщества"
+            maxLength={100}
             className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
           <p className="mt-2 inline-flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />Город сообщества: {launchCity}</p>
@@ -176,6 +177,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
             rows={2}
+            maxLength={500}
             placeholder="Описание (необязательно)"
             className="mt-3 w-full resize-none rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
