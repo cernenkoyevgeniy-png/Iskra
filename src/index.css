@@ -274,3 +274,105 @@ img {
     animation: none;
   }
 }
+
+
+/* ISKRA SPORT internal workspace */
+.iskra-page {
+  --page-card: #191a1e;
+  --page-card-hover: #202228;
+  padding-top: clamp(1.25rem, 3vw, 2.5rem);
+  padding-bottom: clamp(2rem, 5vw, 3.5rem);
+}
+
+.iskra-page h1 {
+  font-size: clamp(1.65rem, 3.5vw, 2.15rem);
+  line-height: 1.08;
+  letter-spacing: -.045em;
+  font-weight: 900;
+}
+
+.iskra-page h1 + p {
+  margin-top: .55rem;
+  color: #a1a1aa;
+  line-height: 1.6;
+}
+
+.iskra-page article,
+.iskra-page form,
+.iskra-page > section,
+.iskra-page .rounded-3xl.border,
+.iskra-page .rounded-2xl.border {
+  border-color: rgba(255,255,255,.085);
+  box-shadow: 0 14px 40px rgba(0,0,0,.14);
+}
+
+.iskra-page article {
+  background: linear-gradient(145deg, rgba(32,34,40,.96), rgba(23,24,28,.98));
+  transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+
+.iskra-page article:hover {
+  border-color: rgba(255,106,0,.34);
+  box-shadow: 0 18px 42px rgba(0,0,0,.24), 0 0 0 1px rgba(255,106,0,.04);
+}
+
+.iskra-page input,
+.iskra-page textarea,
+.iskra-page select {
+  border-radius: 14px;
+  background-color: #111216;
+  border-color: rgba(255,255,255,.12);
+  color: #fff;
+  min-height: 44px;
+}
+
+.iskra-page textarea {
+  min-height: 92px;
+}
+
+.iskra-page button {
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+
+.iskra-page button:active:not(:disabled) {
+  transform: scale(.98);
+}
+
+.iskra-page button[class*="bg-spark-500"] {
+  box-shadow: 0 8px 24px rgba(255,106,0,.16);
+}
+
+.iskra-page button[class*="rounded-full"][class*="border-white"] {
+  border-color: rgba(255,255,255,.14);
+  background-color: rgba(255,255,255,.035);
+}
+
+.iskra-page [role="alert"] {
+  border-radius: 16px;
+}
+
+.iskra-page .text-white\/55,
+.iskra-page .text-white\/50 {
+  color: #a1a1aa;
+}
+
+.iskra-page .border-white\/10 {
+  border-color: rgba(255,255,255,.09);
+}
+
+@media (min-width: 768px) {
+  .iskra-page {
+    padding-top: 2.5rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .iskra-page {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .iskra-page article,
+  .iskra-page form {
+    border-radius: 1.35rem;
+  }
+}
