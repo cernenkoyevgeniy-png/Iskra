@@ -209,6 +209,16 @@ test('Supabase two-account integration: groups, DMs, realtime, privacy and block
     ensureNoError(membership.error, 'Read accepted group membership');
     assert.ok(membership.data, 'Invitee must become a group member after accepting');
 
+    const memberRoster = await accountA
+      .from('group_members')
+      .select('group_id, user_id, is_admin, joined_at, profiles!group_members_profile_id_fkey(nickname, avatar_url)')
+      .eq('group_id', groupId)
+      .order('joined_at', { ascending: true });
+    ensureNoError(memberRoster.error, 'Load group member profiles through the profile foreign key');
+    const joinedProfile = (memberRoster.data ?? []).find((member) => member.user_id === userB.id);
+    assert.ok(joinedProfile, 'Group member roster must include Account B');
+    assert.equal(joinedProfile.profiles?.nickname, profileB.data.nickname);
+
     const groupRealtime = subscribeToInsert(
       accountA,
       'group_messages',
@@ -244,6 +254,20 @@ test('Supabase two-account integration: groups, DMs, realtime, privacy and block
     const receivedDm = await dmRealtime.waitForEvent();
     assert.equal(receivedDm.id, dm.data.id, 'Account B must receive the DM through Realtime');
     assert.equal(receivedDm.body, 'integration direct message');
+
+    const senderCannotMarkOwnMessageRead = await accountA
+      .from('direct_messages')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', dm.data.id);
+    assert.ok(senderCannotMarkOwnMessageRead.error, 'Only the recipient may mark a DM as read');
+
+    const markAsRead = await accountB
+      .from('direct_messages')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', dm.data.id)
+      .eq('recipient_id', userB.id)
+      .is('read_at', null);
+    ensureNoError(markAsRead.error, 'Recipient may mark a DM as read');
 
     const editAttempt = await accountA
       .from('direct_messages')
