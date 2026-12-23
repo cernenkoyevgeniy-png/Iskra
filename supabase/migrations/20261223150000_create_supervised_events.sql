@@ -64,10 +64,14 @@ CREATE TABLE IF NOT EXISTS public.event_moderation_logs (
 -- A trusted adult operator must be assigned and verified by a database owner.
 CREATE TABLE IF NOT EXISTS private.event_safety_config (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton = true),
-  operator_user_id uuid,
+  operator_user_id uuid REFERENCES auth.users(id) ON DELETE RESTRICT,
   operator_verified boolean NOT NULL DEFAULT false,
   publishing_enabled boolean NOT NULL DEFAULT false,
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT event_safety_config_verified_operator_check
+    CHECK (NOT operator_verified OR operator_user_id IS NOT NULL),
+  CONSTRAINT event_safety_config_publication_check
+    CHECK (NOT publishing_enabled OR (operator_user_id IS NOT NULL AND operator_verified))
 );
 
 ALTER TABLE private.event_safety_config ENABLE ROW LEVEL SECURITY;

@@ -35,13 +35,31 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM private.event_safety_config
-    WHERE singleton = true
-      AND operator_user_id IS NULL
-      AND operator_verified = false
-      AND publishing_enabled = false
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'private'
+      AND table_name = 'event_safety_config'
+      AND column_name = 'operator_verified'
+      AND column_default = 'false'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'private'
+      AND table_name = 'event_safety_config'
+      AND column_name = 'publishing_enabled'
+      AND column_default = 'false'
   ) THEN
-    RAISE EXCEPTION 'Event publication must be disabled by default until an adult operator is verified';
+    RAISE EXCEPTION 'Adult-operator and publication gates must default to false';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = v_config
+      AND conname = 'event_safety_config_publication_check'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = v_config
+      AND conname = 'event_safety_config_verified_operator_check'
+  ) THEN
+    RAISE EXCEPTION 'The event safety config must enforce verified-operator constraints';
   END IF;
 
   IF has_table_privilege('authenticated', v_events, 'SELECT')
