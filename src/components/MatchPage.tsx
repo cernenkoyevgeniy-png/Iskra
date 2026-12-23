@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { getMatchCards, recordSwipe, listMyMatches, type MatchCard, type MyMatch } from '@/lib/match';
 import {
-  Loader2, AlertCircle, Heart, X, MessageCircle, Sparkles, School, Users, RotateCcw,
+  Loader2, AlertCircle, Heart, X, MessageCircle, Sparkles, Users, RotateCcw,
 } from 'lucide-react';
 import SparkMark from './SparkMark';
 import Avatar from './Avatar';
@@ -24,7 +24,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
   const [matchesError, setMatchesError] = useState<string | null>(null);
   const [matchPartner, setMatchPartner] = useState<MatchCard | null>(null);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
-  const [profileFallback, setProfileFallback] = useState<Partial<{ nickname: string; avatar_url: string | null; bio: string; interests: string[]; school: string | null; grade: string | null }> | undefined>(undefined);
+  const [profileFallback, setProfileFallback] = useState<Partial<{ nickname: string; avatar_url: string | null; bio: string; interests: string[] }> | undefined>(undefined);
 
   const loadCards = async () => {
     setLoading(true);
@@ -141,8 +141,6 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
               avatar_url: card.avatar_url,
               bio: card.bio,
               interests: card.interests,
-              school: card.school,
-              grade: card.grade,
             });
           }}
         />
@@ -265,15 +263,9 @@ function CardsView({
             onClick={() => onOpenProfile(current)}
             className="mt-2 inline-flex items-center gap-1 text-xs text-spark-300 transition-colors hover:text-spark-200"
           >
-            <School className="h-3 w-3" /> Смотреть профиль
+            <Users className="h-3 w-3" /> Смотреть профиль
           </button>
           {current.bio && <p className="mt-1 text-center text-sm text-white/65">{current.bio}</p>}
-          {(current.school || current.grade) && (
-            <p className="mt-1.5 flex items-center gap-1 text-xs text-white/45">
-              <School className="h-3 w-3" />
-              {[current.school, current.grade].filter(Boolean).join(', ')}
-            </p>
-          )}
 
           {/* Процент совпадения */}
           <div className="mt-4 w-full">
