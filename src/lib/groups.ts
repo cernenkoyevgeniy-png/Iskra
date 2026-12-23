@@ -162,7 +162,7 @@ export async function fetchGroupMessages(
   return ((data ?? []) as GroupMessage[]).reverse();
 }
 
-export async function sendGroupMessage(groupId: string, body: string): Promise<GroupMessage> {
+export async function sendGroupMessage(groupId: string, body: string): Promise<GroupMessage | null> {
   const trimmed = normalizeMessageBody(body);
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
@@ -172,10 +172,6 @@ export async function sendGroupMessage(groupId: string, body: string): Promise<G
     .select('*')
     .maybeSingle();
   if (error) throw error;
-  if (!data) {
-    // Never invent a database ID: follow-up actions and realtime reconciliation
-    // must use the actual row returned by Supabase.
-    throw new Error('Сообщение отправлено, но сервер не вернул его запись. Обнови чат перед повторной отправкой.');
-  }
-  return data as GroupMessage;
+  // A null result means the INSERT succeeded but PostgREST did not return the row.
+  return (data ?? null) as GroupMessage | null;
 }
