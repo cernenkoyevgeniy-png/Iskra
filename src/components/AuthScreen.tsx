@@ -162,8 +162,14 @@ export default function AuthScreen() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Произошла ошибка';
-      // Подсказка про занятый никнейм
-      if (msg.toLowerCase().includes('nickname') || msg.toLowerCase().includes('duplicate')) {
+      // Учитываем как явные ошибки уникальности, так и обобщённую ошибку Supabase Auth.
+      const lowerMessage = msg.toLowerCase();
+      if (
+        lowerMessage.includes('nickname')
+        || lowerMessage.includes('duplicate')
+        || lowerMessage.includes('database error saving new user')
+        || lowerMessage.includes('profiles_nickname_lower_key')
+      ) {
         setError('Этот никнейм уже занят. Придумай другой.');
       } else {
         setError(msg);
