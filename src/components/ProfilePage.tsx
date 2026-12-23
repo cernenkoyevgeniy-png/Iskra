@@ -7,7 +7,7 @@ import {
 import AvatarEditor from '@/components/AvatarEditor';
 import { INTEREST_CATEGORIES } from '@/lib/types';
 import {
-  Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, School, Lock, Heart, MessageCircle,
+  Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, Heart, MessageCircle,
   Trash2, ShieldAlert,
 } from 'lucide-react';
 import Avatar from './Avatar';
@@ -20,9 +20,6 @@ export default function ProfilePage() {
   const [interests, setInterests] = useState<string[]>(profile?.interests ?? []);
   const [hidden, setHidden] = useState(profile?.hidden_from_search ?? false);
   const [hiddenMatch, setHiddenMatch] = useState(profile?.hidden_from_match ?? false);
-  const [school, setSchool] = useState(profile?.school ?? '');
-  const [grade, setGrade] = useState(profile?.grade ?? '');
-  const [showSchool, setShowSchool] = useState(profile?.show_school ?? false);
   const [dmPrivacy, setDmPrivacy] = useState<'all' | 'matches' | 'none'>(profile?.dm_privacy ?? 'all');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -46,9 +43,6 @@ export default function ProfilePage() {
     setInterests(profile.interests);
     setHidden(profile.hidden_from_search);
     setHiddenMatch(profile.hidden_from_match);
-    setSchool(profile.school ?? '');
-    setGrade(profile.grade ?? '');
-    setShowSchool(profile.show_school);
     setDmPrivacy(profile.dm_privacy ?? 'all');
   }, [profile]);
 
@@ -106,9 +100,9 @@ export default function ProfilePage() {
         interests,
         hidden_from_search: hidden,
         hidden_from_match: hiddenMatch,
-        school: school.trim() || null,
-        grade: grade.trim() || null,
-        show_school: showSchool,
+        school: null,
+        grade: null,
+        show_school: false,
         dm_privacy: dmPrivacy,
       });
       await refreshProfile();
@@ -244,40 +238,15 @@ export default function ProfilePage() {
           Включи, чтобы твои карточки не появлялись у других в Искра Match.
         </p>
 
-        {/* Школа и класс */}
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-          <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/55">
-            <School className="h-3.5 w-3.5 text-spark-300" /> Школа и класс
-          </span>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <input
-              value={school}
-              onChange={(e) => setSchool(e.target.value)}
-              placeholder="Название школы"
-              className="flex-1 rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
-            />
-            <input
-              value={grade}
-              onChange={(e) => setGrade(e.target.value)}
-              placeholder="Класс (напр. 7А)"
-              className="flex-1 rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
-            />
+        <div className="flex items-start gap-3 rounded-xl border border-emerald-400/15 bg-emerald-400/[0.04] p-4">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+          <div>
+            <p className="text-sm font-semibold text-white/85">Личные сведения остаются личными</p>
+            <p className="mt-1 text-xs leading-5 text-white/55">
+              Не указывай здесь школу, класс, домашний адрес или геолокацию. Искра подбирает людей по интересам, а не по месту учёбы.
+              При следующем сохранении профиля ранее сохранённые школа и класс будут очищены.
+            </p>
           </div>
-          <label className="mt-3 flex items-center justify-between rounded-xl border border-white/10 bg-ink-900/40 px-3.5 py-2.5">
-            <span className="flex items-center gap-2 text-sm text-white/80">
-              {showSchool ? <Eye className="h-4 w-4 text-spark-300" /> : <Lock className="h-4 w-4 text-white/50" />}
-              Показывать школу и класс другим
-            </span>
-            <button
-              onClick={() => setShowSchool((v) => !v)}
-              className={`relative h-6 w-11 rounded-full transition-colors ${showSchool ? 'bg-spark-500' : 'bg-white/15'}`}
-            >
-              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${showSchool ? 'translate-x-5' : ''}`} style={{ left: '2px' }} />
-            </button>
-          </label>
-          <p className="mt-2 text-[11px] text-white/40">
-            Пока выключено — школу и класс видишь только ты. Включи, чтобы тебя могли найти одноклассники.
-          </p>
         </div>
 
         {/* Настройки приватности сообщений */}
