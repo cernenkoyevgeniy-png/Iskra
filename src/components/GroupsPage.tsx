@@ -130,7 +130,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
         </div>
         <button
           onClick={() => setCreating((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-105"
+          className="inline-flex items-center gap-1.5 rounded-full bg-spark-500 px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-105"
         >
           <Plus className="h-4 w-4" /> Создать
         </button>
@@ -214,7 +214,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           </div>
           <div className="mt-3 flex gap-2">
             <button onClick={() => setCreating(false)} className="flex-1 rounded-full border border-white/15 py-2.5 text-sm text-white/70">Отмена</button>
-            <button onClick={handleCreate} disabled={savingGroup || !name.trim()} className="flex-1 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{savingGroup ? 'Создаём…' : 'Создать'}</button>
+            <button onClick={handleCreate} disabled={savingGroup || !name.trim()} className="flex-1 rounded-full bg-spark-500 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{savingGroup ? 'Создаём…' : 'Создать'}</button>
           </div>
         </div>
       )}
@@ -225,7 +225,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           <button
             onClick={() => setView('my')}
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-              view === 'my' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
+              view === 'my' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
             }`}
           >
             <Users className="h-4 w-4" /> Мои сообщества
@@ -233,7 +233,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           <button
             onClick={() => setView('discover')}
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-              view === 'discover' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
+              view === 'discover' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
             }`}
           >
             <Search className="h-4 w-4" /> Поиск
@@ -242,7 +242,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
             <button
               onClick={() => setView('invites')}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-                view === 'invites' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
+                view === 'invites' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
               }`}
             >
               <Mail className="h-4 w-4" /> Приглашения
@@ -403,7 +403,7 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
               <button
                 onClick={() => handleJoin(g.id)}
                 disabled={joining === g.id}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-4 py-2 text-xs font-semibold text-white transition-transform hover:scale-105 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-full bg-spark-500 px-4 py-2 text-xs font-semibold text-white transition-transform hover:scale-105 disabled:opacity-50"
               >
                 {joining === g.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
                 Вступить
@@ -682,13 +682,13 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }}
             rows={1}
-            placeholder="Сообщение в сообщество..."
+            placeholder="Сообщение в чат сообщества..."
             className="max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
           <button
             onClick={handleSend}
             disabled={sending || !text.trim()}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-spark-500 to-rose-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-spark-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
           >
             {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
           </button>
@@ -788,13 +788,13 @@ function MembersPanel({
           <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10"><X className="h-5 w-5" /></button>
         </div>
         {isAdmin && (
-          <button onClick={onInvite} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2.5 text-sm font-semibold text-white">
+          <button onClick={onInvite} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-spark-500 px-5 py-2.5 text-sm font-semibold text-white">
             <Plus className="h-4 w-4" /> Пригласить
           </button>
         )}
         {group.is_public && (
           <p className="mt-3 text-[11px] text-white/40">
-            Публичное сообщество: любой может найти её в поиске и вступить сам. Приглашение нужно только для частных групп.
+            Публичное сообщество: его может найти любой пользователь и вступить самостоятельно. Приглашение нужно только для частных групп.
           </p>
         )}
         {actionError && (
@@ -998,7 +998,7 @@ function InvitationsView({
           <button
             onClick={() => handleAccept(inv.id)}
             disabled={busy === inv.id}
-            className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full bg-spark-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
             {busy === inv.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             Принять
