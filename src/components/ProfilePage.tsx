@@ -7,7 +7,7 @@ import {
 import AvatarEditor from '@/components/AvatarEditor';
 import { INTEREST_CATEGORIES } from '@/lib/types';
 import {
-  Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, Heart, MessageCircle,
+  Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, Handshake, MessageCircle,
   Trash2, ShieldAlert,
 } from 'lucide-react';
 import Avatar from './Avatar';
@@ -262,7 +262,7 @@ export default function ProfilePage() {
 
         <label className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
           <span className="flex items-center gap-2 text-sm text-white/80">
-            {hiddenMatch ? <EyeOff className="h-4 w-4 text-spark-300" /> : <Heart className="h-4 w-4 text-spark-300" />}
+            {hiddenMatch ? <EyeOff className="h-4 w-4 text-spark-300" /> : <Handshake className="h-4 w-4 text-spark-300" />}
             Не показывать меня в подборе партнёров
           </span>
           <button
