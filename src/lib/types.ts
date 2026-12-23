@@ -59,24 +59,6 @@ export type Report = {
   created_at: string;
 };
 
-export const INTEREST_CATEGORIES: { key: string; label: string }[] = [
-  ...SPORT_CATEGORIES,
-  { key: 'спорт', label: 'Спорт' },
-  { key: 'игры', label: 'Игры' },
-  { key: 'программирование', label: 'Программирование' },
-  { key: 'музыка', label: 'Музыка' },
-  { key: 'аниме', label: 'Аниме' },
-  { key: 'волонтёрство', label: 'Волонтёрство' },
-  { key: 'наука', label: 'Наука' },
-  { key: 'книги', label: 'Книги' },
-  { key: 'кино', label: 'Кино' },
-  { key: 'рисование', label: 'Рисование' },
-  { key: 'танцы', label: 'Танцы' },
-  { key: 'фотография', label: 'Фотография' },
-  { key: 'языки', label: 'Языки' },
-  { key: 'путешествия', label: 'Путешествия' },
-];
-
 export const SPORT_CATEGORIES: { key: string; label: string }[] = [
   { key: 'volleyball', label: 'Волейбол' },
   { key: 'football', label: 'Футбол' },
@@ -107,6 +89,24 @@ export const SPORT_CATEGORIES: { key: string; label: string }[] = [
   { key: 'yoga', label: 'Йога' },
   { key: 'crossfit', label: 'Кроссфит' },
   { key: 'multisport', label: 'Мультиспорт' },
+];
+
+export const INTEREST_CATEGORIES: { key: string; label: string }[] = [
+  ...SPORT_CATEGORIES,
+  { key: 'спорт', label: 'Спорт' },
+  { key: 'игры', label: 'Игры' },
+  { key: 'программирование', label: 'Программирование' },
+  { key: 'музыка', label: 'Музыка' },
+  { key: 'аниме', label: 'Аниме' },
+  { key: 'волонтёрство', label: 'Волонтёрство' },
+  { key: 'наука', label: 'Наука' },
+  { key: 'книги', label: 'Книги' },
+  { key: 'кино', label: 'Кино' },
+  { key: 'рисование', label: 'Рисование' },
+  { key: 'танцы', label: 'Танцы' },
+  { key: 'фотография', label: 'Фотография' },
+  { key: 'языки', label: 'Языки' },
+  { key: 'путешествия', label: 'Путешествия' },
 ];
 
 export const REPORT_REASONS = [
