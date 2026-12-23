@@ -181,7 +181,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
                 id: c.other_user_id,
                 nickname: c.other_nickname,
                 avatar_url: c.other_avatar,
-                bio: '', interests: [], hidden_from_search: false, hidden_from_match: false,
+                bio: '', interests: [], city: null, hidden_from_search: false, hidden_from_match: false,
                 school: null, grade: null, show_school: false, dm_privacy: 'all',
                 created_at: '', updated_at: '',
               });
