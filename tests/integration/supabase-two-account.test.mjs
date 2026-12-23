@@ -144,9 +144,9 @@ test('Supabase two-account integration: groups, DMs, realtime, privacy and block
     assert.equal(publicProfile.show_school ?? false, false, 'Search RPC must keep school visibility disabled');
 
     const legacySchoolSearch = await accountA.rpc('search_by_school', {
-      p_school: 'not-a-real-school',
-      p_grade: '0',
-      p_limit: 10,
+      school_query: 'not-a-real-school',
+      grade_query: '0',
+      limit_count: 10,
     });
     assert.ok(legacySchoolSearch.error, 'Legacy school search RPC must not be callable by authenticated clients');
 
