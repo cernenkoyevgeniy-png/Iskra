@@ -28,11 +28,10 @@ export async function checkNicknameTaken(nickname: string): Promise<boolean> {
 
 export async function updateProfile(
   id: string,
-  patch: Partial<Pick<Profile, 'nickname' | 'avatar_url' | 'bio' | 'interests' | 'hidden_from_search' | 'hidden_from_match' | 'school' | 'grade' | 'show_school' | 'dm_privacy'>>,
+  patch: Partial<Pick<Profile, 'nickname' | 'avatar_url' | 'bio' | 'interests' | 'hidden_from_search' | 'hidden_from_match' | 'dm_privacy'>>,
 ) {
-  // Без .select(): RETURNING * запросил бы school/grade/show_school, на которые
-  // у authenticated нет SELECT-привилегии — весь UPDATE упал бы с 42501,
-  // и avatar_url не сохранялся бы. Обновлённый профиль грузится через RPC.
+  // Без .select(): RETURNING * запросил бы приватные поля профиля, на которые
+  // у authenticated нет SELECT-привилегии. Обновлённый профиль грузится через RPC.
   const { error } = await supabase
     .from('profiles')
     .update({ ...patch, updated_at: new Date().toISOString() })
@@ -162,24 +161,12 @@ export type RecommendedUser = {
   avatar_url: string | null;
   bio: string;
   interests: string[];
-  school: string | null;
-  grade: string | null;
   common_interests: number;
   recommended_reason: string[];
 };
 
 export async function listRecommended(limit = 20): Promise<RecommendedUser[]> {
   const { data, error } = await supabase.rpc('list_recommended', { limit_count: limit });
-  if (error) throw error;
-  return (data ?? []) as RecommendedUser[];
-}
-
-export async function searchBySchool(school: string, grade: string, limit = 50): Promise<RecommendedUser[]> {
-  const { data, error } = await supabase.rpc('search_by_school', {
-    school_query: school,
-    grade_query: grade,
-    limit_count: limit,
-  });
   if (error) throw error;
   return (data ?? []) as RecommendedUser[];
 }
