@@ -50,7 +50,6 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   // Direct /admin navigation is supported, while the moderator UI remains role-gated.
   const [tab, setTab] = useState<Tab>(initialTab);
   const [chatWith, setChatWith] = useState<string | null>(null);
-  const [showGroups, setShowGroups] = useState(false);
   const [newReportCount, setNewReportCount] = useState(0);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
@@ -91,7 +90,6 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   const openChat = (userId: string) => {
     setChatWith(userId);
     setTab('chats');
-    setShowGroups(false);
   };
 
   return (
@@ -103,19 +101,18 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
         } else if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
           window.history.replaceState(null, '', '/');
         }
-        if (nextTab !== 'chats') setShowGroups(false);
       }} isModerator={isModerator} newReportsCount={newReportCount} />
       <main className="app-shell-main">
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
         {tab === 'people' && <PeoplePage onOpenChat={openChat} />}
-        {tab === 'chats' && !showGroups && (
+        {tab === 'chats' && (
           <ChatsPage
             initialUserId={chatWith}
             onClearInitial={clearInitialChat}
-            onOpenGroups={() => setShowGroups(true)}
+            onOpenGroups={() => setTab('communities')}
           />
         )}
-        {tab === 'chats' && showGroups && <GroupsPage onBack={() => setShowGroups(false)} />}
+        {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
         {tab === 'profile' && <ProfilePage />}
         {tab === 'moderation' && isModerator && <ModerationPage />}
       </main>
@@ -174,7 +171,7 @@ function Gate() {
     );
   }
 
-  return <AppShell isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'chats'} />;
+  return <AppShell isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'people'} />;
 }
 
 export default function App() {
