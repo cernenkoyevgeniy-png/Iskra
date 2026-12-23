@@ -4,6 +4,7 @@ export type Profile = {
   avatar_url: string | null;
   bio: string;
   interests: string[];
+  city: string | null;
   hidden_from_search: boolean;
   hidden_from_match: boolean;
   school: string | null;
@@ -32,6 +33,8 @@ export type Group = {
   created_by: string;
   created_at: string;
   is_public: boolean;
+  city?: string | null;
+  sport_key?: string | null;
 };
 
 export type GroupMember = {
@@ -58,6 +61,8 @@ export type Report = {
   status: string;
   created_at: string;
 };
+
+export const LAUNCH_CITY = 'Москва';
 
 export const SPORT_CATEGORIES: { key: string; label: string }[] = [
   { key: 'volleyball', label: 'Волейбол' },
