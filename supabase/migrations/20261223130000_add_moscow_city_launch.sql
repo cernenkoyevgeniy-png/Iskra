@@ -186,7 +186,7 @@ BEGIN
       FROM public.profiles p
       WHERE p.id <> me
         AND p.hidden_from_search = false
-        AND COALESCE(NULLIF(btrim(p.city), ''), 'Москва') = v_city
+        AND lower(COALESCE(NULLIF(btrim(p.city), ''), 'Москва')) = lower(v_city)
         AND (nick_query IS NULL OR nick_query = '' OR p.nickname ILIKE '%' || nick_query || '%')
         AND (
           interest_filter IS NULL
