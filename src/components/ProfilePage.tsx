@@ -100,9 +100,6 @@ export default function ProfilePage() {
         interests,
         hidden_from_search: hidden,
         hidden_from_match: hiddenMatch,
-        school: null,
-        grade: null,
-        show_school: false,
         dm_privacy: dmPrivacy,
       });
       await refreshProfile();
