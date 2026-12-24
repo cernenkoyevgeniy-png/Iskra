@@ -55,7 +55,7 @@ test('removed comment image paths remain available for verified operator cleanup
   assert.match(moderationUi, /supabase\.storage[\s\S]*?remove\(\[report\.comment_image_path\]\)/);
   assert.match(moderationUi, /mark_match_comment_report_image_cleaned/);
   assert.match(moderationUi, /Очистить фото из хранилища/);
-  assert.match(matchesUi, /Повторить очистку фото/);
+  assert.match(matchesUi, /Очистить временные фото|Повторить очистку временного фото/);
   assert.match(matchesApi, /20 МБ на аккаунт/);
 });
 
