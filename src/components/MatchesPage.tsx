@@ -75,7 +75,7 @@ function MatchCard({
   busy: boolean;
   onToggle: (match: PublicMatch) => void;
   onCommentCountChange: (matchId: string, delta: number) => void;
-  onOrphanedPhotoAdded: (path: string) => void;
+  onOrphanedPhotoAdded: (path: string) => Promise<void>;
 }) {
   const { user } = useAuth();
   const full = match.registered_count >= match.capacity && !match.is_registered;
@@ -163,7 +163,7 @@ function MatchCard({
           try {
             await deleteMatchMediaObject(pathToClean);
           } catch {
-            onOrphanedPhotoAdded(pathToClean);
+            await onOrphanedPhotoAdded(pathToClean);
           }
         }
         throw cause;
@@ -194,7 +194,7 @@ function MatchCard({
           await deleteMatchMediaObject(photoPath);
         } catch {
           photoCleanupFailed = true;
-          onOrphanedPhotoAdded(photoPath);
+          await onOrphanedPhotoAdded(photoPath);
         }
       }
       await refreshComments();
@@ -381,7 +381,7 @@ function MatchSubmissionForm({
 }: {
   onSubmitted: (imageAttached: boolean) => void;
   onCancel: () => void;
-  onOrphanedPhotoAdded: (path: string) => void;
+  onOrphanedPhotoAdded: (path: string) => Promise<void>;
   onOrphanedPhotoResolved: (path: string) => void;
 }) {
   const { profile, user } = useAuth();
@@ -475,7 +475,7 @@ function MatchSubmissionForm({
           } catch (cause) {
             if (cause instanceof MatchMediaCleanupError) {
               setCoverCleanupPath(cause.path);
-              onOrphanedPhotoAdded(cause.path);
+              await onOrphanedPhotoAdded(cause.path);
               setPendingSubmissionCompletion(true);
               cleanupMustBeRetried = true;
               setError(cause.message);
@@ -684,8 +684,21 @@ export default function MatchesPage() {
     void refreshOrphanedPhotoPaths();
   }, [refreshOrphanedPhotoPaths]);
 
-  const addOrphanedPhotoPath = (path: string) => {
-    setOrphanedPhotoPaths((current) => current.includes(path) ? current : [...current, path]);
+  const addOrphanedPhotoPath = async (path: string) => {
+    try {
+      const eligiblePaths = await listMyOrphanedMatchMedia();
+      if (eligiblePaths.includes(path)) {
+        setOrphanedPhotoPaths((current) => current.includes(path) ? current : [...current, path]);
+        setOrphanedPhotoError(null);
+      } else {
+        setOrphanedPhotoError('Фото связано с жалобой или модерацией. Оно остаётся закрытым и будет очищено назначенным взрослым оператором.');
+      }
+    } catch (cause) {
+      // Preserve a local retry affordance when the recovery listing itself is
+      // temporarily unavailable; the Storage policy remains the final authority.
+      setOrphanedPhotoPaths((current) => current.includes(path) ? current : [...current, path]);
+      setOrphanedPhotoError(cause instanceof Error ? cause.message : 'Не удалось проверить статус временного фото.');
+    }
   };
 
   const removeOrphanedPhotoPath = (path: string) => {
