@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
-  MessageCircle, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users,
+  ImagePlus, MessageCircle, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users, X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { SPORT_CATEGORIES } from '@/lib/types';
+import { normalizeImageFile } from '@/lib/avatar';
+import MatchMediaImage from '@/components/MatchMediaImage';
 import type { EventSubmissionInput, EventStatus } from '@/lib/events';
 import { joinEvent, leaveEvent } from '@/lib/events';
 import {
   addMatchComment, deleteMatchComment, listMatchComments, listMatches,
-  listMyMatchSubmissions, submitMatch,
+  listMyMatchSubmissions, submitMatch, uploadMatchCoverImage, uploadMatchCommentImage,
+  deleteMatchMediaObject,
   type MatchComment, type MatchSubmission, type PublicMatch,
 } from '@/lib/matches';
 
@@ -72,12 +75,16 @@ function MatchCard({
   onToggle: (match: PublicMatch) => void;
   onCommentCountChange: (matchId: string, count: number) => void;
 }) {
+  const { user } = useAuth();
   const full = match.registered_count >= match.capacity && !match.is_registered;
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comments, setComments] = useState<MatchComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [commentImageBlob, setCommentImageBlob] = useState<Blob | null>(null);
+  const [commentImagePreview, setCommentImagePreview] = useState<string | null>(null);
+  const [commentImageError, setCommentImageError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
 
@@ -99,15 +106,32 @@ function MatchCard({
     if (commentsOpen) void refreshComments();
   }, [commentsOpen, refreshComments]);
 
+  useEffect(() => {
+    return () => { if (commentImagePreview) URL.revokeObjectURL(commentImagePreview); };
+  }, [commentImagePreview]);
+
   const sendComment = async (e: FormEvent) => {
     e.preventDefault();
     const body = draft.trim();
     if (!body || sending) return;
     setSending(true);
     setCommentsError(null);
+    let uploadedPath: string | null = null;
     try {
-      await addMatchComment(match.id, body);
+      if (commentImageBlob) {
+        if (!user?.id) throw new Error('Войди в аккаунт, чтобы прикрепить фото.');
+        uploadedPath = await uploadMatchCommentImage(user.id, match.id, commentImageBlob);
+      }
+      try {
+        await addMatchComment(match.id, body, uploadedPath);
+      } catch (cause) {
+        if (uploadedPath) await deleteMatchMediaObject(uploadedPath).catch(() => undefined);
+        throw cause;
+      }
       setDraft('');
+      setCommentImageBlob(null);
+      setCommentImagePreview(null);
+      setCommentImageError(null);
       await refreshComments();
     } catch (cause) {
       setCommentsError(cause instanceof Error ? cause.message : 'Не удалось отправить комментарий.');
@@ -132,6 +156,7 @@ function MatchCard({
 
   return (
     <article className="overflow-hidden rounded-3xl border border-white/10 bg-ink-900/70 shadow-xl shadow-black/10">
+      {match.image_path && <MatchMediaImage path={match.image_path} alt={match.title} className="aspect-[16/9] w-full bg-white/[0.03]" />}
       <div className="border-b border-white/10 bg-gradient-to-r from-spark-500/10 via-transparent to-transparent px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="rounded-full bg-spark-500/15 px-3 py-1 text-xs font-semibold text-spark-300">{sportLabel(match.sport_key)}</span>
@@ -190,8 +215,18 @@ function MatchCard({
                   </div>
                 </div>
                 <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-5 text-white/75">{comment.body}</p>
+                {comment.image_path && <MatchMediaImage path={comment.image_path} alt="Фото в комментарии" className="mt-3 aspect-[4/3] max-w-sm rounded-xl bg-white/[0.03]" />}
+                {comment.is_mine && comment.image_status === 'pending' && <p className="mt-2 text-[10px] text-amber-200/75">Фото ожидает проверки модератором</p>}
+                {comment.is_mine && comment.image_status === 'rejected' && <p className="mt-2 text-[10px] text-rose-200/75">Фото не прошло проверку</p>}
               </div>
             ))}
+            {commentImageError && <p role="alert" className="text-xs text-rose-200">{commentImageError}</p>}
+            {commentImagePreview && (
+              <div className="relative w-36 overflow-hidden rounded-xl border border-white/10">
+                <img src={commentImagePreview} alt="Предпросмотр фото комментария" className="aspect-square w-full object-cover" />
+                <button type="button" onClick={() => { setCommentImageBlob(null); setCommentImagePreview(null); }} aria-label="Убрать фото" className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white"><X className="h-3.5 w-3.5" /></button>
+              </div>
+            )}
             <form onSubmit={(e) => void sendComment(e)} className="flex items-end gap-2">
               <textarea
                 value={draft}
@@ -201,11 +236,28 @@ function MatchCard({
                 placeholder="Написать комментарий…"
                 className="min-h-11 flex-1 resize-y rounded-xl border border-white/10 bg-ink-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/30 focus:border-spark-500/60"
               />
+              <label className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:bg-white/5" title="Прикрепить фото">
+                <ImagePlus className="h-4 w-4" />
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  setCommentImageError(null);
+                  try {
+                    const { blob } = await normalizeImageFile(file);
+                    if (blob.size > 2 * 1024 * 1024) throw new Error('Фото слишком большое после обработки. Выбери другое.');
+                    setCommentImageBlob(blob);
+                    setCommentImagePreview(URL.createObjectURL(blob));
+                  } catch (cause) {
+                    setCommentImageError(cause instanceof Error ? cause.message : 'Не удалось обработать фото.');
+                  }
+                }} />
+              </label>
               <button type="submit" disabled={sending || !draft.trim()} aria-label="Отправить комментарий" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-spark-500 text-white transition hover:bg-orange-500 disabled:opacity-40">
                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               </button>
             </form>
-            <p className="text-[10px] leading-4 text-white/35">До 500 символов. Не публикуй адреса, номера телефонов, ссылки или личные контакты. Есть ограничение частоты комментариев.</p>
+            <p className="text-[10px] leading-4 text-white/35">Фото — до 2 МБ, JPEG после обработки. Фото комментариев сначала проверяются модератором; не добавляй личные данные и контакты.</p>
           </div>
         )}
       </div>
@@ -213,8 +265,8 @@ function MatchCard({
   );
 }
 
-function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => void; onCancel: () => void }) {
-  const { profile } = useAuth();
+function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAttached: boolean) => void; onCancel: () => void }) {
+  const { profile, user } = useAuth();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [sportKey, setSportKey] = useState('volleyball');
@@ -224,10 +276,17 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => voi
   const [venueName, setVenueName] = useState('');
   const [venueArea, setVenueArea] = useState('');
   const [capacity, setCapacity] = useState('12');
+  const [coverImageBlob, setCoverImageBlob] = useState<Blob | null>(null);
+  const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
+  const [coverImageError, setCoverImageError] = useState<string | null>(null);
   const [publicVenueConfirmed, setPublicVenueConfirmed] = useState(false);
   const [adultSupervisionConfirmed, setAdultSupervisionConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => { if (coverImagePreview) URL.revokeObjectURL(coverImagePreview); };
+  }, [coverImagePreview]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -266,8 +325,21 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => voi
 
     setSaving(true);
     try {
-      await submitMatch(input);
-      onSubmitted();
+      const matchId = await submitMatch(input);
+      let imageAttached = !coverImageBlob;
+      if (coverImageBlob) {
+        if (!user?.id) {
+          imageAttached = false;
+        } else {
+          try {
+            await uploadMatchCoverImage(user.id, matchId, coverImageBlob);
+            imageAttached = true;
+          } catch (cause) {
+            setError(cause instanceof Error ? 'Матч создан, но фото не загрузилось: ' + cause.message : 'Матч создан, но фото не удалось загрузить.');
+          }
+        }
+      }
+      onSubmitted(imageAttached);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось отправить матч на проверку.');
     } finally {
@@ -324,6 +396,39 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => voi
         </label>
       </div>
 
+      <div className="mt-5 rounded-2xl border border-white/10 bg-ink-950/50 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-white">Фото матча</p>
+            <p className="mt-1 text-xs text-white/45">Добавь изображение площадки или спортивного зала. До 2 МБ.</p>
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-white/75 hover:bg-white/5">
+            <ImagePlus className="h-4 w-4" /> Выбрать фото
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (!file) return;
+              setCoverImageError(null);
+              try {
+                const { blob } = await normalizeImageFile(file);
+                if (blob.size > 2 * 1024 * 1024) throw new Error('Фото слишком большое после обработки. Выбери другое.');
+                setCoverImageBlob(blob);
+                setCoverImagePreview(URL.createObjectURL(blob));
+              } catch (cause) {
+                setCoverImageError(cause instanceof Error ? cause.message : 'Не удалось обработать фото.');
+              }
+            }} />
+          </label>
+        </div>
+        {coverImageError && <p role="alert" className="mt-3 text-xs text-rose-200">{coverImageError}</p>}
+        {coverImagePreview && (
+          <div className="relative mt-3 max-w-sm overflow-hidden rounded-xl border border-white/10">
+            <img src={coverImagePreview} alt="Предпросмотр фото матча" className="aspect-[16/9] w-full object-cover" />
+            <button type="button" onClick={() => { setCoverImageBlob(null); setCoverImagePreview(null); }} aria-label="Убрать фото матча" className="absolute right-2 top-2 rounded-full bg-black/70 p-2 text-white"><X className="h-4 w-4" /></button>
+          </div>
+        )}
+      </div>
+
       <div className="mt-5 space-y-3 rounded-2xl border border-white/10 bg-ink-950/70 p-4">
         <label className="flex items-start gap-3 text-sm leading-5 text-white/75">
           <input type="checkbox" checked={publicVenueConfirmed} onChange={(e) => setPublicVenueConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-orange-500" />
@@ -360,6 +465,7 @@ function MyMatches({ rows }: { rows: MatchSubmission[] }) {
             <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">{statusText[row.status] ?? row.status}</span>
           </div>
           <p className="mt-2 text-xs text-white/50">{formatDate(row.starts_at)}</p>
+          {row.image_path && <MatchMediaImage path={row.image_path} alt={row.title} className="mt-3 aspect-[16/9] max-w-md rounded-xl bg-white/[0.03]" />}
           {row.moderator_note && <p className="mt-3 text-sm text-white/65">Комментарий модератора: {row.moderator_note}</p>}
         </article>
       ))}
@@ -425,8 +531,8 @@ export default function MatchesPage() {
     setMatches((current) => current.map((match) => match.id === matchId ? { ...match, comment_count: count } : match));
   }, []);
 
-  const submitted = () => {
-    setNotice('Заявка на матч отправлена. Она появится в списке после проверки.');
+  const submitted = (imageAttached: boolean) => {
+    setNotice(imageAttached ? 'Заявка на матч и фото отправлены. Матч появится после проверки.' : 'Заявка на матч отправлена, но фото не прикрепилось. Заявка сохранена без изображения.');
     setView('mine');
   };
 
