@@ -10,6 +10,14 @@ const moderationUi = await readFile(
   new URL('../src/components/ModerationPage.tsx', import.meta.url),
   'utf8',
 );
+const matchesUi = await readFile(
+  new URL('../src/components/MatchesPage.tsx', import.meta.url),
+  'utf8',
+);
+const matchesApi = await readFile(
+  new URL('../src/lib/matches.ts', import.meta.url),
+  'utf8',
+);
 
 test('match media uploads have serialized per-account daily and retained-storage quotas', () => {
   assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(me::text \|\| ':match_media_uploads'/);
@@ -30,6 +38,8 @@ test('removed comment image paths remain available for verified operator cleanup
   assert.match(moderationUi, /supabase\.storage[\s\S]*?remove\(\[report\.comment_image_path\]\)/);
   assert.match(moderationUi, /mark_match_comment_report_image_cleaned/);
   assert.match(moderationUi, /Очистить фото из хранилища/);
+  assert.match(matchesUi, /Повторить очистку фото/);
+  assert.match(matchesApi, /20 МБ на аккаунт/);
 });
 
 test('comment report history is loaded through the adult-gated RPC, not direct table access', () => {
