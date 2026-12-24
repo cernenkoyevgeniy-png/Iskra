@@ -423,7 +423,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
     <div className="iskra-chat-view app-chat-view relative mx-auto flex max-w-3xl flex-col">
       {/* Header */}
       <div className="iskra-chat-header flex items-center gap-3 border-b border-white/10 px-4 py-3">
-        <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
+        <button type="button" onClick={onBack} aria-label="Назад к списку чатов" className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <ArrowLeft className="h-5 w-5" />
         </button>
         <Avatar url={other.avatar_url} name={other.nickname} size="md" />
@@ -480,6 +480,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
                     onClick={() => setConfirmDeleteId(m.id)}
                     className="absolute -top-2 left-0 hidden h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-ink-800 text-white/55 transition-colors hover:text-rose-300 group-hover:flex"
                     title="Удалить сообщение"
+                    aria-label="Удалить сообщение"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -527,7 +528,9 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             className="iskra-chat-input max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
           <button
+            type="button"
             onClick={handleSend}
+            aria-label="Отправить сообщение"
             disabled={sending || !text.trim()}
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-spark-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
           >
