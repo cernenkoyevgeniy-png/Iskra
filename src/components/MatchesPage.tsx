@@ -411,6 +411,7 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
   const [coverImageError, setCoverImageError] = useState<string | null>(null);
   const [coverCleanupPath, setCoverCleanupPath] = useState<string | null>(null);
   const [coverCleanupBusy, setCoverCleanupBusy] = useState(false);
+  const [pendingSubmissionCompletion, setPendingSubmissionCompletion] = useState(false);
   const [publicVenueConfirmed, setPublicVenueConfirmed] = useState(false);
   const [adultSupervisionConfirmed, setAdultSupervisionConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -427,6 +428,7 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
       await deleteMatchMediaObject(coverCleanupPath);
       setCoverCleanupPath(null);
       setError(null);
+      if (pendingSubmissionCompletion) onSubmitted(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось очистить временное фото.');
     } finally {
@@ -473,6 +475,7 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
     try {
       const matchId = await submitMatch(input);
       let imageAttached = !coverImageBlob;
+      let cleanupMustBeRetried = false;
       if (coverImageBlob) {
         if (!user?.id) {
           imageAttached = false;
@@ -483,6 +486,8 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
           } catch (cause) {
             if (cause instanceof MatchMediaCleanupError) {
               setCoverCleanupPath(cause.path);
+              setPendingSubmissionCompletion(true);
+              cleanupMustBeRetried = true;
               setError(cause.message);
             } else {
               setError(cause instanceof Error ? 'Матч создан, но фото не загрузилось: ' + cause.message : 'Матч создан, но фото не удалось загрузить.');
@@ -490,7 +495,7 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
           }
         }
       }
-      onSubmitted(imageAttached);
+      if (!cleanupMustBeRetried) onSubmitted(imageAttached);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось отправить матч на проверку.');
     } finally {
@@ -512,6 +517,7 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
       </div>
 
       {error && <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
+      {pendingSubmissionCompletion && <p className="mb-3 text-xs leading-5 text-amber-100/80">Матч уже создан. Перед выходом из формы заверши очистку временного фото.</p>}
       {coverCleanupPath && (
         <button
           type="button"
@@ -604,10 +610,10 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
       <p className="mt-4 text-xs leading-5 text-white/45">Не публикуй домашние адреса, точные координаты, номера телефонов, личные аккаунты или данные других несовершеннолетних. Заявки остаются закрытыми до независимой проверки.</p>
 
       <div className="mt-5 flex flex-wrap gap-2">
-        <button type="submit" disabled={saving || !publicVenueConfirmed || !adultSupervisionConfirmed} className="inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">
+        <button type="submit" disabled={saving || pendingSubmissionCompletion || !publicVenueConfirmed || !adultSupervisionConfirmed} className="inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Отправить на проверку
         </button>
-        <button type="button" onClick={onCancel} disabled={saving} className="rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-white/75">Назад</button>
+        <button type="button" onClick={onCancel} disabled={saving || pendingSubmissionCompletion} className="rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-white/75">Назад</button>
       </div>
     </form>
   );
