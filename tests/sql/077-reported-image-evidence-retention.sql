@@ -19,7 +19,8 @@ BEGIN
   );
 
   IF position('comment_image_cleaned_at IS NULL' IN v_delete) = 0
-     OR position('r.status <> ''dismissed''' IN v_delete) = 0 THEN
+     OR position('r.status <> ''dismissed''' IN v_delete) = 0
+     OR position('comment_image_reports' IN v_delete) = 0 THEN
     RAISE EXCEPTION 'Authors must not delete photos that are still evidence for an undismissed report';
   END IF;
 
