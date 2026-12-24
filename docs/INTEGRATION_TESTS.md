@@ -61,7 +61,7 @@ URL проверяется по точному hostname, HTTPS, отсутств
 - `ISKRA_TEST_USER_B_EMAIL`
 - `ISKRA_TEST_USER_B_PASSWORD`
 
-Тесты запускаются только на выделенных тестовых аккаунтах и проекте. Не используйте для них основной проект.
+Тесты запускаются только на выделенных тестовых аккаунтах и проекте. Не используйте для них подключённый проект Iskra или любые реальные пользовательские аккаунты.
 
 ## Известные ограничения
 
@@ -87,6 +87,10 @@ URL проверяется по точному hostname, HTTPS, отсутств
 - `tests/sql/072-photo-moderation-during-publish-pause.sql` — модерация при остановленной публикации.
 - `tests/sql/073-durable-match-media-upload-quotas.sql` — долговременный upload ledger.
 - `tests/sql/074-rejected-comment-image-cleanup.sql` — долговременная очередь rejected-фото.
+- `tests/sql/075-active-event-rpc-guards.sql` — активность аккаунта для всех event/match RPC.
+- `tests/sql/076-media-upload-ledger-replay.sql` — реальное повторное использование пути через Storage trigger в транзакции с откатом.
+- `tests/sql/077-reported-image-evidence-retention.sql` — сохранение снимков жалоб до решения взрослого оператора.
+- `tests/sql/078-my-orphaned-match-media.sql` — собственная очередь восстановления незакреплённых загрузок.
 
 Все SQL preflight-скрипты должны исполняться только в изолированной staging-базе после применения миграций в установленном порядке. Они используют транзакции с `ROLLBACK`, но сам запуск всё равно требует корректной тестовой базы.
 
