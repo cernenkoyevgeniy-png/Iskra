@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'iskra/**']
+    branches: [main]
   pull_request:
     branches: [main, 'iskra/**']
 
@@ -43,7 +43,10 @@ jobs:
             `${process.env.RUNNER_TEMP}/iskra-npm-audit.json`,
             'utf8',
           ));
-          const counts = report.metadata?.vulnerabilities ?? {};
+          const counts = report.metadata?.vulnerabilities;
+          if (!counts) {
+            throw new Error('npm audit did not return a valid vulnerability summary; failing closed.');
+          }
           console.log('Full dependency audit counts:', JSON.stringify(counts));
           for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
             const via = (item.via ?? []).map((entry) =>
@@ -58,9 +61,15 @@ jobs:
               via,
             }));
           }
+          const blocking = ['moderate', 'high', 'critical']
+            .filter((severity) => (counts[severity] ?? 0) > 0);
+          if (blocking.length > 0) {
+            console.error('Blocking dependency advisories:', blocking.join(', '));
+            process.exitCode = 1;
+          }
           NODE
       - name: Production dependency audit
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --audit-level=moderate
       - name: Production build
         run: npm run build
 
