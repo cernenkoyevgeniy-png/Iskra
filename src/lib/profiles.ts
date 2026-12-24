@@ -49,9 +49,14 @@ export async function blockUser(blockedId: string) {
 }
 
 export async function unblockUser(blockedId: string) {
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!user) throw new Error('Не авторизован');
+
   const { error } = await supabase
     .from('blocks')
     .delete()
+    .eq('blocker_id', user.id)
     .eq('blocked_id', blockedId);
   if (error) throw error;
 }
