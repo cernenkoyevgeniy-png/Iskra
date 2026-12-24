@@ -629,8 +629,8 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   };
 
   return (
-    <div className="app-chat-view mx-auto flex max-w-3xl flex-col">
-      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+    <div className="iskra-chat-view app-chat-view mx-auto flex max-w-3xl flex-col">
+      <div className="iskra-chat-header flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -684,7 +684,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             const mine = m.sender_id === user?.id;
             return (
               <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-tr-sm bg-gradient-to-br from-spark-500 to-rose-500 text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
+                <div className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-tr-sm bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
                   {!mine && <p className="mb-0.5 text-[11px] font-semibold text-spark-300">{m.sender_nickname}</p>}
                   <p className="whitespace-pre-wrap break-words">{m.body}</p>
                   <p className={`mt-1 text-[10px] ${mine ? 'text-white/70' : 'text-white/45'}`}>
@@ -698,7 +698,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         </div>
       </div>
 
-      <div className="border-t border-white/10 p-3">
+      <div className="iskra-chat-composer border-t border-white/10 p-3">
         <div className="flex items-end gap-2">
           <textarea
             value={text}
@@ -706,7 +706,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }}
             rows={1}
             placeholder="Сообщение в чат сообщества..."
-            className="max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
+            className="iskra-chat-input max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
           <button
             onClick={handleSend}
