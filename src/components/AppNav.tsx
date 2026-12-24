@@ -18,7 +18,7 @@ export default function AppNav({
 
   return (
     <>
-      <header className="sticky top-0 z-40 hidden border-b border-white/10 bg-ink-950/90 backdrop-blur-md md:block">
+      <header className="iskra-desktop-nav sticky top-0 z-40 hidden border-b border-white/10 bg-ink-950/90 backdrop-blur-md md:block">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <div className="flex items-center gap-2">
             <SparkMark className="h-7 w-7" />
@@ -46,7 +46,7 @@ export default function AppNav({
           </nav>
         </div>
       </header>
-      <nav aria-label="Основная навигация" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-950/96 backdrop-blur-md md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <nav aria-label="Основная навигация" className="iskra-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-950/96 backdrop-blur-md md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="mx-auto flex max-w-2xl items-center justify-around gap-1 px-2 py-2">
           {items.map((it) => (
             <button
