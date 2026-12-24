@@ -278,8 +278,8 @@ export default function ModerationPage() {
       await removeRejectedImageAndConfirm(row.image_path);
       await loadRejectedImageCleanup();
     } catch (cause) {
-      setRejectedImageCleanupError(cause instanceof Error ? cause.message : 'Не удалось очистить отклонённое фото.');
       await loadRejectedImageCleanup();
+      setRejectedImageCleanupError(cause instanceof Error ? cause.message : 'Не удалось очистить отклонённое фото.');
     } finally {
       setSaving(null);
     }
@@ -299,12 +299,13 @@ export default function ModerationPage() {
         try {
           await removeRejectedImageAndConfirm(row.image_path);
         } catch (cause) {
+          await loadRejectedImageCleanup();
           setRejectedImageCleanupError(
             'Фото отклонено; файл добавлен в очередь повторной очистки. ' +
             (cause instanceof Error ? cause.message : '')
           );
         }
-        await loadRejectedImageCleanup();
+        if (decision === 'rejected') await loadRejectedImageCleanup();
       }
       await loadMatchImages();
     } catch (cause) {
