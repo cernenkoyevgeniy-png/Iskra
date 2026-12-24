@@ -172,6 +172,7 @@ CREATE OR REPLACE FUNCTION private.iskra_rpc_list_match_comment_reports(
 RETURNS TABLE (
   report_id uuid,
   comment_id uuid,
+  comment_exists boolean,
   match_id uuid,
   match_title text,
   comment_author_id uuid,
@@ -210,7 +211,11 @@ BEGIN
   END IF;
 
   RETURN QUERY
-  SELECT r.id, r.comment_id, r.match_id, r.match_title, r.comment_author_id,
+  SELECT r.id, r.comment_id,
+         (r.comment_id IS NOT NULL AND EXISTS (
+           SELECT 1 FROM public.match_comments mc WHERE mc.id = r.comment_id
+         )),
+         r.match_id, r.match_title, r.comment_author_id,
          r.author_nickname, r.comment_body, r.reporter_nickname, r.reason,
          r.details, r.status, r.created_at, r.moderator_note
   FROM public.match_comment_reports r
@@ -226,6 +231,7 @@ CREATE OR REPLACE FUNCTION public.list_match_comment_reports(
 RETURNS TABLE (
   report_id uuid,
   comment_id uuid,
+  comment_exists boolean,
   match_id uuid,
   match_title text,
   comment_author_id uuid,
