@@ -376,3 +376,361 @@ img {
     border-radius: 1.35rem;
   }
 }
+
+
+/* --------------------------------------------------------------------------
+   ISKRA SPORT — unified visual finish
+   Graphite surfaces, warm orange accent, restrained depth and mobile-first UI.
+   -------------------------------------------------------------------------- */
+:root {
+  --iskra-bg: #0c0e11;
+  --iskra-panel: #15181d;
+  --iskra-panel-raised: #1b1f25;
+  --iskra-panel-soft: #22272f;
+  --iskra-line: rgba(255,255,255,.085);
+  --iskra-line-strong: rgba(255,255,255,.14);
+  --iskra-orange: #ff6a00;
+  --iskra-orange-light: #ff8a3d;
+  --iskra-muted: #9da3ad;
+  --iskra-shadow: 0 24px 70px rgba(0,0,0,.26);
+}
+
+html {
+  background: var(--iskra-bg);
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 75rem 32rem at 50% -23rem, rgba(255,106,0,.13), transparent 70%),
+    radial-gradient(ellipse 48rem 30rem at 100% 42%, rgba(255,106,0,.035), transparent 72%),
+    var(--iskra-bg);
+  color: #f7f7f8;
+}
+
+::selection {
+  background: rgba(255,106,0,.34);
+  color: #fff;
+}
+
+/* Desktop navigation: quieter glass surface with a clear active state. */
+.iskra-desktop-nav {
+  background: rgba(13,15,18,.84) !important;
+  border-color: rgba(255,255,255,.075) !important;
+  box-shadow: 0 12px 38px rgba(0,0,0,.22);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+}
+
+.iskra-desktop-nav > div {
+  min-height: 4.25rem;
+}
+
+.iskra-desktop-nav nav button {
+  min-height: 2.55rem;
+  border: 1px solid transparent;
+}
+
+.iskra-desktop-nav nav button[aria-current="page"] {
+  border-color: rgba(255,255,255,.08);
+  background: linear-gradient(135deg, #ff7b1a, #f45b00);
+  box-shadow: 0 8px 26px rgba(255,106,0,.2);
+}
+
+/* The mobile navigation becomes a floating dock instead of a full-width strip. */
+.iskra-mobile-nav {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  width: auto;
+  max-width: 640px;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.11) !important;
+  border-radius: 23px;
+  padding-bottom: 0 !important;
+  background: rgba(20,22,27,.94) !important;
+  box-shadow: 0 18px 48px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.045);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+
+.iskra-mobile-nav > div {
+  min-height: 4.35rem;
+  padding: .35rem .45rem;
+  gap: .25rem;
+}
+
+.iskra-mobile-nav button {
+  min-height: 3.6rem;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  padding: .48rem .2rem;
+  color: rgba(255,255,255,.58);
+}
+
+.iskra-mobile-nav button[aria-current="page"] {
+  border-color: rgba(255,106,0,.18);
+  background: linear-gradient(180deg, rgba(255,106,0,.17), rgba(255,106,0,.075));
+  color: #ff9a5c;
+}
+
+.iskra-mobile-nav button[aria-current="page"] svg {
+  filter: drop-shadow(0 0 8px rgba(255,106,0,.28));
+}
+
+.app-shell-main {
+  padding-bottom: calc(5.35rem + env(safe-area-inset-bottom));
+}
+
+.app-shell-main:has(.app-chat-view) {
+  padding-bottom: 0;
+}
+
+/* A single surface language across athlete search, events, groups and profile. */
+.iskra-page {
+  padding-top: clamp(1.6rem, 3.2vw, 2.8rem);
+  padding-bottom: clamp(2.6rem, 5vw, 4rem);
+}
+
+.iskra-page h1 {
+  color: #fff;
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+
+.iskra-page h1 + p {
+  max-width: 46rem;
+  color: #a4a9b2;
+  line-height: 1.65;
+}
+
+.iskra-page article,
+.iskra-page form,
+.iskra-page > section,
+.iskra-page .rounded-3xl.border,
+.iskra-page .rounded-2xl.border {
+  border-color: var(--iskra-line);
+  box-shadow: 0 14px 42px rgba(0,0,0,.17);
+}
+
+.iskra-page article {
+  background: linear-gradient(155deg, rgba(31,35,42,.96), rgba(20,23,28,.98));
+  box-shadow: 0 14px 40px rgba(0,0,0,.17), inset 0 1px 0 rgba(255,255,255,.025);
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+
+.iskra-page article:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255,106,0,.28);
+  box-shadow: 0 22px 48px rgba(0,0,0,.24), 0 0 0 1px rgba(255,106,0,.035);
+}
+
+.iskra-page form,
+.iskra-page .bg-ink-900\/50,
+.iskra-page .bg-ink-900\/70,
+.iskra-page .bg-ink-900\/60 {
+  background-color: rgba(24,27,33,.88);
+}
+
+.iskra-page input,
+.iskra-page textarea,
+.iskra-page select {
+  min-height: 46px;
+  border: 1px solid rgba(255,255,255,.11);
+  border-radius: 14px;
+  background-color: #111419;
+  color: #f8f8f9;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+
+.iskra-page textarea {
+  min-height: 96px;
+}
+
+.iskra-page input:hover,
+.iskra-page textarea:hover,
+.iskra-page select:hover {
+  border-color: rgba(255,255,255,.2);
+}
+
+.iskra-page input:focus,
+.iskra-page textarea:focus,
+.iskra-page select:focus {
+  border-color: rgba(255,133,61,.72) !important;
+  background-color: #14181e;
+  box-shadow: 0 0 0 3px rgba(255,106,0,.11);
+  outline: none;
+}
+
+.iskra-page button {
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.iskra-page button:active:not(:disabled) {
+  transform: translateY(1px) scale(.985);
+}
+
+.iskra-page button[class*="bg-spark-500"] {
+  background-image: linear-gradient(115deg, #ff7b1a 0%, #ff6500 58%, #ef5600 100%);
+  box-shadow: 0 9px 24px rgba(255,106,0,.18);
+}
+
+.iskra-page button[class*="bg-spark-500"]:hover:not(:disabled) {
+  box-shadow: 0 12px 30px rgba(255,106,0,.25);
+  filter: brightness(1.04);
+}
+
+.iskra-page button:disabled {
+  filter: saturate(.55);
+  box-shadow: none !important;
+}
+
+.iskra-page [role="alert"] {
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+.iskra-page .text-white\/55,
+.iskra-page .text-white\/50 {
+  color: #a2a8b2;
+}
+
+.iskra-page .border-white\/10 {
+  border-color: rgba(255,255,255,.095);
+}
+
+/* Home screen hero: stronger hierarchy without changing its actions or data. */
+.iskra-home {
+  padding-top: clamp(1.1rem, 2.8vw, 2rem);
+}
+
+.iskra-home-hero {
+  min-height: 28rem;
+  border-color: rgba(255,255,255,.12);
+  background-color: #171a20;
+  box-shadow: var(--iskra-shadow), inset 0 1px 0 rgba(255,255,255,.04);
+}
+
+.iskra-home-hero img {
+  transform: scale(1.005);
+}
+
+.iskra-home-hero h1 {
+  letter-spacing: -.06em;
+  text-wrap: balance;
+  text-shadow: 0 2px 24px rgba(0,0,0,.18);
+}
+
+.iskra-home-hero button {
+  min-height: 3.1rem;
+}
+
+.iskra-home section > div > button,
+.iskra-home section > button {
+  transition: transform .2s ease, border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
+}
+
+.iskra-home section > div > button:hover,
+.iskra-home section > button:hover {
+  box-shadow: 0 16px 38px rgba(0,0,0,.2);
+}
+
+/* Login screen: one focused, premium card with comfortable form rhythm. */
+.iskra-auth {
+  background:
+    radial-gradient(ellipse 38rem 28rem at 50% 12%, rgba(255,106,0,.13), transparent 72%),
+    #0c0e11;
+}
+
+.iskra-auth-card {
+  border: 1px solid rgba(255,255,255,.105);
+  background: linear-gradient(155deg, rgba(31,34,40,.9), rgba(18,21,26,.96));
+  box-shadow: 0 28px 90px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.045);
+}
+
+.iskra-auth-card input {
+  min-height: 3.15rem;
+  border-radius: 14px;
+  background: rgba(9,11,14,.58);
+}
+
+.iskra-auth-card button[type="submit"] {
+  min-height: 3.2rem;
+  background-image: linear-gradient(115deg, #ff7b1a, #f45b00);
+  box-shadow: 0 12px 30px rgba(255,106,0,.2);
+}
+
+/* Keep layout comfortable on narrow devices and account for the floating dock. */
+@media (min-width: 768px) {
+  .app-shell-main {
+    padding-bottom: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-shell-main {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+
+  .app-shell-main:has(.app-chat-view) {
+    padding-bottom: 0;
+  }
+
+  .app-chat-view {
+    height: calc(100dvh - 5.8rem - env(safe-area-inset-bottom));
+    min-height: 14rem;
+  }
+
+  .iskra-page {
+    padding-inline: 1rem;
+  }
+
+  .iskra-home {
+    padding-inline: 1rem;
+  }
+
+  .iskra-home-hero {
+    min-height: 34rem;
+    border-radius: 1.65rem;
+  }
+
+  .iskra-home-hero > div.max-w-2xl {
+    padding: 2rem 1.35rem 2.35rem;
+  }
+
+  .iskra-auth-card {
+    border-radius: 1.5rem;
+    padding: 1.35rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .iskra-mobile-nav {
+    inset-inline: 8px;
+    border-radius: 19px;
+  }
+
+  .iskra-mobile-nav button {
+    font-size: 9px;
+  }
+
+  .iskra-mobile-nav button svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iskra-page article,
+  .iskra-home section > div > button,
+  .iskra-home section > button {
+    transition: none;
+  }
+
+  .iskra-page article:hover,
+  .iskra-home section > div > button:hover,
+  .iskra-home section > button:hover {
+    transform: none;
+  }
+}
