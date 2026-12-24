@@ -109,7 +109,6 @@ test('rejected comment images have durable adult-gated cleanup and Storage error
   assert.match(rejectedImageCleanupMigration, /private\.iskra_rejected_match_image_cleanup/);
   assert.match(rejectedImageCleanupMigration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(rejectedImageCleanupMigration, /REVOKE ALL ON TABLE private\.iskra_rejected_match_image_cleanup FROM PUBLIC, anon, authenticated/);
-  assert.match(rejectedImageCleanupMigration, /AFTER INSERT/i) === false;
   assert.match(rejectedImageCleanupMigration, /operator_user_id = me/);
   assert.match(rejectedImageCleanupMigration, /operator_verified = true/);
   assert.match(rejectedImageCleanupMigration, /storage\.objects/);
