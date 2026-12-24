@@ -53,6 +53,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   const { user } = useAuth();
   // Direct /admin navigation is supported, while the moderator UI remains role-gated.
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [peopleInitialSport, setPeopleInitialSport] = useState<string | null>(null);
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
@@ -121,25 +122,33 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
     };
   }, [user?.id]);
 
+  const navigateTo = (nextTab: Tab) => {
+    setTab(nextTab);
+    if (nextTab !== 'people') setPeopleInitialSport(null);
+    if (nextTab === 'moderation') {
+      window.history.replaceState(null, '', '/admin');
+    } else if (window.location.pathname.replace(/\\/+$/, '') === '/admin') {
+      window.history.replaceState(null, '', '/');
+    }
+  };
+
+  const selectSport = (sportKey: string) => {
+    setPeopleInitialSport(sportKey);
+    setTab('people');
+  };
+
   const openChat = (userId: string) => {
     setChatWith(userId);
-    setTab('chats');
+    navigateTo('chats');
   };
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
-      <AppNav tab={tab} onChange={(nextTab) => {
-        setTab(nextTab);
-        if (nextTab === 'moderation') {
-          window.history.replaceState(null, '', '/admin');
-        } else if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
-          window.history.replaceState(null, '', '/');
-        }
-      }} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} />
+      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} />
       <main className="app-shell-main">
-        {tab === 'home' && <HomePage onNavigate={setTab} onOpenChat={openChat} />}
+        {tab === 'home' && <HomePage onNavigate={navigateTo} onOpenChat={openChat} onSelectSport={selectSport} />}
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
-        {tab === 'people' && <PeoplePage onOpenChat={openChat} />}
+        {tab === 'people' && <PeoplePage onOpenChat={openChat} initialSport={peopleInitialSport} />}
         {tab === 'chats' && (
           <ChatsPage
             initialUserId={chatWith}
