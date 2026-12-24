@@ -136,6 +136,7 @@ function SubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => void; on
       await submitEvent({
         title, description, sportKey, startsAt: toIso(startsAt), endsAt: toIso(endsAt),
         organizerName, venueName, venueArea, capacity: Number(capacity),
+        publicVenueConfirmed, adultSupervisionConfirmed,
       });
       onSubmitted();
     } catch (cause) {
