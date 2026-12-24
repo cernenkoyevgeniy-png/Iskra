@@ -48,7 +48,6 @@ BEGIN
     WHERE c.singleton = true
       AND c.operator_user_id IS NOT NULL
       AND c.operator_verified = true
-      AND c.publishing_enabled = true
   ) THEN
     RAISE EXCEPTION 'Жалобы на комментарии временно недоступны: оператор не активирован';
   END IF;
@@ -363,6 +362,87 @@ BEGIN
 END;
 $function$;
 
+-- Moderation must remain available when the database owner pauses new publication.
+-- Turning off publishing blocks new content; it must not block reports or cleanup.
+CREATE OR REPLACE FUNCTION private.iskra_rpc_review_match_comment_report(
+  p_report_id uuid,
+  p_new_status text,
+  p_note text DEFAULT NULL,
+  p_remove_comment boolean DEFAULT false
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  me uuid := auth.uid();
+  v_old_status text;
+  v_comment_id uuid;
+  v_note text := NULLIF(btrim(p_note), '');
+  v_deleted integer := 0;
+  v_action text;
+BEGIN
+  IF me IS NULL
+     OR NOT private.is_current_user_active()
+     OR COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'moderator' THEN
+    RAISE EXCEPTION 'Доступ только для модераторов';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM private.event_safety_config c
+    WHERE c.singleton = true
+      AND c.operator_user_id = me
+      AND c.operator_verified = true
+  ) THEN
+    RAISE EXCEPTION 'Решение доступно только назначенному взрослому оператору';
+  END IF;
+  IF p_new_status NOT IN ('new', 'reviewing', 'resolved', 'dismissed') THEN
+    RAISE EXCEPTION 'Недопустимый статус жалобы';
+  END IF;
+  IF p_remove_comment AND p_new_status <> 'resolved' THEN
+    RAISE EXCEPTION 'Удаление комментария должно закрывать жалобу как решённую';
+  END IF;
+  IF char_length(COALESCE(v_note, '')) > 500 THEN
+    RAISE EXCEPTION 'Заметка слишком длинная';
+  END IF;
+
+  SELECT r.status, r.comment_id
+    INTO v_old_status, v_comment_id
+  FROM public.match_comment_reports r
+  WHERE r.id = p_report_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Жалоба не найдена';
+  END IF;
+
+  IF p_remove_comment AND v_comment_id IS NOT NULL THEN
+    DELETE FROM public.match_comments mc WHERE mc.id = v_comment_id;
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  END IF;
+
+  UPDATE public.match_comment_reports
+  SET status = p_new_status,
+      moderator_id = me,
+      moderator_note = v_note,
+      resolved_at = CASE
+        WHEN p_new_status IN ('resolved', 'dismissed') THEN now()
+        ELSE NULL
+      END
+  WHERE id = p_report_id;
+
+  v_action := CASE
+    WHEN p_remove_comment AND v_deleted > 0 THEN 'comment_removed'
+    WHEN p_remove_comment THEN 'comment_already_removed'
+    ELSE 'status_change'
+  END;
+
+  INSERT INTO public.match_comment_report_logs (
+    report_id, moderator_id, action, previous_status, new_status, note
+  )
+  VALUES (p_report_id, me, v_action, v_old_status, p_new_status, v_note);
+END;
+$function$;
+
 -- Mark media cleanup only after the assigned operator has successfully called
 -- the Storage API. This leaves an explicit retry path if Storage removal fails.
 CREATE OR REPLACE FUNCTION private.iskra_rpc_mark_match_comment_report_image_cleaned(
@@ -384,7 +464,6 @@ BEGIN
        WHERE c.singleton = true
          AND c.operator_user_id = me
          AND c.operator_verified = true
-         AND c.publishing_enabled = true
      ) THEN
     RAISE EXCEPTION 'Очистка фото доступна только назначенному взрослому оператору';
   END IF;
