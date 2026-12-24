@@ -298,52 +298,33 @@ $function$;
 
 CREATE OR REPLACE FUNCTION private.iskra_rpc_list_pending_events()
 RETURNS TABLE (
-  id uuid,
-  title text,
-  description text,
-  sport_key text,
-  starts_at timestamptz,
-  ends_at timestamptz,
-  organizer_name text,
-  venue_name text,
-  venue_area text,
-  capacity integer,
-  created_at timestamptz,
-  created_by_nickname text
+  id uuid, title text, description text, sport_key text, starts_at timestamptz,
+  ends_at timestamptz, organizer_name text, venue_name text, venue_area text,
+  capacity integer, created_at timestamptz, created_by_nickname text, image_path text
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
-DECLARE
-  me uuid := auth.uid();
+DECLARE me uuid := auth.uid();
 BEGIN
-  IF me IS NULL OR NOT private.is_current_user_active() THEN
-    RAISE EXCEPTION 'Не авторизован';
-  END IF;
+  IF me IS NULL OR NOT private.is_current_user_active() THEN RAISE EXCEPTION 'Не авторизован'; END IF;
   IF COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'moderator' THEN
     RAISE EXCEPTION 'Доступ только для модераторов';
   END IF;
   IF NOT EXISTS (
-    SELECT 1
-    FROM private.event_safety_config c
-    WHERE c.singleton = true
-      AND c.operator_user_id = me
-      AND c.operator_verified = true
-  ) THEN
-    RAISE EXCEPTION 'Очередь доступна только назначенному взрослому оператору';
-  END IF;
+    SELECT 1 FROM private.event_safety_config c
+    WHERE c.singleton = true AND c.operator_user_id = me AND c.operator_verified = true
+  ) THEN RAISE EXCEPTION 'Очередь доступна только назначенному взрослому оператору'; END IF;
 
   RETURN QUERY
-  SELECT
-    e.id, e.title, e.description, e.sport_key, e.starts_at, e.ends_at,
+  SELECT e.id, e.title, e.description, e.sport_key, e.starts_at, e.ends_at,
     e.organizer_name, e.venue_name, e.venue_area, e.capacity, e.created_at,
-    p.nickname
+    p.nickname, e.image_path
   FROM public.events e
   LEFT JOIN public.profiles p ON p.id = e.created_by
   WHERE e.status = 'pending'
-  ORDER BY e.created_at ASC
-  LIMIT 50;
+  ORDER BY e.created_at ASC LIMIT 50;
 END;
 $function$;
 
@@ -488,32 +469,21 @@ $function$;
 
 CREATE OR REPLACE FUNCTION private.iskra_rpc_list_my_match_submissions()
 RETURNS TABLE (
-  id uuid,
-  title text,
-  status text,
-  starts_at timestamptz,
-  ends_at timestamptz,
-  moderator_note text,
-  created_at timestamptz
+  id uuid, title text, status text, starts_at timestamptz, ends_at timestamptz,
+  moderator_note text, created_at timestamptz, image_path text
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
-DECLARE
-  me uuid := auth.uid();
+DECLARE me uuid := auth.uid();
 BEGIN
-  IF me IS NULL OR NOT private.is_current_user_active() THEN
-    RAISE EXCEPTION 'Не авторизован';
-  END IF;
-
+  IF me IS NULL OR NOT private.is_current_user_active() THEN RAISE EXCEPTION 'Не авторизован'; END IF;
   RETURN QUERY
-  SELECT e.id, e.title, e.status, e.starts_at, e.ends_at, e.moderator_note, e.created_at
+  SELECT e.id, e.title, e.status, e.starts_at, e.ends_at, e.moderator_note, e.created_at, e.image_path
   FROM public.events e
-  WHERE e.created_by = me
-    AND e.event_type = 'match'
-  ORDER BY e.created_at DESC
-  LIMIT 50;
+  WHERE e.created_by = me AND e.event_type = 'match'
+  ORDER BY e.created_at DESC LIMIT 50;
 END;
 $function$;
 
@@ -620,5 +590,43 @@ BEGIN
   RETURN v_comment_id;
 END;
 $function$;
+
+CREATE OR REPLACE FUNCTION private.iskra_rpc_count_new_reports()
+RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  me uuid := auth.uid();
+  v_user_reports bigint;
+  v_comment_reports bigint := 0;
+BEGIN
+  IF me IS NULL OR NOT private.is_current_user_active()
+     OR COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'moderator' THEN
+    RAISE EXCEPTION 'Доступ только для модераторов';
+  END IF;
+
+  SELECT count(*) INTO v_user_reports
+  FROM public.reports r
+  WHERE r.status IN ('new', 'open');
+
+  IF EXISTS (
+    SELECT 1 FROM private.event_safety_config c
+    WHERE c.singleton = true
+      AND c.operator_user_id = me
+      AND c.operator_verified = true
+  ) THEN
+    SELECT count(*) INTO v_comment_reports
+    FROM public.match_comment_reports r
+    WHERE r.status = 'new';
+  END IF;
+
+  RETURN v_user_reports + v_comment_reports;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.iskra_rpc_count_new_reports() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.iskra_rpc_count_new_reports() TO authenticated, service_role;
 
 NOTIFY pgrst, 'reload schema';
