@@ -145,7 +145,15 @@ function MatchCard({
     setDeleting(commentId);
     setCommentsError(null);
     try {
+      const photoPath = comments.find((comment) => comment.id === commentId)?.image_path ?? null;
       await deleteMatchComment(commentId);
+      if (photoPath) {
+        try {
+          await deleteMatchMediaObject(photoPath);
+        } catch {
+          setCommentsError('Комментарий удалён. Фото осталось закрытым в хранилище и требует очистки.');
+        }
+      }
       await refreshComments();
     } catch (cause) {
       setCommentsError(cause instanceof Error ? cause.message : 'Не удалось удалить комментарий.');
