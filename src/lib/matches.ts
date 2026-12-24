@@ -140,6 +140,15 @@ function validateMatchImage(blob: Blob) {
   }
 }
 
+function normalizeMatchUploadError(error: { message?: string }): Error {
+  if (/row-level security|policy|permission denied/i.test(error.message ?? '')) {
+    return new Error(
+      'Сервер отклонил загрузку. Возможные причины: достигнут лимит 10 фото за 24 часа или 20 МБ на аккаунт, публикация закрыта оператором либо у аккаунта нет доступа к этому матчу.',
+    );
+  }
+  return new Error(error.message || 'Не удалось загрузить фото.');
+}
+
 export async function resolveMatchMediaUrl(path: string | null | undefined): Promise<string | null> {
   if (!path) return null;
   const cached = matchImageUrlCache.get(path);
@@ -172,7 +181,7 @@ export async function uploadMatchCoverImage(
   const { error: uploadError } = await supabase.storage
     .from('match-media')
     .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
-  if (uploadError) throw uploadError;
+  if (uploadError) throw normalizeMatchUploadError(uploadError);
 
   try {
     const { error } = await supabase.rpc('attach_match_cover_image', {
@@ -197,6 +206,6 @@ export async function uploadMatchCommentImage(
   const { error } = await supabase.storage
     .from('match-media')
     .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
-  if (error) throw error;
+  if (error) throw normalizeMatchUploadError(error);
   return path;
 }
