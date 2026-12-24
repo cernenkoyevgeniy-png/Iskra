@@ -68,8 +68,9 @@ BEGIN
   IF position('operator_user_id' IN v_mark) = 0
      OR position('operator_verified' IN v_mark) = 0
      OR position('match_comment_report_logs' IN v_mark) = 0
+     OR position('storage.objects' IN v_mark) = 0
      OR position('publishing_enabled' IN v_mark) > 0 THEN
-    RAISE EXCEPTION 'Photo cleanup acknowledgement must be verified and audited';
+    RAISE EXCEPTION 'Photo cleanup acknowledgement must be adult-gated, audited and verify that the Storage object is absent';
   END IF;
 
   v_logs := pg_get_functiondef(
