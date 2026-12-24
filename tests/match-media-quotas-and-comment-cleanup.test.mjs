@@ -48,3 +48,14 @@ test('comment report history is loaded through the adult-gated RPC, not direct t
   assert.match(moderationUi, /rpc\('list_match_comment_report_logs'\)/);
   assert.match(moderationUi, /comment_image_cleaned/);
 });
+
+test('reporting and moderation stay available when new publication is paused', () => {
+  const reportCreateStart = migration.indexOf('CREATE OR REPLACE FUNCTION private.iskra_rpc_create_match_comment_report');
+  const reportCreateEnd = migration.indexOf('-- Recreate the queue RPC', reportCreateStart);
+  const reviewStart = migration.indexOf('CREATE OR REPLACE FUNCTION private.iskra_rpc_review_match_comment_report');
+  const reviewEnd = migration.indexOf('-- Mark media cleanup only', reviewStart);
+  assert.ok(reportCreateStart >= 0 && reportCreateEnd > reportCreateStart);
+  assert.ok(reviewStart >= 0 && reviewEnd > reviewStart);
+  assert.doesNotMatch(migration.slice(reportCreateStart, reportCreateEnd), /publishing_enabled/);
+  assert.doesNotMatch(migration.slice(reviewStart, reviewEnd), /publishing_enabled/);
+});
