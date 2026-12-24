@@ -2,387 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ISKRA SPORT — one visual language for every screen. */
 :root {
   color-scheme: dark;
-}
-
-html {
-  scroll-behavior: smooth;
-}
-
-body {
-  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
-  background-color: #101114;
-  color: #ffffff;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-::selection {
-  background-color: rgba(255, 106, 0, 0.38);
-  color: #fff;
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 10px;
-}
-::-webkit-scrollbar-track {
-  background: #101114;
-}
-::-webkit-scrollbar-thumb {
-  background: #ff6a00;
-  border-radius: 999px;
-  border: 2px solid #101114;
-}
-
-.font-display {
-  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
-}
-
-.text-gradient-spark {
-  background: #ff6a00;
-  background-size: auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: none;
-}
-
-.bg-grid {
-  background-image:
-    linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
-  background-size: 56px 56px;
-}
-
-.bg-radial-spark {
-  background:
-    radial-gradient(60% 50% at 50% 0%, rgba(255,106,0,0.18) 0%, rgba(255,106,0,0.06) 42%, transparent 72%);
-}
-
-.glass {
-  background: rgba(32, 34, 40, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255,255,255,0.08);
-}
-
-.card-hover {
-  transition: transform 0.4s cubic-bezier(0.22,1,0.36,1), box-shadow 0.4s ease, border-color 0.4s ease;
-}
-.card-hover:hover {
-  transform: translateY(-6px);
-  border-color: rgba(255,106,0,0.48);
-  box-shadow: 0 20px 60px -20px rgba(255,106,0,0.25);
-}
-
-
-/* Prevent iOS Safari from zooming the page when small form controls receive focus. */
-@media (max-width: 767px) {
-  input,
-  textarea,
-  select {
-    font-size: 16px !important;
-  }
-}
-
-html,
-body,
-#root {
-  min-height: 100%;
-}
-
-
-/* Mobile Safari: account for the home indicator, keyboard and dynamic viewport. */
-html {
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
-}
-
-body {
-  overflow-x: hidden;
-  overscroll-behavior-y: none;
-}
-
-#root {
-  width: 100%;
-  overflow-x: clip;
-}
-
-.app-shell-main {
-  min-height: 100dvh;
-  padding-bottom: calc(3.75rem + env(safe-area-inset-bottom));
-}
-
-.app-chat-view {
-  height: calc(100dvh - 3.25rem - env(safe-area-inset-bottom));
-  min-height: 15rem;
-}
-
-.app-chat-messages {
-  min-height: 0;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
-.mobile-sheet {
-  max-height: 88dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
-}
-
-.mobile-dialog {
-  max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
-@media (min-width: 768px) {
-  .app-shell-main {
-    padding-bottom: 0;
-  }
-
-  .app-chat-view {
-    height: calc(100dvh - 4.5rem);
-  }
-}
-
-/* A conversation owns the viewport; do not add a second page-level bottom gap. */
-.app-shell-main:has(.app-chat-view) {
-  padding-bottom: 0;
-}
-
-/* Prevent iOS from leaving the document scaled or horizontally shifted after input focus. */
-@media (max-width: 767px) {
-  input,
-  textarea,
-  select,
-  button {
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .app-chat-view {
-    min-height: calc(100dvh - 3.25rem - env(safe-area-inset-bottom));
-  }
-}
-
-
-/* Visible keyboard focus across the app (including controls with custom Tailwind styles). */
-:where(a, button, input, textarea, select, [role="button"], [tabindex]):focus-visible {
-  outline: 2px solid rgba(255, 106, 0, 0.95);
-  outline-offset: 3px;
-}
-
-/* Respect the operating system motion preference and avoid forced animations. */
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-
-/* ISKRA SPORT — shared visual system */
-:root {
-  --iskra-bg: #101114;
-  --iskra-panel: #191a1e;
-  --iskra-panel-soft: #202228;
-  --iskra-orange: #ff6a00;
-  --iskra-muted: #a1a1aa;
-}
-
-body {
-  background:
-    radial-gradient(ellipse at 50% -18rem, rgba(255,106,0,.10), transparent 42rem),
-    var(--iskra-bg);
-}
-
-.app-shell-main {
-  isolation: isolate;
-}
-
-.app-shell-main > * {
-  animation: iskra-page-in .24s ease-out both;
-}
-
-@keyframes iskra-page-in {
-  from { opacity: .72; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.iskra-desktop-nav {
-  box-shadow: 0 8px 30px rgba(0,0,0,.16);
-}
-
-.iskra-mobile-nav {
-  box-shadow: 0 -12px 32px rgba(0,0,0,.28);
-  border-color: rgba(255,255,255,.09);
-}
-
-.iskra-mobile-nav button[aria-current="page"] {
-  background: rgba(255,106,0,.11);
-  color: #ff8a3d;
-}
-
-.iskra-mobile-nav button[aria-current="page"] svg {
-  filter: drop-shadow(0 0 7px rgba(255,106,0,.28));
-}
-
-@media (max-width: 380px) {
-  .iskra-mobile-nav button {
-    font-size: 9px;
-  }
-  .iskra-mobile-nav button svg {
-    width: 18px;
-    height: 18px;
-  }
-}
-
-button:disabled {
-  cursor: not-allowed;
-}
-
-img {
-  -webkit-user-drag: none;
-}
-
-::placeholder {
-  color: rgba(255,255,255,.32);
-  opacity: 1;
-}
-
-:where(input, textarea, select):focus {
-  border-color: rgba(255,106,0,.7) !important;
-  box-shadow: 0 0 0 3px rgba(255,106,0,.09);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-shell-main > * {
-    animation: none;
-  }
-}
-
-
-/* ISKRA SPORT internal workspace */
-.iskra-page {
-  --page-card: #191a1e;
-  --page-card-hover: #202228;
-  padding-top: clamp(1.25rem, 3vw, 2.5rem);
-  padding-bottom: clamp(2rem, 5vw, 3.5rem);
-}
-
-.iskra-page h1 {
-  font-size: clamp(1.65rem, 3.5vw, 2.15rem);
-  line-height: 1.08;
-  letter-spacing: -.045em;
-  font-weight: 900;
-}
-
-.iskra-page h1 + p {
-  margin-top: .55rem;
-  color: #a1a1aa;
-  line-height: 1.6;
-}
-
-.iskra-page article,
-.iskra-page form,
-.iskra-page > section,
-.iskra-page .rounded-3xl.border,
-.iskra-page .rounded-2xl.border {
-  border-color: rgba(255,255,255,.085);
-  box-shadow: 0 14px 40px rgba(0,0,0,.14);
-}
-
-.iskra-page article {
-  background: linear-gradient(145deg, rgba(32,34,40,.96), rgba(23,24,28,.98));
-  transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
-}
-
-.iskra-page article:hover {
-  border-color: rgba(255,106,0,.34);
-  box-shadow: 0 18px 42px rgba(0,0,0,.24), 0 0 0 1px rgba(255,106,0,.04);
-}
-
-.iskra-page input,
-.iskra-page textarea,
-.iskra-page select {
-  border-radius: 14px;
-  background-color: #111216;
-  border-color: rgba(255,255,255,.12);
-  color: #fff;
-  min-height: 44px;
-}
-
-.iskra-page textarea {
-  min-height: 92px;
-}
-
-.iskra-page button {
-  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
-}
-
-.iskra-page button:active:not(:disabled) {
-  transform: scale(.98);
-}
-
-.iskra-page button[class*="bg-spark-500"] {
-  box-shadow: 0 8px 24px rgba(255,106,0,.16);
-}
-
-.iskra-page button[class*="rounded-full"][class*="border-white"] {
-  border-color: rgba(255,255,255,.14);
-  background-color: rgba(255,255,255,.035);
-}
-
-.iskra-page [role="alert"] {
-  border-radius: 16px;
-}
-
-.iskra-page .text-white\/55,
-.iskra-page .text-white\/50 {
-  color: #a1a1aa;
-}
-
-.iskra-page .border-white\/10 {
-  border-color: rgba(255,255,255,.09);
-}
-
-@media (min-width: 768px) {
-  .iskra-page {
-    padding-top: 2.5rem;
-  }
-}
-
-@media (max-width: 767px) {
-  .iskra-page {
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
-  .iskra-page article,
-  .iskra-page form {
-    border-radius: 1.35rem;
-  }
-}
-
-
-/* --------------------------------------------------------------------------
-   ISKRA SPORT — unified visual finish
-   Graphite surfaces, warm orange accent, restrained depth and mobile-first UI.
-   -------------------------------------------------------------------------- */
-:root {
   --iskra-bg: #0c0e11;
   --iskra-panel: #15181d;
   --iskra-panel-raised: #1b1f25;
@@ -396,16 +18,33 @@ img {
 }
 
 html {
+  min-height: 100%;
   background: var(--iskra-bg);
+  scroll-behavior: smooth;
+  scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   min-height: 100vh;
+  margin: 0;
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
   background:
     radial-gradient(ellipse 75rem 32rem at 50% -23rem, rgba(255,106,0,.13), transparent 70%),
     radial-gradient(ellipse 48rem 30rem at 100% 42%, rgba(255,106,0,.035), transparent 72%),
     var(--iskra-bg);
   color: #f7f7f8;
+  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  width: 100%;
+  min-height: 100%;
+  overflow-x: clip;
 }
 
 ::selection {
@@ -413,81 +52,131 @@ body {
   color: #fff;
 }
 
-/* Desktop navigation: quieter glass surface with a clear active state. */
-.iskra-desktop-nav {
-  background: rgba(13,15,18,.84) !important;
-  border-color: rgba(255,255,255,.075) !important;
-  box-shadow: 0 12px 38px rgba(0,0,0,.22);
-  -webkit-backdrop-filter: blur(22px);
-  backdrop-filter: blur(22px);
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
-.iskra-desktop-nav > div {
-  min-height: 4.25rem;
+::-webkit-scrollbar-track {
+  background: #101216;
 }
 
-.iskra-desktop-nav nav button {
-  min-height: 2.55rem;
-  border: 1px solid transparent;
+::-webkit-scrollbar-thumb {
+  border: 2px solid #101216;
+  border-radius: 999px;
+  background: #454b54;
 }
 
-.iskra-desktop-nav nav button[aria-current="page"] {
-  border-color: rgba(255,255,255,.08);
-  background: linear-gradient(135deg, #ff7b1a, #f45b00);
-  box-shadow: 0 8px 26px rgba(255,106,0,.2);
+::-webkit-scrollbar-thumb:hover {
+  background: #626a75;
 }
 
-/* The mobile navigation becomes a floating dock instead of a full-width strip. */
-.iskra-mobile-nav {
-  position: fixed;
-  inset-inline: 12px;
-  bottom: calc(env(safe-area-inset-bottom) + 10px);
-  width: auto;
-  max-width: 640px;
-  margin-inline: auto;
-  overflow: hidden;
-  border: 1px solid rgba(255,255,255,.11) !important;
-  border-radius: 23px;
-  padding-bottom: 0 !important;
-  background: rgba(20,22,27,.94) !important;
-  box-shadow: 0 18px 48px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.045);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+.font-display {
+  font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif;
 }
 
-.iskra-mobile-nav > div {
-  min-height: 4.35rem;
-  padding: .35rem .45rem;
-  gap: .25rem;
+.text-gradient-spark {
+  background: linear-gradient(110deg, #ff9a4d, #ff6a00 62%, #f45b00);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-.iskra-mobile-nav button {
-  min-height: 3.6rem;
-  border: 1px solid transparent;
-  border-radius: 16px;
-  padding: .48rem .2rem;
-  color: rgba(255,255,255,.58);
+.bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 56px 56px;
 }
 
-.iskra-mobile-nav button[aria-current="page"] {
-  border-color: rgba(255,106,0,.18);
-  background: linear-gradient(180deg, rgba(255,106,0,.17), rgba(255,106,0,.075));
-  color: #ff9a5c;
+.bg-radial-spark {
+  background: radial-gradient(60% 50% at 50% 0%, rgba(255,106,0,.18), rgba(255,106,0,.055) 42%, transparent 72%);
 }
 
-.iskra-mobile-nav button[aria-current="page"] svg {
-  filter: drop-shadow(0 0 8px rgba(255,106,0,.28));
+.glass {
+  border: 1px solid rgba(255,255,255,.085);
+  background: rgba(25,28,34,.78);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 
+.card-hover {
+  transition: transform .24s cubic-bezier(.22,1,.36,1), box-shadow .24s ease, border-color .24s ease, background-color .24s ease;
+}
+
+.card-hover:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255,106,0,.32);
+  box-shadow: 0 18px 44px rgba(0,0,0,.24), 0 0 0 1px rgba(255,106,0,.035);
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+::placeholder {
+  color: rgba(255,255,255,.36);
+  opacity: 1;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Visible keyboard focus on links, buttons, form controls and custom controls. */
+:where(a, button, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid rgba(255,138,61,.96);
+  outline-offset: 3px;
+}
+
+/* Mobile viewport and chat layout. */
 .app-shell-main {
-  padding-bottom: calc(5.35rem + env(safe-area-inset-bottom));
+  min-height: 100dvh;
+  padding-bottom: calc(6.1rem + env(safe-area-inset-bottom));
+  isolation: isolate;
+}
+
+.app-shell-main > * {
+  animation: iskra-page-in .22s ease-out both;
+}
+
+@keyframes iskra-page-in {
+  from { opacity: .78; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.app-chat-view {
+  width: 100%;
+  height: calc(100dvh - 5.8rem - env(safe-area-inset-bottom));
+  min-height: 14rem;
+}
+
+.app-chat-messages {
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-sheet {
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-dialog {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .app-shell-main:has(.app-chat-view) {
   padding-bottom: 0;
 }
 
-/* A single surface language across athlete search, events, groups and profile. */
+/* Shared page frame, typography and card surfaces. */
 .iskra-page {
   padding-top: clamp(1.6rem, 3.2vw, 2.8rem);
   padding-bottom: clamp(2.6rem, 5vw, 4rem);
@@ -495,12 +184,16 @@ body {
 
 .iskra-page h1 {
   color: #fff;
+  font-size: clamp(1.65rem, 3.5vw, 2.15rem);
+  font-weight: 900;
+  line-height: 1.08;
   letter-spacing: -.055em;
   text-wrap: balance;
 }
 
 .iskra-page h1 + p {
   max-width: 46rem;
+  margin-top: .55rem;
   color: #a4a9b2;
   line-height: 1.65;
 }
@@ -527,9 +220,9 @@ body {
 }
 
 .iskra-page form,
-.iskra-page .bg-ink-900\/50,
-.iskra-page .bg-ink-900\/70,
-.iskra-page .bg-ink-900\/60 {
+.iskra-page .bg-ink-900\\/50,
+.iskra-page .bg-ink-900\\/70,
+.iskra-page .bg-ink-900\\/60 {
   background-color: rgba(24,27,33,.88);
 }
 
@@ -591,16 +284,96 @@ body {
   box-shadow: none;
 }
 
-.iskra-page .text-white\/55,
-.iskra-page .text-white\/50 {
+.iskra-page .text-white\\/55,
+.iskra-page .text-white\\/50 {
   color: #a2a8b2;
 }
 
-.iskra-page .border-white\/10 {
+.iskra-page .border-white\\/10 {
   border-color: rgba(255,255,255,.095);
 }
 
-/* Home screen hero: stronger hierarchy without changing its actions or data. */
+/* Desktop navigation: compact glass header with a distinct active item. */
+.iskra-desktop-nav {
+  border-color: rgba(255,255,255,.075) !important;
+  background: rgba(13,15,18,.84) !important;
+  box-shadow: 0 12px 38px rgba(0,0,0,.22);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+}
+
+.iskra-desktop-nav > div {
+  min-height: 4.25rem;
+}
+
+.iskra-desktop-nav nav button {
+  min-height: 2.55rem;
+  border: 1px solid transparent;
+}
+
+.iskra-desktop-nav nav button[aria-current="page"] {
+  border-color: rgba(255,255,255,.08);
+  background: linear-gradient(135deg, #ff7b1a, #f45b00);
+  box-shadow: 0 8px 26px rgba(255,106,0,.2);
+}
+
+/* Floating mobile dock; it remains scrollable when moderator navigation adds an item. */
+.iskra-mobile-nav {
+  position: fixed;
+  z-index: 40;
+  inset-inline: auto !important;
+  left: 50%;
+  right: auto !important;
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  width: min(calc(100vw - 24px), 640px);
+  max-width: 640px;
+  overflow: hidden;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255,255,255,.11) !important;
+  border-radius: 23px;
+  padding-bottom: 0 !important;
+  background: rgba(20,22,27,.94) !important;
+  box-shadow: 0 18px 48px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.045);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+
+.iskra-mobile-nav > div {
+  display: flex;
+  min-height: 4.35rem;
+  justify-content: flex-start;
+  gap: .25rem;
+  overflow-x: auto;
+  padding: .35rem .45rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.iskra-mobile-nav > div::-webkit-scrollbar {
+  display: none;
+}
+
+.iskra-mobile-nav button {
+  min-width: 52px;
+  min-height: 3.6rem;
+  flex: 1 0 52px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  padding: .48rem .2rem;
+  color: rgba(255,255,255,.58);
+}
+
+.iskra-mobile-nav button[aria-current="page"] {
+  border-color: rgba(255,106,0,.18);
+  background: linear-gradient(180deg, rgba(255,106,0,.17), rgba(255,106,0,.075));
+  color: #ff9a5c;
+}
+
+.iskra-mobile-nav button[aria-current="page"] svg {
+  filter: drop-shadow(0 0 8px rgba(255,106,0,.28));
+}
+
+/* Home screen. Keep the image, calls to action and sport cards aligned. */
 .iskra-home {
   padding-top: clamp(1.1rem, 2.8vw, 2rem);
 }
@@ -636,7 +409,7 @@ body {
   box-shadow: 0 16px 38px rgba(0,0,0,.2);
 }
 
-/* Login screen: one focused, premium card with comfortable form rhythm. */
+/* Authentication and password recovery share the same visual shell. */
 .iskra-auth {
   background:
     radial-gradient(ellipse 38rem 28rem at 50% 12%, rgba(255,106,0,.13), transparent 72%),
@@ -645,6 +418,7 @@ body {
 
 .iskra-auth-card {
   border: 1px solid rgba(255,255,255,.105);
+  border-radius: 1.75rem;
   background: linear-gradient(155deg, rgba(31,34,40,.9), rgba(18,21,26,.96));
   box-shadow: 0 28px 90px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.045);
 }
@@ -661,25 +435,95 @@ body {
   box-shadow: 0 12px 30px rgba(255,106,0,.2);
 }
 
-/* Keep layout comfortable on narrow devices and account for the floating dock. */
+/* Chat surface: one focused conversation with legible message contrast. */
+.iskra-chat-view {
+  overflow: hidden;
+  border-inline: 1px solid rgba(255,255,255,.055);
+  background: rgba(15,18,23,.72);
+}
+
+.iskra-chat-header {
+  min-height: 4.1rem;
+  flex: 0 0 auto;
+  border-color: var(--iskra-line) !important;
+  background: rgba(20,23,29,.92);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.iskra-chat-messages {
+  background:
+    radial-gradient(ellipse 34rem 24rem at 50% 0%, rgba(255,106,0,.035), transparent 75%),
+    transparent;
+}
+
+.iskra-chat-bubble {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  box-shadow: 0 5px 16px rgba(0,0,0,.12);
+}
+
+.iskra-chat-composer {
+  flex: 0 0 auto;
+  border-color: var(--iskra-line) !important;
+  background: rgba(17,20,25,.96);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.iskra-chat-input {
+  min-height: 2.85rem;
+  max-height: 8rem;
+  background: #11151b !important;
+}
+
+.iskra-chat-composer button {
+  box-shadow: 0 8px 22px rgba(255,106,0,.2);
+}
+
+/* Profile sheet and dialogs feel deliberate on both touch and desktop. */
+.iskra-profile-sheet {
+  border-color: rgba(255,255,255,.11);
+  background: linear-gradient(155deg, #1d2229, #14181e);
+  box-shadow: 0 28px 90px rgba(0,0,0,.48);
+}
+
 @media (min-width: 768px) {
   .app-shell-main {
     padding-bottom: 0;
   }
+
+  .app-chat-view {
+    height: calc(100dvh - 4.5rem);
+    min-height: 18rem;
+  }
+
+  .iskra-chat-view {
+    border-inline: 1px solid rgba(255,255,255,.07);
+    box-shadow: 0 12px 50px rgba(0,0,0,.16);
+  }
+
+  .iskra-home > header {
+    justify-content: flex-end;
+  }
+
+  .iskra-home > header > div:first-child {
+    display: none;
+  }
 }
 
 @media (max-width: 767px) {
-  .app-shell-main {
-    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
   }
 
-  .app-shell-main:has(.app-chat-view) {
-    padding-bottom: 0;
-  }
-
-  .app-chat-view {
-    height: calc(100dvh - 5.8rem - env(safe-area-inset-bottom));
-    min-height: 14rem;
+  input,
+  textarea,
+  select,
+  button {
+    -webkit-tap-highlight-color: transparent;
   }
 
   .iskra-page {
@@ -691,23 +535,33 @@ body {
   }
 
   .iskra-home-hero {
-    min-height: 34rem;
+    min-height: 30rem;
     border-radius: 1.65rem;
   }
 
   .iskra-home-hero > div.max-w-2xl {
-    padding: 2rem 1.35rem 2.35rem;
+    padding: 2rem 1.35rem 2.2rem;
   }
 
   .iskra-auth-card {
     border-radius: 1.5rem;
     padding: 1.35rem;
   }
+
+  .iskra-chat-view {
+    border-inline: 0;
+  }
+
+  .iskra-profile-sheet {
+    max-height: calc(100dvh - 1rem);
+    border-radius: 26px 26px 0 0;
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  }
 }
 
 @media (max-width: 380px) {
   .iskra-mobile-nav {
-    inset-inline: 8px;
+    width: calc(100vw - 16px);
     border-radius: 19px;
   }
 
@@ -722,12 +576,24 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iskra-page article,
-  .iskra-home section > div > button,
-  .iskra-home section > button {
-    transition: none;
+  html {
+    scroll-behavior: auto;
   }
 
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+
+  .app-shell-main > * {
+    animation: none;
+  }
+
+  .card-hover:hover,
   .iskra-page article:hover,
   .iskra-home section > div > button:hover,
   .iskra-home section > button:hover {
