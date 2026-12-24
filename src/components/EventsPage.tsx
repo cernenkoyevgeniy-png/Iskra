@@ -4,6 +4,7 @@ import {
   Plus, RefreshCw, Users, XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
+import MatchMediaImage from '@/components/MatchMediaImage';
 import { LAUNCH_CITY, SPORT_CATEGORIES } from '@/lib/types';
 import {
   joinEvent, leaveEvent, listEvents, listMyEventSubmissions, listPendingEvents,
@@ -271,6 +272,7 @@ function EventReviewQueue({ rows, onReviewed }: { rows: PendingEvent[]; onReview
             </div>
             <h3 className="mt-3 text-lg font-bold">{row.title}</h3>
             <p className="mt-2 whitespace-pre-wrap text-sm text-white/65">{row.description}</p>
+            {row.image_path && <MatchMediaImage path={row.image_path} alt={row.title} className="mt-4 aspect-[16/9] max-w-lg rounded-xl bg-white/[0.03]" />}
             <div className="mt-3 grid gap-2 text-sm text-white/65 sm:grid-cols-2">
               <p>{sportLabel(row.sport_key)}</p>
               <p>{formatDate(row.starts_at)}</p>
