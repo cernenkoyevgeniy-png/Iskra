@@ -262,7 +262,6 @@ AS $function$
             WHERE r.comment_image_path = p_name
               AND r.status = 'resolved'
               AND l.action = 'comment_removed'
-              AND l.moderator_id = auth.uid()
           )
         )
       )
@@ -477,7 +476,6 @@ BEGIN
       SELECT 1 FROM public.match_comment_report_logs l
       WHERE l.report_id = r.id
         AND l.action = 'comment_removed'
-        AND l.moderator_id = me
     );
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Нет подтверждённой очистки фото для этой жалобы';
