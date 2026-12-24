@@ -128,8 +128,17 @@ export async function deleteMatchComment(commentId: string): Promise<void> {
 
 
 export const MATCH_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
-const MATCH_IMAGE_SIGNED_TTL_SECONDS = 300;
+const MATCH_IMAGE_SIGNED_TTL_SECONDS = 120;
 const matchImageUrlCache = new Map<string, { url: string; expiresAt: number }>();
+let matchImageCacheUserId: string | null = null;
+
+supabase.auth.onAuthStateChange((_event, session) => {
+  const nextUserId = session?.user.id ?? null;
+  if (nextUserId !== matchImageCacheUserId) {
+    matchImageUrlCache.clear();
+    matchImageCacheUserId = nextUserId;
+  }
+});
 
 export class MatchMediaCleanupError extends Error {
   readonly path: string;
@@ -161,16 +170,39 @@ function normalizeMatchUploadError(error: { message?: string }): Error {
 
 export async function resolveMatchMediaUrl(path: string | null | undefined): Promise<string | null> {
   if (!path) return null;
-  const cached = matchImageUrlCache.get(path);
-  if (cached && cached.expiresAt > Date.now() + 20_000) return cached.url;
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user.id ?? null;
+  if (sessionError || !userId) {
+    matchImageUrlCache.clear();
+    matchImageCacheUserId = null;
+    return null;
+  }
+
+  if (userId !== matchImageCacheUserId) {
+    matchImageUrlCache.clear();
+    matchImageCacheUserId = userId;
+  }
+
+  const cacheKey = userId + ':' + path;
+  const cached = matchImageUrlCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now() + 15_000) return cached.url;
 
   const { data, error } = await supabase.storage
     .from('match-media')
     .createSignedUrl(path, MATCH_IMAGE_SIGNED_TTL_SECONDS);
   if (error || !data?.signedUrl) return null;
-  matchImageUrlCache.set(path, {
+
+  // A session switch while the Storage request was in flight must not put a
+  // signed URL issued for the previous account into the new account's cache.
+  const { data: currentSession } = await supabase.auth.getSession();
+  if (currentSession.session?.user.id !== userId || matchImageCacheUserId !== userId) {
+    return null;
+  }
+
+  matchImageUrlCache.set(cacheKey, {
     url: data.signedUrl,
-    expiresAt: Date.now() + (MATCH_IMAGE_SIGNED_TTL_SECONDS - 20) * 1000,
+    expiresAt: Date.now() + (MATCH_IMAGE_SIGNED_TTL_SECONDS - 15) * 1000,
   });
   return data.signedUrl;
 }
@@ -178,7 +210,10 @@ export async function resolveMatchMediaUrl(path: string | null | undefined): Pro
 export async function deleteMatchMediaObject(path: string): Promise<void> {
   const { error } = await supabase.storage.from('match-media').remove([path]);
   if (error) throw error;
-  matchImageUrlCache.delete(path);
+  // The cache is intentionally cleared across user namespaces after any deletion.
+  for (const key of matchImageUrlCache.keys()) {
+    if (key.endsWith(':' + path)) matchImageUrlCache.delete(key);
+  }
 }
 
 export async function listMyOrphanedMatchMedia(): Promise<string[]> {
