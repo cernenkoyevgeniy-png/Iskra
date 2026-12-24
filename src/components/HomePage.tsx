@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight,
   Handshake, MapPin, MessageCircle, Search, ShieldCheck, Sparkles,
@@ -15,6 +15,7 @@ import type { Tab } from '@/components/AppNav';
 type Props = {
   onNavigate: (tab: Tab) => void;
   onOpenChat: (userId: string) => void;
+  onSelectSport: (sportKey: string) => void;
 };
 
 const sports = [
@@ -28,7 +29,7 @@ function sportLabel(key: string) {
   return SPORT_CATEGORIES.find((sport) => sport.key === key)?.label ?? 'Спорт';
 }
 
-export default function HomePage({ onNavigate, onOpenChat }: Props) {
+export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Props) {
   const { profile } = useAuth();
   const nickname = profile?.nickname?.trim() || 'спортсмен';
   const city = profile?.city?.trim() || LAUNCH_CITY;
@@ -153,7 +154,7 @@ export default function HomePage({ onNavigate, onOpenChat }: Props) {
         <SectionHeading eyebrow="ВЫБИРАЙ НАПРАВЛЕНИЕ" title="Во что играем?" action="Все спортсмены" onAction={() => onNavigate('people')} />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {sports.map((sport) => (
-            <button key={sport.key} type="button" onClick={() => onNavigate('people')} className="group relative isolate aspect-[5/4] overflow-hidden rounded-2xl border border-white/10 bg-white/5 text-left sm:aspect-[4/3]">
+            <button key={sport.key} type="button" onClick={() => onSelectSport(sport.key)} className="group relative isolate aspect-[5/4] overflow-hidden rounded-2xl border border-white/10 bg-white/5 text-left sm:aspect-[4/3]">
               <img src={sport.image} alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
               <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
               <span className="absolute inset-x-3 bottom-3 sm:inset-x-4 sm:bottom-4">
@@ -267,7 +268,7 @@ export default function HomePage({ onNavigate, onOpenChat }: Props) {
 function QuickAction({
   icon, eyebrow, title, description, onClick,
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   eyebrow: string;
   title: string;
   description: string;
