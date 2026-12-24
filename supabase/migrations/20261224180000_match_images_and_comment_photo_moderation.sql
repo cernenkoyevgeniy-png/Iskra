@@ -164,7 +164,13 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
   SELECT auth.uid() IS NOT NULL
-    AND split_part(COALESCE(p_name, ''), '/', 1) = auth.uid()::text;
+    AND split_part(COALESCE(p_name, ''), '/', 1) = auth.uid()::text
+    AND NOT EXISTS (
+      SELECT 1 FROM public.events e WHERE e.image_path = p_name
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public.match_comments mc WHERE mc.image_path = p_name
+    );
 $function$;
 
 REVOKE ALL ON FUNCTION private.iskra_match_media_can_read(text) FROM PUBLIC, anon;
@@ -705,5 +711,16 @@ BEGIN
 END;
 $function$;
 
+
+
+REVOKE ALL ON FUNCTION private.iskra_rpc_list_my_match_submissions() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.iskra_rpc_list_my_match_submissions() TO authenticated;
+REVOKE ALL ON FUNCTION public.list_my_match_submissions() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_my_match_submissions() TO authenticated;
+
+REVOKE ALL ON FUNCTION private.iskra_rpc_list_pending_events() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.iskra_rpc_list_pending_events() TO authenticated;
+REVOKE ALL ON FUNCTION public.list_pending_events() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_pending_events() TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
