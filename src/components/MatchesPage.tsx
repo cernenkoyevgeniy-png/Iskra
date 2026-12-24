@@ -378,13 +378,13 @@ function MatchCard({
 function MatchSubmissionForm({
   onSubmitted,
   onCancel,
-  onCoverCleanupNeeded,
-  onCoverCleanupResolved,
+  onOrphanedPhotoAdded,
+  onOrphanedPhotoResolved,
 }: {
   onSubmitted: (imageAttached: boolean) => void;
   onCancel: () => void;
-  onCoverCleanupNeeded: (path: string) => void;
-  onCoverCleanupResolved: (path: string) => void;
+  onOrphanedPhotoAdded: (path: string) => void;
+  onOrphanedPhotoResolved: (path: string) => void;
 }) {
   const { profile, user } = useAuth();
   const [title, setTitle] = useState('');
@@ -416,7 +416,7 @@ function MatchSubmissionForm({
     setCoverCleanupBusy(true);
     try {
       await deleteMatchMediaObject(coverCleanupPath);
-      onCoverCleanupResolved(coverCleanupPath);
+      onOrphanedPhotoResolved(coverCleanupPath);
       setCoverCleanupPath(null);
       setError(null);
       if (pendingSubmissionCompletion) onSubmitted(false);
@@ -477,7 +477,7 @@ function MatchSubmissionForm({
           } catch (cause) {
             if (cause instanceof MatchMediaCleanupError) {
               setCoverCleanupPath(cause.path);
-              onCoverCleanupNeeded(cause.path);
+              onOrphanedPhotoAdded(cause.path);
               setPendingSubmissionCompletion(true);
               cleanupMustBeRetried = true;
               setError(cause.message);
@@ -641,8 +641,8 @@ export default function MatchesPage() {
   const [busyMatch, setBusyMatch] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [orphanedCoverPhotoPaths, setOrphanedCoverPhotoPaths] = useState<string[]>([]);
-  const [cleaningCoverPhotos, setCleaningCoverPhotos] = useState(false);
+  const [orphanedPhotoPaths, setOrphanedPhotoPaths] = useState<string[]>([]);
+  const [cleaningOrphanedPhotos, setCleaningCoverPhotos] = useState(false);
   const refreshRequestId = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -671,26 +671,40 @@ export default function MatchesPage() {
     return () => { refreshRequestId.current += 1; };
   }, [refresh, view]);
 
-  const addOrphanedCoverPhotoPath = (path: string) => {
-    setOrphanedCoverPhotoPaths((current) => current.includes(path) ? current : [...current, path]);
+  const refreshOrphanedPhotoPaths = useCallback(async () => {
+    try {
+      const paths = await listMyOrphanedMatchMedia();
+      setOrphanedPhotoPaths((current) => Array.from(new Set([...current, ...paths])));
+      setOrphanedPhotoError(null);
+    } catch (cause) {
+      setOrphanedPhotoError(cause instanceof Error ? cause.message : 'Не удалось загрузить список временных фото.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshOrphanedPhotoPaths();
+  }, [refreshOrphanedPhotoPaths]);
+
+  const addOrphanedPhotoPath = (path: string) => {
+    setOrphanedPhotoPaths((current) => current.includes(path) ? current : [...current, path]);
   };
 
-  const removeOrphanedCoverPhotoPath = (path: string) => {
-    setOrphanedCoverPhotoPaths((current) => current.filter((item) => item !== path));
+  const removeOrphanedPhotoPath = (path: string) => {
+    setOrphanedPhotoPaths((current) => current.filter((item) => item !== path));
   };
 
-  const retryOrphanedCoverPhotoCleanup = async () => {
-    if (cleaningCoverPhotos || orphanedCoverPhotoPaths.length === 0) return;
+  const retryOrphanedPhotoCleanup = async () => {
+    if (cleaningOrphanedPhotos || orphanedPhotoPaths.length === 0) return;
     setCleaningCoverPhotos(true);
     const failed: string[] = [];
-    for (const path of orphanedCoverPhotoPaths) {
+    for (const path of orphanedPhotoPaths) {
       try {
         await deleteMatchMediaObject(path);
       } catch {
         failed.push(path);
       }
     }
-    setOrphanedCoverPhotoPaths(failed);
+    setOrphanedPhotoPaths(failed);
     setCleaningCoverPhotos(false);
     if (failed.length > 0) setError('Не удалось очистить часть временных фото. Повтори попытку.');
     else setError(null);
@@ -749,11 +763,12 @@ export default function MatchesPage() {
 
       {notice && <p role="status" className="mt-5 flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</p>}
       {error && <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
-      {orphanedCoverPhotoPaths.length > 0 && (
+      {orphanedPhotoError && <p role="alert" className="mt-3 text-xs text-rose-200">{orphanedPhotoError}</p>}
+      {view !== 'create' && orphanedPhotoPaths.length > 0 && (
         <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/25 bg-amber-300/[0.04] p-3">
-          <p className="text-xs text-amber-100/80">Есть {orphanedCoverPhotoPaths.length} временных фото, которые не удалось удалить.</p>
-          <button type="button" onClick={() => void retryOrphanedCoverPhotoCleanup()} disabled={cleaningCoverPhotos} className="rounded-full border border-amber-300/30 px-3 py-2 text-xs font-semibold text-amber-100 disabled:opacity-40">
-            {cleaningCoverPhotos ? 'Очистка…' : 'Повторить очистку фото'}
+          <p className="text-xs text-amber-100/80">Есть {orphanedPhotoPaths.length} временных фото, которые не удалось удалить.</p>
+          <button type="button" onClick={() => void retryOrphanedPhotoCleanup()} disabled={cleaningOrphanedPhotos} className="rounded-full border border-amber-300/30 px-3 py-2 text-xs font-semibold text-amber-100 disabled:opacity-40">
+            {cleaningOrphanedPhotos ? 'Очистка…' : 'Очистить временные фото'}
           </button>
         </div>
       )}
@@ -784,13 +799,13 @@ export default function MatchesPage() {
             </div>
           )}
           {!loading && matches.length > 0 && <div className="mt-5 grid gap-4 lg:grid-cols-2">{matches.map((match) => (
-            <MatchCard key={match.id} match={match} busy={busyMatch === match.id} onToggle={toggleRegistration} onCommentCountChange={updateCommentCount} />
+            <MatchCard key={match.id} match={match} busy={busyMatch === match.id} onToggle={toggleRegistration} onCommentCountChange={updateCommentCount} onOrphanedPhotoAdded={addOrphanedPhotoPath} onOrphanedPhotoResolved={removeOrphanedPhotoPath} />
           ))}</div>}
           <p className="mt-8 border-t border-white/10 pt-4 text-xs leading-5 text-white/35">Площадка: Москва. Запись и комментарии доступны только для опубликованных проверенных матчей. Личные контакты и точные адреса не публикуются.</p>
         </>
       )}
 
-      {view === 'create' && <div className="mt-5"><MatchSubmissionForm onSubmitted={submitted} onCancel={() => setView('browse')} onCoverCleanupNeeded={addOrphanedCoverPhotoPath} onCoverCleanupResolved={removeOrphanedCoverPhotoPath} /></div>}
+      {view === 'create' && <div className="mt-5"><MatchSubmissionForm onSubmitted={submitted} onCancel={() => setView('browse')} onOrphanedPhotoAdded={addOrphanedPhotoPath} onOrphanedPhotoResolved={removeOrphanedPhotoPath} /></div>}
 
       {view === 'mine' && (
         <div className="mt-5">
