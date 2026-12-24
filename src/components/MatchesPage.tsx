@@ -179,17 +179,21 @@ function MatchCard({
     setCommentsError(null);
     try {
       const photoPath = comments.find((comment) => comment.id === commentId)?.image_path ?? null;
+      let photoCleanupFailed = false;
       await deleteMatchComment(commentId);
       onCommentCountChange(match.id, -1);
       if (photoPath) {
         try {
           await deleteMatchMediaObject(photoPath);
         } catch {
+          photoCleanupFailed = true;
           setOrphanedCommentPhotoPaths((current) => current.includes(photoPath) ? current : [...current, photoPath]);
-          setCommentsError('Комментарий удалён. Фото осталось закрытым в хранилище; очистку можно повторить ниже.');
         }
       }
       await refreshComments();
+      if (photoCleanupFailed) {
+        setCommentsError('Комментарий удалён. Фото осталось закрытым в хранилище; очистку можно повторить ниже.');
+      }
     } catch (cause) {
       setCommentsError(cause instanceof Error ? cause.message : 'Не удалось удалить комментарий.');
     } finally {
