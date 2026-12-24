@@ -271,7 +271,7 @@ function CardsView({
     <div className="mt-6">
       <div className="relative mx-auto max-w-sm overflow-hidden rounded-3xl border border-white/10 bg-ink-900 shadow-2xl">
         <div className="flex flex-col items-center p-6">
-          <button onClick={() => onOpenProfile(current)} className="transition-transform hover:scale-105">
+          <button type="button" onClick={() => onOpenProfile(current)} aria-label={`Открыть профиль ${current.nickname}`} className="transition-transform hover:scale-105">
             <AvatarLarge url={current.avatar_url} name={current.nickname} />
           </button>
           <button
@@ -332,6 +332,7 @@ function CardsView({
           disabled={acting}
           className="flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-ink-900 text-white/80 shadow-lg transition-all hover:scale-110 disabled:opacity-50"
           title="Пропустить"
+          aria-label="Пропустить спортсмена"
         >
           <X className="h-6 w-6" />
         </button>
@@ -340,6 +341,7 @@ function CardsView({
           disabled={acting}
           className="flex h-16 w-16 items-center justify-center rounded-full bg-spark-500 text-white shadow-xl transition-all hover:scale-110 disabled:opacity-50"
           title="Хочу тренироваться вместе"
+          aria-label="Выбрать спортивного партнёра"
         >
           {acting ? <Loader2 className="h-6 w-6 animate-spin" /> : <Handshake className="h-7 w-7" />}
         </button>
@@ -393,7 +395,7 @@ function MatchesView({
       {matches.map((m) => (
         <div key={m.match_id} className="card-hover rounded-2xl border border-white/10 bg-ink-900/50 p-4">
           <div className="flex items-center gap-3">
-            <button onClick={() => onOpenProfile(m)}>
+            <button type="button" onClick={() => onOpenProfile(m)} aria-label={`Открыть профиль ${m.nickname}`}>
               <Avatar url={m.avatar_url} name={m.nickname} size="lg" />
             </button>
             <button onClick={() => onOpenProfile(m)} className="min-w-0 flex-1 text-left">
