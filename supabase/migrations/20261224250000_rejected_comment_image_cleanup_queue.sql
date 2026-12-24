@@ -256,6 +256,55 @@ AS $wrapper$
   SELECT private.iskra_rpc_mark_rejected_match_image_cleaned(p_image_path);
 $wrapper$;
 
+-- Existing pending-photo moderation also rejects inactive accounts. It remains
+-- available during a publishing pause so the safety queue can be drained.
+CREATE OR REPLACE FUNCTION private.iskra_rpc_list_pending_match_comment_images()
+RETURNS TABLE (
+  comment_id uuid,
+  match_id uuid,
+  match_title text,
+  author_nickname text,
+  body text,
+  image_path text,
+  created_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  me uuid := auth.uid();
+BEGIN
+  IF me IS NULL
+     OR NOT private.is_current_user_active()
+     OR COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'moderator' THEN
+    RAISE EXCEPTION 'Доступ только для активных модераторов';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM private.event_safety_config c
+    WHERE c.singleton = true
+      AND c.operator_user_id = me
+      AND c.operator_verified = true
+  ) THEN
+    RAISE EXCEPTION 'Очередь фото доступна только назначенному взрослому оператору';
+  END IF;
+
+  RETURN QUERY
+  SELECT mc.id, e.id, e.title, p.nickname, mc.body, mc.image_path, mc.created_at
+  FROM public.match_comments mc
+  JOIN public.events e ON e.id = mc.event_id
+  JOIN public.profiles p ON p.id = mc.author_id
+  WHERE mc.image_status = 'pending'
+    AND mc.image_path IS NOT NULL
+    AND e.event_type = 'match'
+    AND e.status = 'approved'
+    AND e.city = 'Москва'
+  ORDER BY mc.created_at ASC
+  LIMIT 50;
+END;
+$function$;
+
 -- Harden the older report-image cleanup acknowledgement as well: the client
 -- cannot mark a report photo clean merely by calling the RPC. The object must
 -- actually be absent from the private Storage bucket.
