@@ -73,7 +73,7 @@ function MatchCard({
   match: PublicMatch;
   busy: boolean;
   onToggle: (match: PublicMatch) => void;
-  onCommentCountChange: (matchId: string, count: number) => void;
+  onCommentCountChange: (matchId: string, delta: number) => void;
 }) {
   const { user } = useAuth();
   const full = match.registered_count >= match.capacity && !match.is_registered;
