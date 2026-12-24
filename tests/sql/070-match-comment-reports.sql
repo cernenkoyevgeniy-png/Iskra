@@ -58,9 +58,11 @@ BEGIN
 
   IF position('is_current_user_active' IN v_create) = 0
      OR position('event_safety_config' IN v_create) = 0
-     OR position('publishing_enabled' IN v_create) = 0
-     OR position('blocks' IN v_create) = 0 THEN
-    RAISE EXCEPTION 'Creating a report must enforce active-account, publishing and block checks';
+     OR position('operator_user_id' IN v_create) = 0
+     OR position('operator_verified' IN v_create) = 0
+     OR position('blocks' IN v_create) = 0
+     OR position('publishing_enabled' IN v_create) > 0 THEN
+    RAISE EXCEPTION 'Creating a report must require the assigned adult operator while remaining available when publishing is paused';
   END IF;
 
   IF position('operator_user_id' IN v_list) = 0
@@ -70,12 +72,14 @@ BEGIN
     RAISE EXCEPTION 'Report queue must be restricted to the active assigned adult operator';
   END IF;
 
-  IF position('operator_user_id' IN v_review) = 0
+  IF position('is_current_user_active' IN v_review) = 0
+     OR position('app_metadata' IN v_review) = 0
+     OR position('operator_user_id' IN v_review) = 0
      OR position('operator_verified' IN v_review) = 0
-     OR position('publishing_enabled' IN v_review) = 0
+     OR position('publishing_enabled' IN v_review) > 0
      OR position('match_comment_report_logs' IN v_review) = 0
      OR position('DELETE FROM public.match_comments' IN v_review) = 0 THEN
-    RAISE EXCEPTION 'Review actions must be adult-operator gated and audited';
+    RAISE EXCEPTION 'Review actions must require the assigned adult operator and remain available while publishing is paused';
   END IF;
 
   IF NOT EXISTS (
