@@ -6,6 +6,10 @@ const source = await readFile(
   new URL('../src/lib/matches.ts', import.meta.url),
   'utf8',
 );
+const imageComponent = await readFile(
+  new URL('../src/components/MatchMediaImage.tsx', import.meta.url),
+  'utf8',
+);
 
 test('signed match-media URLs are isolated to the active user session', () => {
   assert.match(source, /let matchImageCacheUserId: string \| null = null/);
@@ -22,4 +26,13 @@ test('match-media deletion invalidates cached signed URLs across user namespaces
   assert.ok(start >= 0 && end > start);
   assert.match(source.slice(start, end), /key\.endsWith\(':' \+ path\)/);
   assert.match(source.slice(start, end), /matchImageUrlCache\.delete\(key\)/);
+});
+
+
+test('rendered signed URLs are scoped to both the current path and auth user', () => {
+  assert.match(imageComponent, /const \{ user \} = useAuth\(\)/);
+  assert.match(imageComponent, /userId: string \| null/);
+  assert.match(imageComponent, /imageState\.path === path && imageState\.userId === userId/);
+  assert.match(imageComponent, /\}, \[path, userId\]\)/);
+  assert.match(imageComponent, /Never render a signed URL obtained for a previous path or auth session/);
 });
