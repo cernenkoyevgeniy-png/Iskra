@@ -219,6 +219,15 @@ BEGIN
     RAISE EXCEPTION 'Отметить очистку может только назначенный взрослый оператор';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM storage.objects o
+    WHERE o.bucket_id = 'match-media'
+      AND o.name = p_image_path
+  ) THEN
+    RAISE EXCEPTION 'Файл всё ещё присутствует в Storage; очистка не подтверждена';
+  END IF;
+
   UPDATE private.iskra_rejected_match_image_cleanup q
   SET cleaned_by = me,
       cleaned_at = now()
