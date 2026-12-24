@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { LAUNCH_CITY } from '@/lib/types';
+import { getEventConfirmationError } from '@/lib/eventRules.js';
 
 export type EventStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
@@ -69,9 +70,8 @@ export async function listEvents(sportKey?: string): Promise<PublicEvent[]> {
 }
 
 export async function submitEvent(input: EventSubmissionInput): Promise<string> {
-  if (!input.publicVenueConfirmed || !input.adultSupervisionConfirmed) {
-    throw new Error('Для отправки заявки нужны подтверждения публичной площадки и присутствия ответственного взрослого.');
-  }
+  const confirmationError = getEventConfirmationError(input);
+  if (confirmationError) throw new Error(confirmationError);
   const { data, error } = await supabase.rpc('create_event_submission', {
     p_title: input.title.trim(),
     p_description: input.description.trim(),
