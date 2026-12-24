@@ -25,7 +25,10 @@ export default function MatchMediaImage({
     if (!path) return () => { active = false; };
 
     void resolveMatchMediaUrl(path).then((value) => {
-      if (active) setUrl(value);
+      if (active) {
+        if (value) setUrl(value);
+        else setFailed(true);
+      }
     }).catch(() => {
       if (active) setFailed(true);
     });
