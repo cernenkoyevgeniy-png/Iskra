@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
-  ImagePlus, MessageCircle, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users, X,
+  Flag, ImagePlus, MessageCircle, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users, X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { SPORT_CATEGORIES } from '@/lib/types';
@@ -10,10 +10,10 @@ import MatchMediaImage from '@/components/MatchMediaImage';
 import type { EventSubmissionInput, EventStatus } from '@/lib/events';
 import { joinEvent, leaveEvent } from '@/lib/events';
 import {
-  addMatchComment, deleteMatchComment, listMatchComments, listMatches,
+  addMatchComment, deleteMatchComment, listMatchComments, listMatches, reportMatchComment,
   listMyMatchSubmissions, submitMatch, uploadMatchCoverImage, uploadMatchCommentImage,
   deleteMatchMediaObject,
-  type MatchComment, type MatchSubmission, type PublicMatch,
+  type MatchComment, type MatchCommentReportReason, type MatchSubmission, type PublicMatch,
 } from '@/lib/matches';
 
 type View = 'browse' | 'create' | 'mine';
@@ -89,6 +89,12 @@ function MatchCard({
   const [commentImageError, setCommentImageError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [reportingCommentId, setReportingCommentId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState<MatchCommentReportReason>('inappropriate');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportSaving, setReportSaving] = useState<string | null>(null);
+  const [reportedCommentIds, setReportedCommentIds] = useState<string[]>([]);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
 
   const refreshComments = useCallback(async () => {
     setCommentsLoading(true);
@@ -188,6 +194,25 @@ function MatchCard({
     }
   };
 
+  const submitCommentReport = async (event: FormEvent, commentId: string) => {
+    event.preventDefault();
+    if (reportSaving) return;
+    setReportSaving(commentId);
+    setReportNotice(null);
+    setCommentsError(null);
+    try {
+      await reportMatchComment(commentId, reportReason, reportDetails);
+      setReportedCommentIds((current) => [...current, commentId]);
+      setReportingCommentId(null);
+      setReportDetails('');
+      setReportNotice('Жалоба отправлена. Её рассмотрит назначенный модератор.');
+    } catch (cause) {
+      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось отправить жалобу.');
+    } finally {
+      setReportSaving(null);
+    }
+  };
+
   return (
     <article className="overflow-hidden rounded-3xl border border-white/10 bg-ink-900/70 shadow-xl shadow-black/10">
       {match.image_path && <MatchMediaImage path={match.image_path} alt={match.title} className="aspect-[16/9] w-full bg-white/[0.03]" />}
@@ -233,6 +258,7 @@ function MatchCard({
         {commentsOpen && (
           <div className="space-y-3 border-t border-white/10 px-5 py-4">
             {commentsError && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{commentsError}</p>}
+            {reportNotice && <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-200">{reportNotice}</p>}
             {commentsLoading && <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-white/45" /></div>}
             {!commentsLoading && hasOlderComments && (
               <button
@@ -251,6 +277,13 @@ function MatchCard({
                   <p className="truncate text-xs font-bold text-spark-300">{comment.author_nickname}</p>
                   <div className="flex shrink-0 items-center gap-2">
                     <time className="text-[10px] text-white/35">{new Date(comment.created_at).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
+                    {!comment.is_mine && (reportedCommentIds.includes(comment.id) ? (
+                      <span className="text-[10px] text-emerald-200/75">Жалоба отправлена</span>
+                    ) : (
+                      <button type="button" onClick={() => { setReportingCommentId((current) => current === comment.id ? null : comment.id); setReportNotice(null); }} aria-label="Пожаловаться на комментарий" className="rounded-full p-1 text-white/35 transition hover:bg-amber-500/10 hover:text-amber-200">
+                        <Flag className="h-3.5 w-3.5" />
+                      </button>
+                    ))}
                     {comment.is_mine && (
                       <button type="button" onClick={() => void removeComment(comment.id)} disabled={deleting === comment.id} aria-label="Удалить комментарий" className="rounded-full p-1 text-white/35 transition hover:bg-rose-500/10 hover:text-rose-300 disabled:opacity-40">
                         {deleting === comment.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -262,6 +295,23 @@ function MatchCard({
                 {comment.image_path && <MatchMediaImage path={comment.image_path} alt="Фото в комментарии" className="mt-3 aspect-[4/3] max-w-sm rounded-xl bg-white/[0.03]" />}
                 {comment.is_mine && comment.image_status === 'pending' && <p className="mt-2 text-[10px] text-amber-200/75">Фото ожидает проверки модератором</p>}
                 {comment.is_mine && comment.image_status === 'rejected' && <p className="mt-2 text-[10px] text-rose-200/75">Фото не прошло проверку</p>}
+                {reportingCommentId === comment.id && (
+                  <form onSubmit={(event) => void submitCommentReport(event, comment.id)} className="mt-3 space-y-2 rounded-xl border border-white/10 bg-ink-950/70 p-3">
+                    <p className="text-xs font-semibold text-white/75">Причина жалобы</p>
+                    <select value={reportReason} onChange={(event) => setReportReason(event.target.value as MatchCommentReportReason)} className="w-full rounded-lg border border-white/10 bg-ink-900 px-3 py-2 text-xs text-white">
+                      <option value="inappropriate">Неподходящий контент</option>
+                      <option value="harassment">Оскорбления или травля</option>
+                      <option value="personal_data">Личные данные или контакты</option>
+                      <option value="spam">Спам</option>
+                      <option value="other">Другая причина</option>
+                    </select>
+                    <textarea value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} maxLength={500} rows={2} placeholder="Пояснение (необязательно)" className="w-full resize-y rounded-lg border border-white/10 bg-ink-900 px-3 py-2 text-xs text-white outline-none focus:border-spark-500/60" />
+                    <div className="flex flex-wrap gap-2">
+                      <button type="submit" disabled={reportSaving === comment.id} className="rounded-full bg-spark-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{reportSaving === comment.id ? 'Отправка…' : 'Отправить жалобу'}</button>
+                      <button type="button" disabled={reportSaving === comment.id} onClick={() => setReportingCommentId(null)} className="rounded-full border border-white/15 px-3 py-2 text-xs text-white/65 disabled:opacity-40">Отмена</button>
+                    </div>
+                  </form>
+                )}
               </div>
             ))}
             {commentImageError && <p role="alert" className="text-xs text-rose-200">{commentImageError}</p>}
