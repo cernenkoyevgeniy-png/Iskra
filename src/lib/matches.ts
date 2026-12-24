@@ -131,6 +131,16 @@ export const MATCH_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 const MATCH_IMAGE_SIGNED_TTL_SECONDS = 300;
 const matchImageUrlCache = new Map<string, { url: string; expiresAt: number }>();
 
+export class MatchMediaCleanupError extends Error {
+  readonly path: string;
+
+  constructor(path: string) {
+    super('Фото не удалось прикрепить, а временный файл не удалось удалить. Очистку можно повторить ниже.');
+    this.name = 'MatchMediaCleanupError';
+    this.path = path;
+  }
+}
+
 function validateMatchImage(blob: Blob) {
   if (blob.type !== 'image/jpeg') {
     throw new Error('Для матчей поддерживается JPEG. Выбери фото JPG или JPEG.');
@@ -191,7 +201,11 @@ export async function uploadMatchCoverImage(
     if (error) throw error;
     return path;
   } catch (cause) {
-    await supabase.storage.from('match-media').remove([path]);
+    try {
+      await deleteMatchMediaObject(path);
+    } catch {
+      throw new MatchMediaCleanupError(path);
+    }
     throw cause;
   }
 }
