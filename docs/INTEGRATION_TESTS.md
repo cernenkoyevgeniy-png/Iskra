@@ -4,7 +4,7 @@
 
 ## Жёсткая изоляция от рабочей базы
 
-Тесты намеренно запрещают подключённый проект Iskra `exvtakhkwvfqhdsuajzk`. Для запуска нужны одновременно:
+Тесты намеренно запрещают проект, к которому сейчас подключено приложение Iskra (`exvtakhkwvfqhdsuajzk`). Для запуска нужны одновременно:
 
 - точный project ref отдельной staging-базы в `ISKRA_STAGING_SUPABASE_PROJECT_REF`;
 - URL вида `https://<тот-же-project-ref>.supabase.co`;
