@@ -503,6 +503,7 @@ export default function ModerationPage() {
                 <p className="mt-3 rounded-xl bg-ink-950/80 p-3 whitespace-pre-wrap break-words text-sm text-white/80">{report.comment_body}</p>
                 <p className="mt-3 text-xs text-amber-200/80">Причина: {commentReportReasonLabel[report.reason]}</p>
                 {report.details && <p className="mt-2 whitespace-pre-wrap text-sm text-white/60">Пояснение: {report.details}</p>}
+                {report.comment_image_path && !report.comment_image_cleaned_at && <MatchMediaImage path={report.comment_image_path} alt="Фото из жалобы на комментарий" className="mt-3 aspect-[4/3] max-w-lg rounded-xl bg-white/[0.03]" />}
                 {!report.comment_exists && <p className="mt-2 text-xs text-white/40">Исходный комментарий уже удалён; сохранён снимок для аудита.</p>}
                 {report.comment_image_cleaned_at && <p className="mt-2 text-xs text-emerald-200/75">Фото удалено из закрытого хранилища</p>}
                 <label className="mt-4 block text-xs text-white/55">Заметка модератора
