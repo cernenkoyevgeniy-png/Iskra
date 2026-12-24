@@ -317,7 +317,10 @@ AS $wrapper$
   SELECT * FROM private.iskra_rpc_list_matches(p_city, p_sport_key, p_limit);
 $wrapper$;
 
-CREATE OR REPLACE FUNCTION private.iskra_rpc_list_my_match_submissions()
+DROP FUNCTION IF EXISTS public.list_my_match_submissions();
+DROP FUNCTION IF EXISTS private.iskra_rpc_list_my_match_submissions();
+
+CREATE FUNCTION private.iskra_rpc_list_my_match_submissions()
 RETURNS TABLE (
   id uuid, title text, status text, starts_at timestamptz, ends_at timestamptz,
   moderator_note text, created_at timestamptz, image_path text
@@ -624,5 +627,83 @@ REVOKE ALL ON FUNCTION private.iskra_rpc_review_match_comment_image(uuid,text,te
 GRANT EXECUTE ON FUNCTION private.iskra_rpc_review_match_comment_image(uuid,text,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.review_match_comment_image(uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.review_match_comment_image(uuid,text,text) TO authenticated;
+
+
+
+-- Pending event review includes the attached cover image so moderators can inspect it
+-- before approving a match.
+DROP FUNCTION IF EXISTS public.list_pending_events();
+DROP FUNCTION IF EXISTS private.iskra_rpc_list_pending_events();
+
+CREATE FUNCTION private.iskra_rpc_list_pending_events()
+RETURNS TABLE (
+  id uuid, title text, description text, sport_key text, starts_at timestamptz,
+  ends_at timestamptz, organizer_name text, venue_name text, venue_area text,
+  capacity integer, created_at timestamptz, created_by_nickname text, image_path text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE me uuid := auth.uid();
+BEGIN
+  IF me IS NULL THEN RAISE EXCEPTION 'Не авторизован'; END IF;
+  IF COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'moderator' THEN
+    RAISE EXCEPTION 'Доступ только для модераторов';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM private.event_safety_config c
+    WHERE c.singleton = true AND c.operator_user_id = me AND c.operator_verified = true
+  ) THEN RAISE EXCEPTION 'Очередь доступна только назначенному взрослому оператору'; END IF;
+
+  RETURN QUERY
+  SELECT e.id, e.title, e.description, e.sport_key, e.starts_at, e.ends_at,
+    e.organizer_name, e.venue_name, e.venue_area, e.capacity, e.created_at,
+    p.nickname, e.image_path
+  FROM public.events e
+  LEFT JOIN public.profiles p ON p.id = e.created_by
+  WHERE e.status = 'pending'
+  ORDER BY e.created_at ASC LIMIT 50;
+END;
+$function$;
+
+CREATE FUNCTION public.list_pending_events()
+RETURNS TABLE (
+  id uuid, title text, description text, sport_key text, starts_at timestamptz,
+  ends_at timestamptz, organizer_name text, venue_name text, venue_area text,
+  capacity integer, created_at timestamptz, created_by_nickname text, image_path text
+)
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $wrapper$
+  SELECT * FROM private.iskra_rpc_list_pending_events();
+$wrapper$;
+
+CREATE OR REPLACE FUNCTION private.iskra_rpc_delete_match_comment(p_comment_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  me uuid := auth.uid();
+  v_image_path text;
+BEGIN
+  IF me IS NULL THEN RAISE EXCEPTION 'Не авторизован'; END IF;
+  SELECT mc.image_path INTO v_image_path
+  FROM public.match_comments mc
+  WHERE mc.id = p_comment_id
+    AND (mc.author_id = me OR COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'moderator')
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Комментарий не найден или нет прав на удаление'; END IF;
+
+  DELETE FROM public.match_comments WHERE id = p_comment_id;
+  IF v_image_path IS NOT NULL THEN
+    DELETE FROM storage.objects WHERE bucket_id = 'match-media' AND name = v_image_path;
+  END IF;
+END;
+$function$;
+
 
 NOTIFY pgrst, 'reload schema';
