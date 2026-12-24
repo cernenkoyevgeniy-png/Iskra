@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const source = await readFile(
+  new URL('../src/lib/matches.ts', import.meta.url),
+  'utf8',
+);
+
+test('signed match-media URLs are isolated to the active user session', () => {
+  assert.match(source, /let matchImageCacheUserId: string \| null = null/);
+  assert.match(source, /supabase\.auth\.onAuthStateChange[\s\S]*?matchImageUrlCache\.clear\(\)/);
+  assert.match(source, /const cacheKey = userId \+ ':' \+ path/);
+  assert.match(source, /currentSession\.session\?\.user\.id !== userId/);
+  assert.match(source, /matchImageCacheUserId !== userId/);
+  assert.match(source, /MATCH_IMAGE_SIGNED_TTL_SECONDS = 120/);
+});
+
+test('match-media deletion invalidates cached signed URLs across user namespaces', () => {
+  const start = source.indexOf('export async function deleteMatchMediaObject');
+  const end = source.indexOf('\n}', start) + 2;
+  assert.ok(start >= 0 && end > start);
+  assert.match(source.slice(start, end), /key\.endsWith\(':' \+ path\)/);
+  assert.match(source.slice(start, end), /matchImageUrlCache\.delete\(key\)/);
+});
