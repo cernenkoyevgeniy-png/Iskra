@@ -22,6 +22,10 @@ const photoReviewMigration = await readFile(
   new URL('../supabase/migrations/20261224220000_keep_photo_moderation_available_during_publish_pause.sql', import.meta.url),
   'utf8',
 );
+const reportPhotoReadMigration = await readFile(
+  new URL('../supabase/migrations/20261224230000_keep_reported_comment_images_reviewable.sql', import.meta.url),
+  'utf8',
+);
 
 test('match media uploads have serialized per-account daily and retained-storage quotas', () => {
   assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(me::text \|\| ':match_media_uploads'/);
@@ -73,4 +77,12 @@ test('pending comment photos stay reviewable while publication is paused', () =>
   assert.match(review, /operator_verified = true/);
   assert.match(review, /is_current_user_active/);
   assert.doesNotMatch(review, /publishing_enabled/);
+});
+
+test('retained reported comment photos are readable only by the assigned operator', () => {
+  assert.match(reportPhotoReadMigration, /r\\.comment_image_path = p_name/);
+  assert.match(reportPhotoReadMigration, /r\\.comment_image_cleaned_at IS NULL/);
+  assert.match(reportPhotoReadMigration, /r\\.status <> 'dismissed'/);
+  assert.match(reportPhotoReadMigration, /c\\.operator_user_id = me/);
+  assert.match(reportPhotoReadMigration, /c\\.operator_verified = true/);
 });
