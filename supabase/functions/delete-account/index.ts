@@ -1,31 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isAllowedOrigin, parseAllowedOrigins } from "../_shared/origin-allowlist.mjs";
 
-const allowedOrigins = new Set([
-  // Stable project URL and stable branch alias for the isolated Vercel Preview.
-  "https://iskra-audit-preview.vercel.app",
-  "https://iskra-audit-preview-git-iskra-privacy-and-launch-e32292-iskra15.vercel.app",
-  "https://iskra-audit-preview-git-iskra-remediation-2026-12-20-iskra15.vercel.app",
-  "https://iskra-audit-preview-8qn8wv42q-iskra15.vercel.app",
-  "http://localhost:5173",
-  ...(Deno.env.get("APP_ALLOWED_ORIGINS") ?? "")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
-]);
-
-function isAllowedOrigin(origin: string | null): boolean {
-  if (!origin) return true;
-  if (allowedOrigins.has(origin)) return true;
-
-  try {
-    const parsedOrigin = new URL(origin);
-    return parsedOrigin.protocol === "https:"
-      && /^iskra-audit-preview(?:-[a-z0-9-]+)?-iskra15\.vercel\.app$/i.test(parsedOrigin.hostname);
-  } catch {
-    return false;
-  }
-}
+const allowedOrigins = parseAllowedOrigins(
+  Deno.env.get("APP_ALLOWED_ORIGINS") ?? "",
+  ["https://iskra-audit-preview.vercel.app"],
+);
 
 function corsHeadersFor(origin: string | null): HeadersInit {
   const headers: Record<string, string> = {
@@ -35,7 +15,7 @@ function corsHeadersFor(origin: string | null): HeadersInit {
     "Vary": "Origin",
   };
 
-  if (origin && isAllowedOrigin(origin)) {
+  if (origin && isAllowedOrigin(origin, allowedOrigins)) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
 
@@ -98,11 +78,12 @@ async function removeUserFiles(
 
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("Origin");
-  const corsHeaders = corsHeadersFor(origin);
 
-  if (origin && !isAllowedOrigin(origin)) {
-    return response(403, { error: "Источник запроса не разрешён." }, corsHeaders);
+  if (origin && !isAllowedOrigin(origin, allowedOrigins)) {
+    return response(403, { error: "Источник запроса не разрешён." }, corsHeadersFor(origin));
   }
+
+  const corsHeaders = corsHeadersFor(origin);
 
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
