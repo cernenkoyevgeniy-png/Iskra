@@ -181,6 +181,14 @@ export async function deleteMatchMediaObject(path: string): Promise<void> {
   matchImageUrlCache.delete(path);
 }
 
+export async function listMyOrphanedMatchMedia(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('list_my_orphaned_match_media', {
+    p_limit: 100,
+  });
+  if (error) throw error;
+  return ((data ?? []) as Array<{ image_path: string }>).map((item) => item.image_path);
+}
+
 export async function uploadMatchCoverImage(
   userId: string,
   matchId: string,
