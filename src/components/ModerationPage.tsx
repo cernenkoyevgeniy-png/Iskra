@@ -330,17 +330,13 @@ export default function ModerationPage() {
         const { error: storageError } = await supabase.storage
           .from('match-media')
           .remove([report.comment_image_path]);
-        if (storageError) {
-          await loadMatchCommentReports();
-          throw new Error('Комментарий удалён. Фото осталось закрытым в хранилище; используй кнопку очистки в карточке жалобы.');
-        }
-
         const { error: markError } = await supabase.rpc('mark_match_comment_report_image_cleaned', {
           p_report_id: report.report_id,
         });
         if (markError) {
           await loadMatchCommentReports();
-          throw new Error('Фото удалено, но отметку очистки не удалось сохранить. Повтори очистку в карточке жалобы.');
+          const storageMessage = storageError ? storageError.message + '. ' : '';
+          throw new Error(storageMessage + 'Фото осталось в очереди очистки: ' + markError.message);
         }
       }
 
@@ -361,12 +357,14 @@ export default function ModerationPage() {
       const { error: storageError } = await supabase.storage
         .from('match-media')
         .remove([report.comment_image_path]);
-      if (storageError) throw storageError;
 
       const { error: markError } = await supabase.rpc('mark_match_comment_report_image_cleaned', {
         p_report_id: report.report_id,
       });
-      if (markError) throw markError;
+      if (markError) {
+        const storageMessage = storageError ? storageError.message + '. ' : '';
+        throw new Error(storageMessage + markError.message);
+      }
       await loadMatchCommentReports();
     } catch (cause) {
       setMatchCommentReportsError(cause instanceof Error ? cause.message : 'Не удалось очистить фото из хранилища.');
