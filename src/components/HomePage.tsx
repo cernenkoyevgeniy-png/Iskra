@@ -128,7 +128,7 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
         <QuickAction icon={<Search className="h-5 w-5" />} eyebrow="ПОИСК" title="Игроки" description="Найди людей по видам спорта и интересам." onClick={() => onNavigate('people')} />
         <QuickAction icon={<Handshake className="h-5 w-5" />} eyebrow="ПОДБОР" title="Партнёр" description="Посмотри взаимные рекомендации." onClick={() => onNavigate('match')} />
         <QuickAction icon={<Users className="h-5 w-5" />} eyebrow="КОМАНДЫ" title="Команды" description="Общайся и тренируйся вместе." onClick={() => onNavigate('communities')} />
-        <QuickAction icon={<CalendarDays className="h-5 w-5" />} eyebrow="ПЛАНЫ" title="События" description="Предложи тренировку на проверку." onClick={() => onNavigate('events')} />
+        <QuickAction icon={<CalendarDays className="h-5 w-5" />} eyebrow="ИГРА" title="Матчи" description="Создай матч или найди команду." onClick={() => onNavigate('matches')} />
       </section>
 
       <section className="mt-10">
