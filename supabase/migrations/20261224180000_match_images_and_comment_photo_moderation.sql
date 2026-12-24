@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS public.match_comment_image_moderation_logs (
   moderator_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   decision text NOT NULL CHECK (decision IN ('approved', 'rejected')),
   note text,
+  image_path text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -164,12 +165,19 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
   SELECT auth.uid() IS NOT NULL
-    AND split_part(COALESCE(p_name, ''), '/', 1) = auth.uid()::text
-    AND NOT EXISTS (
-      SELECT 1 FROM public.events e WHERE e.image_path = p_name
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM public.match_comments mc WHERE mc.image_path = p_name
+    AND (
+      (
+        split_part(COALESCE(p_name, ''), '/', 1) = auth.uid()::text
+        AND NOT EXISTS (SELECT 1 FROM public.events e WHERE e.image_path = p_name)
+        AND NOT EXISTS (SELECT 1 FROM public.match_comments mc WHERE mc.image_path = p_name)
+      )
+      OR (
+        COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'moderator'
+        AND EXISTS (
+          SELECT 1 FROM public.match_comment_image_moderation_logs l
+          WHERE l.image_path = p_name AND l.decision = 'rejected'
+        )
+      )
     );
 $function$;
 
@@ -576,8 +584,8 @@ BEGIN
   FOR UPDATE;
   IF NOT FOUND OR v_image_path IS NULL THEN RAISE EXCEPTION 'Фото не найдено или уже рассмотрено'; END IF;
 
-  INSERT INTO public.match_comment_image_moderation_logs (comment_id, moderator_id, decision, note)
-  VALUES (p_comment_id, me, p_decision, v_note);
+  INSERT INTO public.match_comment_image_moderation_logs (comment_id, moderator_id, decision, note, image_path)
+  VALUES (p_comment_id, me, p_decision, v_note, v_image_path);
 
   UPDATE public.match_comments
   SET image_status = p_decision,
@@ -587,9 +595,6 @@ BEGIN
       image_path = CASE WHEN p_decision = 'rejected' THEN NULL ELSE image_path END
   WHERE id = p_comment_id;
 
-  IF p_decision = 'rejected' THEN
-    DELETE FROM storage.objects WHERE bucket_id = 'match-media' AND name = v_image_path;
-  END IF;
 END;
 $function$;
 
@@ -685,33 +690,6 @@ SET search_path = ''
 AS $wrapper$
   SELECT * FROM private.iskra_rpc_list_pending_events();
 $wrapper$;
-
-CREATE OR REPLACE FUNCTION private.iskra_rpc_delete_match_comment(p_comment_id uuid)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-DECLARE
-  me uuid := auth.uid();
-  v_image_path text;
-BEGIN
-  IF me IS NULL THEN RAISE EXCEPTION 'Не авторизован'; END IF;
-  SELECT mc.image_path INTO v_image_path
-  FROM public.match_comments mc
-  WHERE mc.id = p_comment_id
-    AND (mc.author_id = me OR COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'moderator')
-  FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Комментарий не найден или нет прав на удаление'; END IF;
-
-  DELETE FROM public.match_comments WHERE id = p_comment_id;
-  IF v_image_path IS NOT NULL THEN
-    DELETE FROM storage.objects WHERE bucket_id = 'match-media' AND name = v_image_path;
-  END IF;
-END;
-$function$;
-
-
 
 REVOKE ALL ON FUNCTION private.iskra_rpc_list_my_match_submissions() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.iskra_rpc_list_my_match_submissions() TO authenticated;
