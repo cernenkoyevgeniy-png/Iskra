@@ -348,7 +348,7 @@ function MatchCard({
                 placeholder="Написать комментарий…"
                 className="min-h-11 flex-1 resize-y rounded-xl border border-white/10 bg-ink-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/30 focus:border-spark-500/60"
               />
-              <label className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:bg-white/5" title="Прикрепить фото">
+              <label className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/70 transition ${sending ? "cursor-not-allowed opacity-40" : "cursor-pointer hover:bg-white/5"}`} aria-disabled={sending} title="Прикрепить фото">
                 <ImagePlus className="h-4 w-4" />
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={sending} onChange={async (event) => {
                   const file = event.target.files?.[0];
@@ -568,7 +568,7 @@ function MatchSubmissionForm({
             <p className="text-sm font-bold text-white">Фото матча</p>
             <p className="mt-1 text-xs text-white/45">Добавь изображение площадки или спортивного зала. До 2 МБ.</p>
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-white/75 hover:bg-white/5">
+          <label className={`inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-white/75 ${fieldsDisabled ? "cursor-not-allowed opacity-40" : "cursor-pointer hover:bg-white/5"}`} aria-disabled={fieldsDisabled}>
             <ImagePlus className="h-4 w-4" /> Выбрать фото
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={fieldsDisabled} onChange={async (event) => {
               const file = event.target.files?.[0];
