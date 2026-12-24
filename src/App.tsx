@@ -105,7 +105,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
         }
       }} isModerator={isModerator} newReportsCount={newReportCount} />
       <main className="app-shell-main">
-        {tab === 'home' && <HomePage onNavigate={setTab} />}
+        {tab === 'home' && <HomePage onNavigate={setTab} onOpenChat={openChat} />}
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
         {tab === 'people' && <PeoplePage onOpenChat={openChat} />}
         {tab === 'chats' && (
