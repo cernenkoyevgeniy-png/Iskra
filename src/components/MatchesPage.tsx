@@ -89,6 +89,8 @@ function MatchCard({
   const [commentImageError, setCommentImageError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [orphanedCommentPhotoPath, setOrphanedCommentPhotoPath] = useState<string | null>(null);
+  const [cleaningOrphanedPhoto, setCleaningOrphanedPhoto] = useState(false);
   const [reportingCommentId, setReportingCommentId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState<MatchCommentReportReason>('inappropriate');
   const [reportDetails, setReportDetails] = useState('');
@@ -183,7 +185,8 @@ function MatchCard({
         try {
           await deleteMatchMediaObject(photoPath);
         } catch {
-          setCommentsError('Комментарий удалён. Фото осталось закрытым в хранилище и требует очистки.');
+          setOrphanedCommentPhotoPath(photoPath);
+          setCommentsError('Комментарий удалён. Фото осталось закрытым в хранилище; очистку можно повторить ниже.');
         }
       }
       await refreshComments();
@@ -191,6 +194,20 @@ function MatchCard({
       setCommentsError(cause instanceof Error ? cause.message : 'Не удалось удалить комментарий.');
     } finally {
       setDeleting(null);
+    }
+  };
+
+  const retryOrphanedPhotoCleanup = async () => {
+    if (!orphanedCommentPhotoPath || cleaningOrphanedPhoto) return;
+    setCleaningOrphanedPhoto(true);
+    setCommentsError(null);
+    try {
+      await deleteMatchMediaObject(orphanedCommentPhotoPath);
+      setOrphanedCommentPhotoPath(null);
+    } catch (cause) {
+      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось очистить фото. Попробуй ещё раз.');
+    } finally {
+      setCleaningOrphanedPhoto(false);
     }
   };
 
@@ -259,6 +276,7 @@ function MatchCard({
           <div className="space-y-3 border-t border-white/10 px-5 py-4">
             {commentsError && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{commentsError}</p>}
             {reportNotice && <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-200">{reportNotice}</p>}
+            {orphanedCommentPhotoPath && <button type="button" onClick={() => void retryOrphanedPhotoCleanup()} disabled={cleaningOrphanedPhoto} className="w-full rounded-xl border border-amber-300/25 px-3 py-2 text-xs font-semibold text-amber-100/85 disabled:opacity-40">{cleaningOrphanedPhoto ? 'Очистка…' : 'Повторить очистку оставшегося фото'}</button>}
             {commentsLoading && <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-white/45" /></div>}
             {!commentsLoading && hasOlderComments && (
               <button
