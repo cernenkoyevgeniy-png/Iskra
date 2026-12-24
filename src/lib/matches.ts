@@ -80,13 +80,19 @@ export async function listMyMatchSubmissions(): Promise<MatchSubmission[]> {
   return (data ?? []) as MatchSubmission[];
 }
 
-export async function listMatchComments(matchId: string): Promise<MatchComment[]> {
+export async function listMatchComments(
+  matchId: string,
+  before?: Pick<MatchComment, 'id' | 'created_at'>,
+): Promise<MatchComment[]> {
   const { data, error } = await supabase.rpc('list_match_comments', {
     p_match_id: matchId,
     p_limit: 50,
+    p_before_created_at: before?.created_at ?? null,
+    p_before_id: before?.id ?? null,
   });
   if (error) throw error;
-  return (data ?? []) as MatchComment[];
+  // The RPC pages newest-first; the UI renders each page oldest-to-newest.
+  return ((data ?? []) as MatchComment[]).reverse();
 }
 
 export async function addMatchComment(matchId: string, body: string, imagePath: string | null = null): Promise<string> {
