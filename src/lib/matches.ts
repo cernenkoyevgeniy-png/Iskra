@@ -18,6 +18,7 @@ export type PublicMatch = {
   is_registered: boolean;
   city: string;
   comment_count: number;
+  image_path: string | null;
 };
 
 export type MatchSubmission = {
@@ -28,6 +29,7 @@ export type MatchSubmission = {
   ends_at: string;
   moderator_note: string | null;
   created_at: string;
+  image_path: string | null;
 };
 
 export type MatchComment = {
@@ -36,6 +38,8 @@ export type MatchComment = {
   created_at: string;
   author_nickname: string;
   is_mine: boolean;
+  image_path: string | null;
+  image_status: 'pending' | 'approved' | 'rejected' | null;
 };
 
 export async function listMatches(sportKey?: string): Promise<PublicMatch[]> {
@@ -85,10 +89,11 @@ export async function listMatchComments(matchId: string): Promise<MatchComment[]
   return (data ?? []) as MatchComment[];
 }
 
-export async function addMatchComment(matchId: string, body: string): Promise<string> {
-  const { data, error } = await supabase.rpc('add_match_comment', {
+export async function addMatchComment(matchId: string, body: string, imagePath: string | null = null): Promise<string> {
+  const { data, error } = await supabase.rpc('add_match_comment_with_image', {
     p_match_id: matchId,
     p_body: body.trim(),
+    p_image_path: imagePath,
   });
   if (error) throw error;
   if (typeof data !== 'string') throw new Error('Сервер не вернул идентификатор комментария.');
@@ -98,4 +103,79 @@ export async function addMatchComment(matchId: string, body: string): Promise<st
 export async function deleteMatchComment(commentId: string): Promise<void> {
   const { error } = await supabase.rpc('delete_match_comment', { p_comment_id: commentId });
   if (error) throw error;
+}
+
+
+export const MATCH_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+const MATCH_IMAGE_SIGNED_TTL_SECONDS = 300;
+const matchImageUrlCache = new Map<string, { url: string; expiresAt: number }>();
+
+function validateMatchImage(blob: Blob) {
+  if (blob.type !== 'image/jpeg') {
+    throw new Error('Для матчей поддерживается JPEG. Выбери фото JPG или JPEG.');
+  }
+  if (blob.size < 1 || blob.size > MATCH_IMAGE_MAX_BYTES) {
+    throw new Error('Фото должно весить не больше 2 МБ.');
+  }
+}
+
+export async function resolveMatchMediaUrl(path: string | null | undefined): Promise<string | null> {
+  if (!path) return null;
+  const cached = matchImageUrlCache.get(path);
+  if (cached && cached.expiresAt > Date.now() + 20_000) return cached.url;
+
+  const { data, error } = await supabase.storage
+    .from('match-media')
+    .createSignedUrl(path, MATCH_IMAGE_SIGNED_TTL_SECONDS);
+  if (error || !data?.signedUrl) return null;
+  matchImageUrlCache.set(path, {
+    url: data.signedUrl,
+    expiresAt: Date.now() + (MATCH_IMAGE_SIGNED_TTL_SECONDS - 20) * 1000,
+  });
+  return data.signedUrl;
+}
+
+export async function deleteMatchMediaObject(path: string): Promise<void> {
+  const { error } = await supabase.storage.from('match-media').remove([path]);
+  if (error) throw error;
+  matchImageUrlCache.delete(path);
+}
+
+export async function uploadMatchCoverImage(
+  userId: string,
+  matchId: string,
+  blob: Blob,
+): Promise<string> {
+  validateMatchImage(blob);
+  const path = userId + '/' + matchId + '/cover/' + crypto.randomUUID() + '.jpg';
+  const { error: uploadError } = await supabase.storage
+    .from('match-media')
+    .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
+  if (uploadError) throw uploadError;
+
+  try {
+    const { error } = await supabase.rpc('attach_match_cover_image', {
+      p_match_id: matchId,
+      p_image_path: path,
+    });
+    if (error) throw error;
+    return path;
+  } catch (cause) {
+    await supabase.storage.from('match-media').remove([path]);
+    throw cause;
+  }
+}
+
+export async function uploadMatchCommentImage(
+  userId: string,
+  matchId: string,
+  blob: Blob,
+): Promise<string> {
+  validateMatchImage(blob);
+  const path = userId + '/' + matchId + '/comments/' + crypto.randomUUID() + '.jpg';
+  const { error } = await supabase.storage
+    .from('match-media')
+    .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
+  if (error) throw error;
+  return path;
 }
