@@ -50,13 +50,14 @@ const PAGE_SIZE = 100;
 async function listUserFiles(
   admin: ReturnType<typeof createClient>,
   prefix: string,
+  bucket: "avatars" | "match-media",
 ): Promise<string[]> {
   const files: string[] = [];
   let offset = 0;
 
   while (true) {
     const { data, error } = await admin.storage
-      .from("avatars")
+      .from(bucket)
       .list(prefix, { limit: PAGE_SIZE, offset, sortBy: { column: "name", order: "asc" } });
 
     if (error) throw new Error("Не удалось получить список файлов аккаунта.");
@@ -68,7 +69,7 @@ async function listUserFiles(
       // Storage list returns folders with a null id. Recurse so older nested
       // avatar paths are cleaned up as well as the current flat avatar path.
       if (entry.id === null) {
-        files.push(...await listUserFiles(admin, `${prefix}/${entry.name}`));
+        files.push(...await listUserFiles(admin, `${prefix}/${entry.name}`, bucket));
       } else {
         files.push(`${prefix}/${entry.name}`);
       }
@@ -84,13 +85,14 @@ async function listUserFiles(
 async function removeUserFiles(
   admin: ReturnType<typeof createClient>,
   userId: string,
+  bucket: "avatars" | "match-media",
 ): Promise<void> {
-  const paths = await listUserFiles(admin, userId);
+  const paths = await listUserFiles(admin, userId, bucket);
 
   for (let index = 0; index < paths.length; index += 100) {
     const batch = paths.slice(index, index + 100);
-    const { error } = await admin.storage.from("avatars").remove(batch);
-    if (error) throw new Error("Не удалось удалить файлы аватара аккаунта.");
+    const { error } = await admin.storage.from(bucket).remove(batch);
+    if (error) throw new Error(`Не удалось очистить файлы аккаунта из хранилища ${bucket}.`);
   }
 }
 
@@ -173,9 +175,10 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
-    // This project currently has one user-owned Storage bucket. If new buckets
-    // are added later, extend this allowlist and test cleanup before release.
-    await removeUserFiles(admin, user.id);
+    // Clean both user-owned buckets before deleting Auth. If any Storage
+    // cleanup fails, the account remains intact so the operation can be retried.
+    await removeUserFiles(admin, user.id, "avatars");
+    await removeUserFiles(admin, user.id, "match-media");
 
     // Avoid leaving a broken avatar URL if Auth deletion itself fails.
     const { error: profileUpdateError } = await admin
