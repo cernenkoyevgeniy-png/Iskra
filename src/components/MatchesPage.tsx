@@ -11,7 +11,7 @@ import type { EventSubmissionInput, EventStatus } from '@/lib/events';
 import { joinEvent, leaveEvent } from '@/lib/events';
 import {
   addMatchComment, deleteMatchComment, listMatchComments, listMatches, reportMatchComment,
-  listMyMatchSubmissions, submitMatch, uploadMatchCoverImage, uploadMatchCommentImage,
+  listMyMatchSubmissions, listMyOrphanedMatchMedia, submitMatch, uploadMatchCoverImage, uploadMatchCommentImage,
   deleteMatchMediaObject, MatchMediaCleanupError,
   type MatchComment, type MatchCommentReportReason, type MatchSubmission, type PublicMatch,
 } from '@/lib/matches';
@@ -69,11 +69,15 @@ function MatchCard({
   busy,
   onToggle,
   onCommentCountChange,
+  onOrphanedPhotoAdded,
+  onOrphanedPhotoResolved,
 }: {
   match: PublicMatch;
   busy: boolean;
   onToggle: (match: PublicMatch) => void;
   onCommentCountChange: (matchId: string, delta: number) => void;
+  onOrphanedPhotoAdded: (path: string) => void;
+  onOrphanedPhotoResolved: (path: string) => void;
 }) {
   const { user } = useAuth();
   const full = match.registered_count >= match.capacity && !match.is_registered;
@@ -166,6 +170,7 @@ function MatchCard({
             setOrphanedCommentPhotoPaths((current) =>
               current.includes(pathToClean) ? current : [...current, pathToClean]
             );
+            onOrphanedPhotoAdded(pathToClean);
           }
         }
         throw cause;
@@ -197,6 +202,7 @@ function MatchCard({
         } catch {
           photoCleanupFailed = true;
           setOrphanedCommentPhotoPaths((current) => current.includes(photoPath) ? current : [...current, photoPath]);
+          onOrphanedPhotoAdded(photoPath);
         }
       }
       await refreshComments();
@@ -218,6 +224,7 @@ function MatchCard({
     for (const path of orphanedCommentPhotoPaths) {
       try {
         await deleteMatchMediaObject(path);
+        onOrphanedPhotoResolved(path);
       } catch {
         failedPaths.push(path);
       }
