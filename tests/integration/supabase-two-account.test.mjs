@@ -2,25 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { isAllowedStagingSupabaseTarget } from './staging-target.mjs';
 
 const url = process.env.ISKRA_TEST_SUPABASE_URL ?? '';
+const stagingProjectRef = process.env.ISKRA_STAGING_SUPABASE_PROJECT_REF ?? '';
 const anonKey = process.env.ISKRA_TEST_SUPABASE_ANON_KEY ?? '';
 const emailA = process.env.ISKRA_TEST_USER_A_EMAIL ?? '';
 const passwordA = process.env.ISKRA_TEST_USER_A_PASSWORD ?? '';
 const emailB = process.env.ISKRA_TEST_USER_B_EMAIL ?? '';
 const passwordB = process.env.ISKRA_TEST_USER_B_PASSWORD ?? '';
 
-const allowedHost = 'exvtakhkwvfqhdsuajzk.supabase.co';
 const integrationEnabled =
   process.env.ISKRA_RUN_INTEGRATION_TESTS === 'true' &&
   Boolean(anonKey && emailA && passwordA && emailB && passwordB) &&
-  (() => {
-    try {
-      return new URL(url).hostname === allowedHost;
-    } catch {
-      return false;
-    }
-  })();
+  isAllowedStagingSupabaseTarget(url, stagingProjectRef);
 
 const skipReason =
   'Integration tests are opt-in. Configure two disposable accounts and the isolated Iskra staging project; see docs/INTEGRATION_TESTS.md.';
