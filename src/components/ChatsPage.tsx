@@ -434,7 +434,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       </div>
 
       {/* Messages */}
-      <div className="app-chat-messages flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
+      <div className="iskra-chat-messages app-chat-messages flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
         {hasOlder && !loading && (
           <div className="flex justify-center">
             <button onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/70 disabled:opacity-50">
