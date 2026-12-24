@@ -227,7 +227,7 @@ button:disabled {
   background-color: rgba(24,27,33,.88);
 }
 
-.iskra-page input,
+.iskra-page input:not([type="radio"]):not([type="checkbox"]):not([type="range"]):not([type="file"]),
 .iskra-page textarea,
 .iskra-page select {
   min-height: 46px;
@@ -242,13 +242,13 @@ button:disabled {
   min-height: 96px;
 }
 
-.iskra-page input:hover,
+.iskra-page input:not([type="radio"]):not([type="checkbox"]):not([type="range"]):not([type="file"]):hover,
 .iskra-page textarea:hover,
 .iskra-page select:hover {
   border-color: rgba(255,255,255,.2);
 }
 
-.iskra-page input:focus,
+.iskra-page input:not([type="radio"]):not([type="checkbox"]):not([type="range"]):not([type="file"]):focus,
 .iskra-page textarea:focus,
 .iskra-page select:focus {
   border-color: rgba(255,133,61,.72) !important;
@@ -296,11 +296,36 @@ button:disabled {
 
 
 /* Preserve a strong keyboard indicator even while focused form controls are styled. */
-.iskra-page input:focus-visible,
+.iskra-page input:not([type="radio"]):not([type="checkbox"]):not([type="range"]):not([type="file"]):focus-visible,
 .iskra-page textarea:focus-visible,
 .iskra-page select:focus-visible {
   outline: 2px solid rgba(255,138,61,.96);
   outline-offset: 2px;
+}
+
+
+.iskra-page input[type="range"] {
+  width: auto;
+  min-height: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  accent-color: var(--iskra-orange);
+  box-shadow: none;
+}
+
+.iskra-page input[type="range"]:focus {
+  border-color: transparent !important;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+.iskra-page input[type="range"]:focus-visible {
+  outline: 2px solid rgba(255,138,61,.96);
+  outline-offset: 4px;
 }
 
 /* Desktop navigation: compact glass header with a distinct active item. */
