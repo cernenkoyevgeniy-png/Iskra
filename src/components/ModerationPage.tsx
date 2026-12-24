@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Loader2, ShieldCheck, RefreshCw, History, Flag } from 'lucide-react';
+import { AlertCircle, Loader2, ShieldCheck, RefreshCw, History, Flag, ImagePlus, Check, XCircle } from 'lucide-react';
+import MatchMediaImage from '@/components/MatchMediaImage';
 import { supabase } from '@/lib/supabase';
 
 type ReportRow = {
@@ -27,6 +28,16 @@ type ModerationLogRow = {
   created_at: string;
 };
 
+type MatchImageReviewRow = {
+  comment_id: string;
+  match_id: string;
+  match_title: string;
+  author_nickname: string;
+  body: string;
+  image_path: string;
+  created_at: string;
+};
+
 const statuses = [
   { value: 'new', label: 'Новая' },
   { value: 'reviewing', label: 'На проверке' },
@@ -40,9 +51,13 @@ const statusLabel = (value: string | null) =>
     : statuses.find((status) => status.value === value)?.label ?? value ?? '—';
 
 export default function ModerationPage() {
-  const [view, setView] = useState<'reports' | 'history'>('reports');
+  const [view, setView] = useState<'reports' | 'history' | 'match_images'>('reports');
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [history, setHistory] = useState<ModerationLogRow[]>([]);
+  const [matchImages, setMatchImages] = useState<MatchImageReviewRow[]>([]);
+  const [matchImagesLoading, setMatchImagesLoading] = useState(false);
+  const [matchImagesError, setMatchImagesError] = useState<string | null>(null);
+  const [matchImageNotes, setMatchImageNotes] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState('new');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -78,6 +93,21 @@ export default function ModerationPage() {
       }
     } finally {
       if (requestId === reportsRequestId.current) setLoading(false);
+    }
+  }, []);
+
+  const loadMatchImages = useCallback(async () => {
+    setMatchImagesLoading(true);
+    setMatchImagesError(null);
+    try {
+      const { data, error: rpcError } = await supabase.rpc('list_pending_match_comment_images');
+      if (rpcError) throw rpcError;
+      setMatchImages((data ?? []) as MatchImageReviewRow[]);
+    } catch (cause) {
+      setMatchImagesError(cause instanceof Error ? cause.message : 'Не удалось загрузить фото на проверку.');
+      setMatchImages([]);
+    } finally {
+      setMatchImagesLoading(false);
     }
   }, []);
 
@@ -119,11 +149,31 @@ export default function ModerationPage() {
   useEffect(() => {
     if (view === 'history') void loadHistory();
     else historyRequestId.current += 1;
-  }, [view, loadHistory]);
+    if (view === 'match_images') void loadMatchImages();
+  }, [view, loadHistory, loadMatchImages]);
 
   const refreshCurrentView = () => {
     if (view === 'history') void loadHistory();
+    else if (view === 'match_images') void loadMatchImages();
     else void load();
+  };
+
+  const reviewMatchImage = async (row: MatchImageReviewRow, decision: 'approved' | 'rejected') => {
+    setSaving(row.comment_id);
+    setMatchImagesError(null);
+    try {
+      const { error: rpcError } = await supabase.rpc('review_match_comment_image', {
+        p_comment_id: row.comment_id,
+        p_decision: decision,
+        p_note: matchImageNotes[row.comment_id]?.trim() || null,
+      });
+      if (rpcError) throw rpcError;
+      await loadMatchImages();
+    } catch (cause) {
+      setMatchImagesError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по фото.');
+    } finally {
+      setSaving(null);
+    }
   };
 
   const updateStatus = async (report: ReportRow, status: string) => {
@@ -161,7 +211,7 @@ export default function ModerationPage() {
         </div>
         <button
           onClick={refreshCurrentView}
-          disabled={view === 'reports' ? loading : historyLoading}
+          disabled={view === 'reports' ? loading : view === 'history' ? historyLoading : matchImagesLoading}
           className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 disabled:opacity-50"
         >
           <RefreshCw className="h-4 w-4" /> Обновить
@@ -186,6 +236,15 @@ export default function ModerationPage() {
           className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'history' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
         >
           <History className="h-4 w-4" /> История решений
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'match_images'}
+          onClick={() => setView('match_images')}
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'match_images' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
+        >
+          <ImagePlus className="h-4 w-4" /> Фото комментариев
         </button>
       </div>
 
@@ -246,6 +305,39 @@ export default function ModerationPage() {
             ))}
           </div>
         </>
+      )}
+
+      {view === 'match_images' && (
+        <div className="mt-5">
+          <p className="mb-4 text-sm leading-6 text-white/50">Фотографии из комментариев не отображаются другим участникам, пока назначенный взрослый оператор не проверит их.</p>
+          {matchImagesError && <p role="alert" className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{matchImagesError}</p>}
+          {matchImagesLoading && <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>}
+          {!matchImagesLoading && !matchImagesError && matchImages.length === 0 && <p className="mt-10 text-center text-sm text-white/45">Нет фотографий, ожидающих проверки.</p>}
+          <div className="space-y-4">
+            {matchImages.map((row) => (
+              <article key={row.comment_id} className="rounded-2xl border border-white/10 bg-ink-900/60 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-bold text-white">{row.match_title}</p>
+                  <time className="text-xs text-white/40">{new Date(row.created_at).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })}</time>
+                </div>
+                <p className="mt-2 text-xs text-white/50">Автор: {row.author_nickname}</p>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-white/75">{row.body}</p>
+                <MatchMediaImage path={row.image_path} alt="Фото из комментария на проверке" className="mt-4 aspect-[4/3] max-w-lg rounded-xl bg-white/[0.03]" />
+                <label className="mt-4 block text-xs text-white/55">Заметка модератора
+                  <textarea rows={2} maxLength={500} value={matchImageNotes[row.comment_id] ?? ''} onChange={(e) => setMatchImageNotes((prev) => ({ ...prev, [row.comment_id]: e.target.value }))} className="mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2 text-sm text-white outline-none focus:border-spark-500/60" placeholder="Необязательно" />
+                </label>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" disabled={saving === row.comment_id} onClick={() => void reviewMatchImage(row, 'approved')} className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40">
+                    <Check className="h-3.5 w-3.5" /> Одобрить фото
+                  </button>
+                  <button type="button" disabled={saving === row.comment_id} onClick={() => void reviewMatchImage(row, 'rejected')} className="inline-flex items-center gap-2 rounded-full border border-rose-400/30 px-4 py-2.5 text-xs font-bold text-rose-200 disabled:opacity-40">
+                    <XCircle className="h-3.5 w-3.5" /> Отклонить фото
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
       )}
 
       {view === 'history' && (
