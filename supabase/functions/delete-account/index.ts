@@ -79,6 +79,27 @@ async function removeUserFiles(
   }
 }
 
+async function removeUserFilesFromExistingBuckets(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+): Promise<void> {
+  const { data: buckets, error } = await admin.storage.listBuckets();
+  if (error) throw new Error("Не удалось проверить хранилища файлов аккаунта.");
+
+  const availableBuckets = new Set(
+    (buckets ?? []).map((bucket) => bucket.name ?? bucket.id),
+  );
+
+  // The account-deletion function can be deployed before an optional feature
+  // bucket exists. Skip only absent allowlisted buckets; never ignore Storage
+  // errors for a bucket that is present.
+  for (const bucket of ["avatars", "match-media"] as const) {
+    if (availableBuckets.has(bucket)) {
+      await removeUserFiles(admin, userId, bucket);
+    }
+  }
+}
+
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("Origin");
 
@@ -161,8 +182,7 @@ Deno.serve(async (request: Request) => {
   try {
     // Clean both user-owned buckets before deleting Auth. If any Storage
     // cleanup fails, the account remains intact so the operation can be retried.
-    await removeUserFiles(admin, user.id, "avatars");
-    await removeUserFiles(admin, user.id, "match-media");
+    await removeUserFilesFromExistingBuckets(admin, user.id);
 
     // Avoid leaving a broken avatar URL if Auth deletion itself fails.
     const { error: profileUpdateError } = await admin
