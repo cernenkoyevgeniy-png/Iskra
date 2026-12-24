@@ -42,7 +42,7 @@ export default function HomePage({ onNavigate }: { onNavigate: (tab: Tab) => voi
           <h1 className="mt-2 max-w-xl text-4xl font-black leading-[1.05] tracking-tight text-white sm:text-6xl">Не хватает игроков?<span className="mt-1 block text-spark-500">Собери свою игру.</span></h1>
           <p className="mt-4 max-w-md text-sm leading-6 text-white/70 sm:text-base">Создай матч, найди команду и договорись о совместной тренировке. Спорт начинается с одного сообщения.</p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <button type="button" onClick={() => onNavigate('events')} className="inline-flex items-center justify-center gap-2 rounded-full bg-spark-500 px-6 py-3.5 text-sm font-extrabold text-white shadow-xl shadow-orange-950/30 transition hover:bg-orange-500"><CalendarDays className="h-4 w-4" /> Создать матч</button>
+            <button type="button" onClick={() => onNavigate('events')} className="inline-flex items-center justify-center gap-2 rounded-full bg-spark-500 px-6 py-3.5 text-sm font-extrabold text-white shadow-xl shadow-orange-950/30 transition hover:bg-orange-500"><CalendarDays className="h-4 w-4" /> Предложить событие</button>
             <button type="button" onClick={() => onNavigate('people')} className="inline-flex items-center justify-center gap-2 rounded-full border border-white/25 bg-black/20 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-white/10"><Search className="h-4 w-4" /> Найти игроков</button>
           </div>
         </div>
@@ -88,7 +88,7 @@ export default function HomePage({ onNavigate }: { onNavigate: (tab: Tab) => voi
         </button>
         <button type="button" onClick={() => onNavigate('events')} className="group flex items-center gap-4 rounded-2xl border border-white/10 bg-[#191a1e] p-5 text-left transition hover:border-spark-500/30">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-spark-500/15 text-spark-400"><CalendarDays className="h-6 w-6" /></span>
-          <span className="min-w-0 flex-1"><span className="block font-bold text-white">Мои матчи</span><span className="mt-1 block text-xs text-white/50">Посмотри созданные и предложенные встречи.</span></span>
+          <span className="min-w-0 flex-1"><span className="block font-bold text-white">Мои заявки</span><span className="mt-1 block text-xs text-white/50">Следи за статусом предложенных мероприятий.</span></span>
           <ArrowUpRight className="h-4 w-4 text-white/35" />
         </button>
       </section>
