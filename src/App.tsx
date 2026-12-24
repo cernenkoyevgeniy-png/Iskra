@@ -127,7 +127,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
     if (nextTab !== 'people') setPeopleInitialSport(null);
     if (nextTab === 'moderation') {
       window.history.replaceState(null, '', '/admin');
-    } else if (window.location.pathname.replace(/\\/+$/, '') === '/admin') {
+    } else if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
       window.history.replaceState(null, '', '/');
     }
   };
