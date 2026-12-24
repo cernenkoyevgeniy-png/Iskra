@@ -123,7 +123,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
     <div className="iskra-page mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onBack} aria-label="Назад к сообществам" className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
             <ArrowLeft className="h-5 w-5" />
           </button>
           <h1 className="font-display text-2xl font-extrabold tracking-tight">Сообщества</h1>
@@ -648,7 +648,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           </div>
           <p className="text-xs text-white/45">{members.length} участников</p>
         </div>
-        <button onClick={() => setShowMembers((v) => !v)} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
+        <button type="button" onClick={() => setShowMembers((v) => !v)} aria-label={showMembers ? "Скрыть участников" : "Показать участников"} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <Users className="h-5 w-5" />
         </button>
       </div>
@@ -709,7 +709,9 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             className="iskra-chat-input max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
           <button
+            type="button"
             onClick={handleSend}
+            aria-label="Отправить сообщение"
             disabled={sending || !text.trim()}
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-spark-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
           >
