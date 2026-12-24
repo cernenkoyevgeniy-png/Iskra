@@ -21,5 +21,11 @@ test('Vercel response headers include a restrictive baseline and CSP', () => {
   assert.match(csp, /frame-ancestors 'none'/);
   assert.match(csp, /https:\/\/fonts\.googleapis\.com/);
   assert.match(csp, /https:\/\/fonts\.gstatic\.com/);
-  assert.match(csp, /wss:/);
+
+  const connectSrc = csp.match(/(?:^|;\s*)connect-src\s+([^;]+)/)?.[1] ?? '';
+  assert.match(connectSrc, /'self'/);
+  assert.match(connectSrc, /https:\/\/exvtakhkwvfqhdsuajzk\.supabase\.co/);
+  assert.match(connectSrc, /wss:\/\/exvtakhkwvfqhdsuajzk\.supabase\.co/);
+  assert.doesNotMatch(connectSrc, /(?:^|\s)https:?(?:\s|$)/);
+  assert.doesNotMatch(connectSrc, /(?:^|\s)wss:?(?:\s|$)/);
 });
