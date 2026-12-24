@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AuthProvider } from '@/lib/auth';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { supabase } from '@/lib/supabase';
+import { getUnreadTotal } from '@/lib/messages';
 import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
@@ -49,10 +50,12 @@ function Landing() {
 }
 
 function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTab: Tab }) {
+  const { user } = useAuth();
   // Direct /admin navigation is supported, while the moderator UI remains role-gated.
   const [tab, setTab] = useState<Tab>(initialTab);
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
   // A lightweight in-app reminder for signed-in moderators. This is not a
@@ -89,6 +92,35 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
     };
   }, [isModerator]);
 
+  useEffect(() => {
+    if (!user?.id) {
+      setUnreadMessagesCount(0);
+      return;
+    }
+
+    let active = true;
+    let inFlight = false;
+    const refreshUnreadCount = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const count = await getUnreadTotal();
+        if (active) setUnreadMessagesCount(count);
+      } catch (error) {
+        console.warn('Could not refresh the unread message counter', error);
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void refreshUnreadCount();
+    const timer = window.setInterval(() => { void refreshUnreadCount(); }, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [user?.id]);
+
   const openChat = (userId: string) => {
     setChatWith(userId);
     setTab('chats');
@@ -103,7 +135,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
         } else if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
           window.history.replaceState(null, '', '/');
         }
-      }} isModerator={isModerator} newReportsCount={newReportCount} />
+      }} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} />
       <main className="app-shell-main">
         {tab === 'home' && <HomePage onNavigate={setTab} onOpenChat={openChat} />}
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
