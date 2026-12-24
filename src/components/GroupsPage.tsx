@@ -653,7 +653,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         </button>
       </div>
 
-      <div className="app-chat-messages flex-1 overflow-y-auto px-4 py-4">
+      <div className="iskra-chat-messages app-chat-messages flex-1 overflow-y-auto px-4 py-4">
         <div className="space-y-2.5">
           {hasOlder && !loading && (
             <div className="flex justify-center">
@@ -684,7 +684,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             const mine = m.sender_id === user?.id;
             return (
               <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-tr-sm bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
+                <div className={`iskra-chat-bubble max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-tr-sm bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
                   {!mine && <p className="mb-0.5 text-[11px] font-semibold text-spark-300">{m.sender_nickname}</p>}
                   <p className="whitespace-pre-wrap break-words">{m.body}</p>
                   <p className={`mt-1 text-[10px] ${mine ? 'text-white/70' : 'text-white/45'}`}>
