@@ -220,9 +220,9 @@ button:disabled {
 }
 
 .iskra-page form,
-.iskra-page .bg-ink-900\\/50,
-.iskra-page .bg-ink-900\\/70,
-.iskra-page .bg-ink-900\\/60 {
+.iskra-page [class~="bg-ink-900/50"],
+.iskra-page [class~="bg-ink-900/70"],
+.iskra-page [class~="bg-ink-900/60"] {
   background-color: rgba(24,27,33,.88);
 }
 
@@ -284,13 +284,22 @@ button:disabled {
   box-shadow: none;
 }
 
-.iskra-page .text-white\\/55,
-.iskra-page .text-white\\/50 {
+.iskra-page [class~="text-white/55"],
+.iskra-page [class~="text-white/50"] {
   color: #a2a8b2;
 }
 
-.iskra-page .border-white\\/10 {
+.iskra-page [class~="border-white/10"] {
   border-color: rgba(255,255,255,.095);
+}
+
+
+/* Preserve a strong keyboard indicator even while focused form controls are styled. */
+.iskra-page input:focus-visible,
+.iskra-page textarea:focus-visible,
+.iskra-page select:focus-visible {
+  outline: 2px solid rgba(255,138,61,.96);
+  outline-offset: 2px;
 }
 
 /* Desktop navigation: compact glass header with a distinct active item. */
