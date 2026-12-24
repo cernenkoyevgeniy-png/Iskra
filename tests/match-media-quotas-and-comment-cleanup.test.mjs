@@ -30,6 +30,10 @@ const durableQuotaMigration = await readFile(
   new URL('../supabase/migrations/20261224240000_durable_match_media_upload_quotas.sql', import.meta.url),
   'utf8',
 );
+const rejectedImageCleanupMigration = await readFile(
+  new URL('../supabase/migrations/20261224250000_rejected_comment_image_cleanup_queue.sql', import.meta.url),
+  'utf8',
+);
 
 test('match media uploads have serialized per-account daily and retained-storage quotas', () => {
   assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(me::text \|\| ':match_media_uploads'/);
@@ -98,4 +102,24 @@ test('daily media upload quota is based on successful uploads, not only retained
   assert.match(durableQuotaMigration, /REFERENCES auth\.users\(id\) ON DELETE CASCADE/);
   assert.match(durableQuotaMigration, /l\.created_at >= now\(\) - interval '24 hours'/);
   assert.match(durableQuotaMigration, /v_recent_uploads >= 10/);
+});
+
+
+test('rejected comment images have durable adult-gated cleanup and Storage errors are visible', () => {
+  assert.match(rejectedImageCleanupMigration, /private\.iskra_rejected_match_image_cleanup/);
+  assert.match(rejectedImageCleanupMigration, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(rejectedImageCleanupMigration, /REVOKE ALL ON TABLE private\.iskra_rejected_match_image_cleanup FROM PUBLIC, anon, authenticated/);
+  assert.match(rejectedImageCleanupMigration, /AFTER INSERT/i) === false;
+  assert.match(rejectedImageCleanupMigration, /operator_user_id = me/);
+  assert.match(rejectedImageCleanupMigration, /operator_verified = true/);
+  assert.match(rejectedImageCleanupMigration, /storage\.objects/);
+  assert.match(rejectedImageCleanupMigration, /cleaned_at IS NULL/);
+  assert.doesNotMatch(rejectedImageCleanupMigration, /publishing_enabled/);
+  assert.match(moderationUi, /list_rejected_match_image_cleanup/);
+  assert.match(moderationUi, /mark_rejected_match_image_cleaned/);
+  assert.match(moderationUi, /Повторить очистку/);
+  assert.match(moderationUi, /const \{ error: storageError \} = await supabase\.storage/);
+  assert.match(matchesUi, /pathToClean/);
+  assert.match(matchesApi, /class MatchMediaCleanupError/);
+  assert.match(matchesApi, /await deleteMatchMediaObject\(path\)/);
 });
