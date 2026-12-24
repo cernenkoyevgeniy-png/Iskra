@@ -138,7 +138,7 @@ export default function UserProfileModal({
               )}
             </div>
           </div>
-          <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Закрыть профиль" className="rounded-full p-1.5 text-white/55 hover:bg-white/10 hover:text-white">
             <X className="h-5 w-5" />
           </button>
         </div>
