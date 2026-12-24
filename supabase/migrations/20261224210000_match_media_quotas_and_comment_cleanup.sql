@@ -308,7 +308,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended(me::text || ':match_media_uploads', 0));
 
   SELECT
-    count(*) FILTER (WHERE o.created_at >= now() - interval '24 hours')::integer,
+    (count(*) FILTER (WHERE o.created_at >= now() - interval '24 hours'))::integer,
     COALESCE(sum(
       CASE
         WHEN COALESCE(o.metadata ->> 'size', '') ~ '^[0-9]+$'
