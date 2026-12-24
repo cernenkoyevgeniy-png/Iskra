@@ -696,16 +696,19 @@ export default function MatchesPage() {
     if (cleaningOrphanedPhotos || orphanedPhotoPaths.length === 0) return;
     setCleaningOrphanedPhotos(true);
     setOrphanedPhotoError(null);
+    const attempted = new Set(orphanedPhotoPaths);
     const failed: string[] = [];
-    for (const path of orphanedPhotoPaths) {
+    for (const path of attempted) {
       try {
         await deleteMatchMediaObject(path);
-        removeOrphanedPhotoPath(path);
       } catch {
         failed.push(path);
       }
     }
-    setOrphanedPhotoPaths(failed);
+    setOrphanedPhotoPaths((current) => Array.from(new Set([
+      ...current.filter((path) => !attempted.has(path)),
+      ...failed,
+    ])));
     setCleaningOrphanedPhotos(false);
     if (failed.length > 0) setOrphanedPhotoError('Часть фото всё ещё не удалось очистить. Проверь, не удерживаются ли они открытой жалобой или модерацией.');
     else setOrphanedPhotoError(null);
