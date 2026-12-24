@@ -6,6 +6,10 @@ const migration = await readFile(
   new URL('../supabase/migrations/20261224280000_preserve_reported_images_until_operator_cleanup.sql', import.meta.url),
   'utf8',
 );
+const moderationUi = await readFile(
+  new URL('../src/components/ModerationPage.tsx', import.meta.url),
+  'utf8',
+);
 
 function functionBody(name) {
   const start = migration.indexOf('FUNCTION private.' + name + '(');
