@@ -51,13 +51,11 @@ DECLARE
   me uuid := auth.uid();
   parts text[] := string_to_array(COALESCE(p_name, ''), '/');
   v_match_id uuid;
-  v_comment_id uuid;
   v_role text := COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '');
 BEGIN
   IF me IS NULL OR cardinality(parts) <> 4 THEN RETURN false; END IF;
   BEGIN
     v_match_id := parts[2]::uuid;
-    v_comment_id := CASE WHEN parts[3] = 'comments' THEN replace(parts[4], '.jpg', '')::uuid ELSE NULL END;
   EXCEPTION WHEN invalid_text_representation THEN
     RETURN false;
   END;
@@ -85,8 +83,7 @@ BEGIN
       SELECT 1
       FROM public.match_comments mc
       JOIN public.events e ON e.id = mc.event_id
-      WHERE mc.id = v_comment_id
-        AND mc.event_id = v_match_id
+      WHERE mc.event_id = v_match_id
         AND mc.image_path = p_name
         AND e.event_type = 'match'
         AND (
