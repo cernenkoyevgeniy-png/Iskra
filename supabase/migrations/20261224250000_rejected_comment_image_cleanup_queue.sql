@@ -256,6 +256,77 @@ AS $wrapper$
   SELECT private.iskra_rpc_mark_rejected_match_image_cleaned(p_image_path);
 $wrapper$;
 
+-- Harden the older report-image cleanup acknowledgement as well: the client
+-- cannot mark a report photo clean merely by calling the RPC. The object must
+-- actually be absent from the private Storage bucket.
+CREATE OR REPLACE FUNCTION private.iskra_rpc_mark_match_comment_report_image_cleaned(
+  p_report_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  me uuid := auth.uid();
+  v_image_path text;
+  v_cleaned_at timestamptz;
+BEGIN
+  IF me IS NULL
+     OR NOT private.is_current_user_active()
+     OR COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'moderator'
+     OR NOT EXISTS (
+       SELECT 1 FROM private.event_safety_config c
+       WHERE c.singleton = true
+         AND c.operator_user_id = me
+         AND c.operator_verified = true
+     ) THEN
+    RAISE EXCEPTION 'Очистка фото доступна только назначенному взрослому оператору';
+  END IF;
+
+  SELECT r.comment_image_path, r.comment_image_cleaned_at
+    INTO v_image_path, v_cleaned_at
+  FROM public.match_comment_reports r
+  WHERE r.id = p_report_id
+    AND r.comment_image_path IS NOT NULL
+    AND r.status = 'resolved'
+    AND EXISTS (
+      SELECT 1 FROM public.match_comment_report_logs l
+      WHERE l.report_id = r.id
+        AND l.action = 'comment_removed'
+    )
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Нет подтверждённой очистки фото для этой жалобы';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM storage.objects o
+    WHERE o.bucket_id = 'match-media'
+      AND o.name = v_image_path
+  ) THEN
+    RAISE EXCEPTION 'Файл всё ещё присутствует в Storage; очистка не подтверждена';
+  END IF;
+
+  IF v_cleaned_at IS NOT NULL THEN
+    RETURN;
+  END IF;
+
+  UPDATE public.match_comment_reports
+  SET comment_image_cleaned_at = now()
+  WHERE id = p_report_id;
+
+  INSERT INTO public.match_comment_report_logs (
+    report_id, moderator_id, action, previous_status, new_status, note
+  )
+  VALUES (
+    p_report_id, me, 'comment_image_cleaned', 'resolved', 'resolved',
+    'Фото удалено из закрытого хранилища через Storage API'
+  );
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION private.iskra_match_media_can_delete(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.iskra_match_media_can_delete(text) TO authenticated, service_role;
 REVOKE ALL ON FUNCTION private.iskra_rpc_review_match_comment_image(uuid,text,text) FROM PUBLIC, anon;
