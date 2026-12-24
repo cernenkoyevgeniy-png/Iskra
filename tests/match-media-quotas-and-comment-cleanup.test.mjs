@@ -95,7 +95,7 @@ test('retained reported comment photos are readable only by the assigned operato
 test('daily media upload quota is based on successful uploads, not only retained files', () => {
   assert.match(durableQuotaMigration, /private\.iskra_match_media_upload_log/);
   assert.match(durableQuotaMigration, /AFTER INSERT ON storage\.objects/);
-  assert.match(durableQuotaMigration, /REFERENCES auth\.users\\(id\\) ON DELETE CASCADE/);
-  assert.match(durableQuotaMigration, /l\.created_at >= now\\(\\) - interval '24 hours'/);
+  assert.match(durableQuotaMigration, /REFERENCES auth\.users\(id\) ON DELETE CASCADE/);
+  assert.match(durableQuotaMigration, /l\.created_at >= now\(\) - interval '24 hours'/);
   assert.match(durableQuotaMigration, /v_recent_uploads >= 10/);
 });
