@@ -15,7 +15,8 @@ DECLARE
     'iskra_rpc_create_match_submission',
     'iskra_rpc_list_my_match_submissions',
     'iskra_rpc_attach_match_cover_image',
-    'iskra_rpc_add_match_comment_with_image'
+    'iskra_rpc_add_match_comment_with_image',
+    'iskra_rpc_count_new_reports'
   ];
   v_name text;
   v_oid oid;
@@ -39,6 +40,18 @@ BEGIN
       RAISE EXCEPTION 'RPC does not reject inactive accounts: %', v_name;
     END IF;
   END LOOP;
+
+  IF pg_get_function_result(
+    'private.iskra_rpc_list_my_match_submissions()'::regprocedure
+  ) NOT LIKE '%image_path text%' THEN
+    RAISE EXCEPTION 'My match submissions must preserve the image_path result column';
+  END IF;
+
+  IF pg_get_function_result(
+    'private.iskra_rpc_list_pending_events()'::regprocedure
+  ) NOT LIKE '%image_path text%' THEN
+    RAISE EXCEPTION 'Pending event moderation must preserve the image_path result column';
+  END IF;
 END;
 $test$;
 
