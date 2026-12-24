@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, 'iskra/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'iskra/**']
 
 permissions:
   contents: read
