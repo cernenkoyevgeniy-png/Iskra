@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isAllowedStagingSupabaseTarget,
-  PRODUCTION_SUPABASE_PROJECT_REF,
+  CONNECTED_ISKRA_PROJECT_REF,
 } from './integration/staging-target.mjs';
 
 const STAGING_REF = 'abcdefghijklmnopqrst';
@@ -14,11 +14,11 @@ test('accepts only the exact HTTPS URL for a separately identified staging proje
   );
 });
 
-test('rejects the connected Iskra project even when supplied as the staging ref', () => {
+test('rejects the connected Iskra project even when declared as the staging target', () => {
   assert.equal(
     isAllowedStagingSupabaseTarget(
-      'https://' + PRODUCTION_SUPABASE_PROJECT_REF + '.supabase.co',
-      PRODUCTION_SUPABASE_PROJECT_REF,
+      'https://' + CONNECTED_ISKRA_PROJECT_REF + '.supabase.co',
+      CONNECTED_ISKRA_PROJECT_REF,
     ),
     false,
   );
