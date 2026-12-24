@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const migration = await readFile(
+  new URL('../supabase/migrations/20261224210000_match_media_quotas_and_comment_cleanup.sql', import.meta.url),
+  'utf8',
+);
+const moderationUi = await readFile(
+  new URL('../src/components/ModerationPage.tsx', import.meta.url),
+  'utf8',
+);
+
+test('match media uploads have serialized per-account daily and retained-storage quotas', () => {
+  assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(me::text \|\| ':match_media_uploads'/);
+  assert.match(migration, /o\.bucket_id = 'match-media'/);
+  assert.match(migration, /left\(o\.name, char_length\(me::text\) \+ 1\) = me::text \|\| '\/'/);
+  assert.match(migration, /interval '24 hours'/);
+  assert.match(migration, /v_recent_uploads >= 10/);
+  assert.match(migration, /v_total_bytes \+ p_size > 20971520/);
+});
+
+test('removed comment image paths remain available for verified operator cleanup', () => {
+  assert.match(migration, /comment_image_path text/);
+  assert.match(migration, /comment_image_cleaned_at timestamptz/);
+  assert.match(migration, /l\.action = 'comment_removed'/);
+  assert.match(migration, /l\.moderator_id = auth\.uid\(\)/);
+  assert.match(migration, /operator_user_id = auth\.uid\(\)/);
+  assert.match(migration, /operator_verified = true/);
+  assert.match(moderationUi, /supabase\.storage[\s\S]*?remove\(\[report\.comment_image_path\]\)/);
+  assert.match(moderationUi, /mark_match_comment_report_image_cleaned/);
+  assert.match(moderationUi, /Очистить фото из хранилища/);
+});
+
+test('comment report history is loaded through the adult-gated RPC, not direct table access', () => {
+  assert.match(migration, /private\.iskra_rpc_list_match_comment_report_logs/);
+  assert.match(migration, /operator_user_id = me[\s\S]*?operator_verified = true/);
+  assert.match(moderationUi, /rpc\('list_match_comment_report_logs'\)/);
+  assert.match(moderationUi, /comment_image_cleaned/);
+});
