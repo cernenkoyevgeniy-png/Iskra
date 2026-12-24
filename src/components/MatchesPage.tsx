@@ -80,6 +80,8 @@ function MatchCard({
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comments, setComments] = useState<MatchComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
+  const [hasOlderComments, setHasOlderComments] = useState(false);
+  const [loadingOlderComments, setLoadingOlderComments] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [commentImageBlob, setCommentImageBlob] = useState<Blob | null>(null);
@@ -94,13 +96,35 @@ function MatchCard({
     try {
       const rows = await listMatchComments(match.id);
       setComments(rows);
-      onCommentCountChange(match.id, rows.length);
+      setHasOlderComments(rows.length === 50);
     } catch (cause) {
       setCommentsError(cause instanceof Error ? cause.message : 'Не удалось загрузить комментарии.');
     } finally {
       setCommentsLoading(false);
     }
-  }, [match.id, onCommentCountChange]);
+  }, [match.id]);
+
+  const loadOlderComments = async () => {
+    const oldest = comments[0];
+    if (!oldest || loadingOlderComments) return;
+    setLoadingOlderComments(true);
+    setCommentsError(null);
+    try {
+      const olderRows = await listMatchComments(match.id, oldest);
+      setHasOlderComments(olderRows.length === 50);
+      setComments((current) => {
+        const byId = new Map<string, MatchComment>();
+        for (const comment of [...olderRows, ...current]) byId.set(comment.id, comment);
+        return [...byId.values()].sort((a, b) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+        );
+      });
+    } catch (cause) {
+      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось загрузить предыдущие комментарии.');
+    } finally {
+      setLoadingOlderComments(false);
+    }
+  };
 
   useEffect(() => {
     if (commentsOpen) void refreshComments();
@@ -124,6 +148,7 @@ function MatchCard({
       }
       try {
         await addMatchComment(match.id, body, uploadedPath);
+        onCommentCountChange(match.id, 1);
       } catch (cause) {
         if (uploadedPath) await deleteMatchMediaObject(uploadedPath).catch(() => undefined);
         throw cause;
@@ -147,6 +172,7 @@ function MatchCard({
     try {
       const photoPath = comments.find((comment) => comment.id === commentId)?.image_path ?? null;
       await deleteMatchComment(commentId);
+      onCommentCountChange(match.id, -1);
       if (photoPath) {
         try {
           await deleteMatchMediaObject(photoPath);
@@ -208,6 +234,16 @@ function MatchCard({
           <div className="space-y-3 border-t border-white/10 px-5 py-4">
             {commentsError && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{commentsError}</p>}
             {commentsLoading && <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-white/45" /></div>}
+            {!commentsLoading && hasOlderComments && (
+              <button
+                type="button"
+                onClick={() => void loadOlderComments()}
+                disabled={loadingOlderComments}
+                className="w-full rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-white/65 transition hover:bg-white/5 disabled:opacity-40"
+              >
+                {loadingOlderComments ? 'Загрузка…' : 'Загрузить предыдущие комментарии'}
+              </button>
+            )}
             {!commentsLoading && comments.length === 0 && <p className="py-2 text-center text-xs text-white/40">Пока нет комментариев. Начни обсуждение.</p>}
             {!commentsLoading && comments.map((comment) => (
               <div key={comment.id} className="rounded-2xl bg-white/[0.035] px-3.5 py-3">
@@ -535,8 +571,10 @@ export default function MatchesPage() {
     }
   };
 
-  const updateCommentCount = useCallback((matchId: string, count: number) => {
-    setMatches((current) => current.map((match) => match.id === matchId ? { ...match, comment_count: count } : match));
+  const updateCommentCount = useCallback((matchId: string, delta: number) => {
+    setMatches((current) => current.map((match) => match.id === matchId
+      ? { ...match, comment_count: Math.max(0, match.comment_count + delta) }
+      : match));
   }, []);
 
   const submitted = (imageAttached: boolean) => {
