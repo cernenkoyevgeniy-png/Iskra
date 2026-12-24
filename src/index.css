@@ -305,7 +305,6 @@ button:disabled {
 
 
 .iskra-page input[type="range"] {
-  width: auto;
   min-height: 1.5rem;
   height: 1.5rem;
   padding: 0;
@@ -517,7 +516,8 @@ button:disabled {
 }
 
 /* Profile sheet and dialogs feel deliberate on both touch and desktop. */
-.iskra-profile-sheet {
+.iskra-profile-sheet,
+.iskra-modal-card {
   border-color: rgba(255,255,255,.11);
   background: linear-gradient(155deg, #1d2229, #14181e);
   box-shadow: 0 28px 90px rgba(0,0,0,.48);
