@@ -67,8 +67,9 @@ BEGIN
 
   IF position('operator_user_id' IN v_mark) = 0
      OR position('operator_verified' IN v_mark) = 0
-     OR position('is_current_user_active' IN v_mark) = 0 THEN
-    RAISE EXCEPTION 'Only the assigned adult operator may confirm cleanup';
+     OR position('is_current_user_active' IN v_mark) = 0
+     OR position('storage.objects' IN v_mark) = 0 THEN
+    RAISE EXCEPTION 'Only the assigned adult operator may confirm cleanup after the Storage object is absent';
   END IF;
 
   IF position('iskra_rejected_match_image_cleanup' IN v_delete) = 0
