@@ -6,6 +6,7 @@ DO $test$
 DECLARE
   v_review text;
   v_queue text;
+  v_read text;
 BEGIN
   v_review := pg_get_functiondef(
     'private.iskra_rpc_review_match_comment_image(uuid,text,text)'::regprocedure
@@ -17,6 +18,15 @@ BEGIN
   END IF;
   IF position('publishing_enabled' IN v_review) > 0 THEN
     RAISE EXCEPTION 'Existing photo review must not be disabled by the new-publishing switch';
+  END IF;
+
+  v_read := pg_get_functiondef(
+    'private.iskra_match_media_can_read(text)'::regprocedure
+  );
+  IF position('match_comment_reports' IN v_read) = 0
+     OR position('comment_image_cleaned_at IS NULL' IN v_read) = 0
+     OR position('operator_user_id = me' IN v_read) = 0 THEN
+    RAISE EXCEPTION 'Only the assigned adult operator can inspect an uncleaned reported comment image';
   END IF;
 
   v_queue := pg_get_functiondef(
