@@ -4,7 +4,7 @@ import {
   MessageCircle, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
-import { LAUNCH_CITY, SPORT_CATEGORIES } from '@/lib/types';
+import { SPORT_CATEGORIES } from '@/lib/types';
 import type { EventSubmissionInput, EventStatus } from '@/lib/events';
 import { joinEvent, leaveEvent } from '@/lib/events';
 import {
