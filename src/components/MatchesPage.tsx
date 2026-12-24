@@ -90,6 +90,7 @@ function MatchCard({
   const [commentImagePreview, setCommentImagePreview] = useState<string | null>(null);
   const [commentImageError, setCommentImageError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const sendInFlight = useRef(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [reportingCommentId, setReportingCommentId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState<MatchCommentReportReason>('inappropriate');
@@ -145,7 +146,8 @@ function MatchCard({
   const sendComment = async (e: FormEvent) => {
     e.preventDefault();
     const body = draft.trim();
-    if (!body || sending) return;
+    if (!body || sendInFlight.current) return;
+    sendInFlight.current = true;
     setSending(true);
     setCommentsError(null);
     let uploadedPath: string | null = null;
@@ -176,6 +178,7 @@ function MatchCard({
     } catch (cause) {
       setCommentsError(cause instanceof Error ? cause.message : 'Не удалось отправить комментарий.');
     } finally {
+      sendInFlight.current = false;
       setSending(false);
     }
   };
@@ -332,12 +335,13 @@ function MatchCard({
             {commentImagePreview && (
               <div className="relative w-36 overflow-hidden rounded-xl border border-white/10">
                 <img src={commentImagePreview} alt="Предпросмотр фото комментария" className="aspect-square w-full object-cover" />
-                <button type="button" onClick={() => { setCommentImageBlob(null); setCommentImagePreview(null); }} aria-label="Убрать фото" className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white"><X className="h-3.5 w-3.5" /></button>
+                <button type="button" disabled={sending} onClick={() => { setCommentImageBlob(null); setCommentImagePreview(null); }} aria-label="Убрать фото" className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white"><X className="h-3.5 w-3.5" /></button>
               </div>
             )}
             <form onSubmit={(e) => void sendComment(e)} className="flex items-end gap-2">
               <textarea
                 value={draft}
+                disabled={sending}
                 onChange={(e) => setDraft(e.target.value)}
                 maxLength={500}
                 rows={2}
@@ -346,7 +350,7 @@ function MatchCard({
               />
               <label className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:bg-white/5" title="Прикрепить фото">
                 <ImagePlus className="h-4 w-4" />
-                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (event) => {
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={sending} onChange={async (event) => {
                   const file = event.target.files?.[0];
                   event.target.value = '';
                   if (!file) return;
@@ -403,6 +407,7 @@ function MatchSubmissionForm({
   const [publicVenueConfirmed, setPublicVenueConfirmed] = useState(false);
   const [adultSupervisionConfirmed, setAdultSupervisionConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const submissionInFlight = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -427,6 +432,7 @@ function MatchSubmissionForm({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving || pendingSubmissionCompletion || submissionInFlight.current) return;
     setError(null);
     let start: Date;
     let end: Date;
@@ -460,6 +466,7 @@ function MatchSubmissionForm({
       publicVenueConfirmed, adultSupervisionConfirmed,
     };
 
+    submissionInFlight.current = true;
     setSaving(true);
     try {
       const matchId = await submitMatch(input);
@@ -489,10 +496,12 @@ function MatchSubmissionForm({
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось отправить матч на проверку.');
     } finally {
+      submissionInFlight.current = false;
       setSaving(false);
     }
   };
 
+  const fieldsDisabled = saving || pendingSubmissionCompletion;
   const fieldClass = 'mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950 px-3.5 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-spark-500/70';
   const labelClass = 'block text-xs font-semibold text-white/65';
 
@@ -521,33 +530,33 @@ function MatchSubmissionForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={labelClass}>Название матча
-          <input required minLength={5} maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} className={fieldClass} placeholder="Волейбол 4×4 · любительский матч" />
+          <input disabled={fieldsDisabled} required minLength={5} maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} className={fieldClass} placeholder="Волейбол 4×4 · любительский матч" />
         </label>
         <label className={labelClass}>Вид спорта
-          <select value={sportKey} onChange={(e) => setSportKey(e.target.value)} className={fieldClass}>
+          <select disabled={fieldsDisabled} value={sportKey} onChange={(e) => setSportKey(e.target.value)} className={fieldClass}>
             {SPORT_CATEGORIES.map((sport) => <option key={sport.key} value={sport.key}>{sport.label}</option>)}
           </select>
         </label>
         <label className={labelClass}>Начало (МСК)
-          <input required type="datetime-local" min={minLocalDateTime()} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={fieldClass} />
+          <input disabled={fieldsDisabled} required type="datetime-local" min={minLocalDateTime()} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={fieldClass} />
         </label>
         <label className={labelClass}>Окончание (МСК)
-          <input required type="datetime-local" min={startsAt || minLocalDateTime()} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className={fieldClass} />
+          <input disabled={fieldsDisabled} required type="datetime-local" min={startsAt || minLocalDateTime()} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className={fieldClass} />
         </label>
         <label className={labelClass + ' sm:col-span-2'}>Описание
-          <textarea required minLength={10} maxLength={500} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className={fieldClass} placeholder="Формат, уровень игры, что взять с собой. Не добавляй личные контакты." />
+          <textarea disabled={fieldsDisabled} required minLength={10} maxLength={500} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className={fieldClass} placeholder="Формат, уровень игры, что взять с собой. Не добавляй личные контакты." />
         </label>
         <label className={labelClass}>Организатор / секция
-          <input required minLength={2} maxLength={120} value={organizerName} onChange={(e) => setOrganizerName(e.target.value)} className={fieldClass} placeholder="Имя организатора или название секции" />
+          <input disabled={fieldsDisabled} required minLength={2} maxLength={120} value={organizerName} onChange={(e) => setOrganizerName(e.target.value)} className={fieldClass} placeholder="Имя организатора или название секции" />
         </label>
         <label className={labelClass}>Публичная спортивная площадка
-          <input required minLength={2} maxLength={120} value={venueName} onChange={(e) => setVenueName(e.target.value)} className={fieldClass} placeholder="Название спорткомплекса или арены" />
+          <input disabled={fieldsDisabled} required minLength={2} maxLength={120} value={venueName} onChange={(e) => setVenueName(e.target.value)} className={fieldClass} placeholder="Название спорткомплекса или арены" />
         </label>
         <label className={labelClass}>Район или станция метро
-          <input required minLength={2} maxLength={100} value={venueArea} onChange={(e) => setVenueArea(e.target.value)} className={fieldClass} placeholder="Например, район Сокол" />
+          <input disabled={fieldsDisabled} required minLength={2} maxLength={100} value={venueArea} onChange={(e) => setVenueArea(e.target.value)} className={fieldClass} placeholder="Например, район Сокол" />
         </label>
         <label className={labelClass}>Лимит участников
-          <select value={capacity} onChange={(e) => setCapacity(e.target.value)} className={fieldClass}>
+          <select disabled={fieldsDisabled} value={capacity} onChange={(e) => setCapacity(e.target.value)} className={fieldClass}>
             {[2, 4, 6, 8, 10, 12, 16, 20, 24, 30].map((n) => <option key={n} value={n}>{n} участников</option>)}
           </select>
         </label>
@@ -561,7 +570,7 @@ function MatchSubmissionForm({
           </div>
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-white/75 hover:bg-white/5">
             <ImagePlus className="h-4 w-4" /> Выбрать фото
-            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (event) => {
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={fieldsDisabled} onChange={async (event) => {
               const file = event.target.files?.[0];
               event.target.value = '';
               if (!file) return;
@@ -581,18 +590,18 @@ function MatchSubmissionForm({
         {coverImagePreview && (
           <div className="relative mt-3 max-w-sm overflow-hidden rounded-xl border border-white/10">
             <img src={coverImagePreview} alt="Предпросмотр фото матча" className="aspect-[16/9] w-full object-cover" />
-            <button type="button" onClick={() => { setCoverImageBlob(null); setCoverImagePreview(null); }} aria-label="Убрать фото матча" className="absolute right-2 top-2 rounded-full bg-black/70 p-2 text-white"><X className="h-4 w-4" /></button>
+            <button type="button" disabled={fieldsDisabled} onClick={() => { setCoverImageBlob(null); setCoverImagePreview(null); }} aria-label="Убрать фото матча" className="absolute right-2 top-2 rounded-full bg-black/70 p-2 text-white"><X className="h-4 w-4" /></button>
           </div>
         )}
       </div>
 
       <div className="mt-5 space-y-3 rounded-2xl border border-white/10 bg-ink-950/70 p-4">
         <label className="flex items-start gap-3 text-sm leading-5 text-white/75">
-          <input type="checkbox" checked={publicVenueConfirmed} onChange={(e) => setPublicVenueConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-orange-500" />
+          <input type="checkbox" disabled={fieldsDisabled} checked={publicVenueConfirmed} onChange={(e) => setPublicVenueConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-orange-500" />
           <span>Подтверждаю, что это общедоступная спортивная площадка, а не частный адрес.</span>
         </label>
         <label className="flex items-start gap-3 text-sm leading-5 text-white/75">
-          <input type="checkbox" checked={adultSupervisionConfirmed} onChange={(e) => setAdultSupervisionConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-orange-500" />
+          <input type="checkbox" disabled={fieldsDisabled} checked={adultSupervisionConfirmed} onChange={(e) => setAdultSupervisionConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-orange-500" />
           <span>Подтверждаю, что ответственный взрослый / тренер согласовал матч и будет присутствовать.</span>
         </label>
       </div>
@@ -603,7 +612,7 @@ function MatchSubmissionForm({
         <button type="submit" disabled={saving || pendingSubmissionCompletion || !publicVenueConfirmed || !adultSupervisionConfirmed} className="inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Отправить на проверку
         </button>
-        <button type="button" onClick={onCancel} disabled={saving} className="rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-white/75">Назад</button>
+        <button type="button" onClick={onCancel} disabled={fieldsDisabled} className="rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-white/75">Назад</button>
       </div>
     </form>
   );
