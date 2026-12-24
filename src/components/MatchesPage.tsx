@@ -70,14 +70,12 @@ function MatchCard({
   onToggle,
   onCommentCountChange,
   onOrphanedPhotoAdded,
-  onOrphanedPhotoResolved,
 }: {
   match: PublicMatch;
   busy: boolean;
   onToggle: (match: PublicMatch) => void;
   onCommentCountChange: (matchId: string, delta: number) => void;
   onOrphanedPhotoAdded: (path: string) => void;
-  onOrphanedPhotoResolved: (path: string) => void;
 }) {
   const { user } = useAuth();
   const full = match.registered_count >= match.capacity && !match.is_registered;
@@ -642,7 +640,8 @@ export default function MatchesPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [orphanedPhotoPaths, setOrphanedPhotoPaths] = useState<string[]>([]);
-  const [cleaningOrphanedPhotos, setCleaningCoverPhotos] = useState(false);
+  const [cleaningOrphanedPhotos, setCleaningOrphanedPhotos] = useState(false);
+  const [orphanedPhotoError, setOrphanedPhotoError] = useState<string | null>(null);
   const refreshRequestId = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -695,19 +694,21 @@ export default function MatchesPage() {
 
   const retryOrphanedPhotoCleanup = async () => {
     if (cleaningOrphanedPhotos || orphanedPhotoPaths.length === 0) return;
-    setCleaningCoverPhotos(true);
+    setCleaningOrphanedPhotos(true);
+    setOrphanedPhotoError(null);
     const failed: string[] = [];
     for (const path of orphanedPhotoPaths) {
       try {
         await deleteMatchMediaObject(path);
+        removeOrphanedPhotoPath(path);
       } catch {
         failed.push(path);
       }
     }
     setOrphanedPhotoPaths(failed);
-    setCleaningCoverPhotos(false);
-    if (failed.length > 0) setError('Не удалось очистить часть временных фото. Повтори попытку.');
-    else setError(null);
+    setCleaningOrphanedPhotos(false);
+    if (failed.length > 0) setOrphanedPhotoError('Часть фото всё ещё не удалось очистить. Проверь, не удерживаются ли они открытой жалобой или модерацией.');
+    else setOrphanedPhotoError(null);
   };
 
   const toggleRegistration = async (match: PublicMatch) => {
@@ -799,7 +800,7 @@ export default function MatchesPage() {
             </div>
           )}
           {!loading && matches.length > 0 && <div className="mt-5 grid gap-4 lg:grid-cols-2">{matches.map((match) => (
-            <MatchCard key={match.id} match={match} busy={busyMatch === match.id} onToggle={toggleRegistration} onCommentCountChange={updateCommentCount} onOrphanedPhotoAdded={addOrphanedPhotoPath} onOrphanedPhotoResolved={removeOrphanedPhotoPath} />
+            <MatchCard key={match.id} match={match} busy={busyMatch === match.id} onToggle={toggleRegistration} onCommentCountChange={updateCommentCount} onOrphanedPhotoAdded={addOrphanedPhotoPath} />
           ))}</div>}
           <p className="mt-8 border-t border-white/10 pt-4 text-xs leading-5 text-white/35">Площадка: Москва. Запись и комментарии доступны только для опубликованных проверенных матчей. Личные контакты и точные адреса не публикуются.</p>
         </>
