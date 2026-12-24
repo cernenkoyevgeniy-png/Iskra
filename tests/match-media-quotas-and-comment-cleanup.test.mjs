@@ -40,7 +40,8 @@ test('removed comment image paths remain available for verified operator cleanup
   assert.match(migration, /comment_image_path text/);
   assert.match(migration, /comment_image_cleaned_at timestamptz/);
   assert.match(migration, /l\.action = 'comment_removed'/);
-  assert.match(migration, /l\.moderator_id = auth\.uid\(\)/);
+  assert.match(migration, /r\.status = 'resolved'/);
+  assert.match(migration, /l\.action = 'comment_removed'/);
   assert.match(migration, /operator_user_id = auth\.uid\(\)/);
   assert.match(migration, /operator_verified = true/);
   assert.match(moderationUi, /supabase\.storage[\s\S]*?remove\(\[report\.comment_image_path\]\)/);
