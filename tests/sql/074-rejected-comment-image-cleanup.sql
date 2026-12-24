@@ -8,6 +8,7 @@ DECLARE
   v_list text;
   v_mark text;
   v_delete text;
+  v_pending text;
   v_list_public oid := to_regprocedure('public.list_rejected_match_image_cleanup()');
   v_mark_public oid := to_regprocedure('public.mark_rejected_match_image_cleaned(text)');
 BEGIN
@@ -49,6 +50,9 @@ BEGIN
   v_delete := pg_get_functiondef(
     'private.iskra_match_media_can_delete(text)'::regprocedure
   );
+  v_pending := pg_get_functiondef(
+    'private.iskra_rpc_list_pending_match_comment_images()'::regprocedure
+  );
 
   IF position('operator_user_id' IN v_review) = 0
      OR position('operator_verified' IN v_review) = 0
@@ -75,6 +79,13 @@ BEGIN
   IF position('iskra_rejected_match_image_cleanup' IN v_delete) = 0
      OR position('cleaned_at IS NULL' IN v_delete) = 0 THEN
     RAISE EXCEPTION 'Storage delete policy must permit retrying queued rejected images';
+  END IF;
+
+  IF position('is_current_user_active' IN v_pending) = 0
+     OR position('operator_user_id' IN v_pending) = 0
+     OR position('operator_verified' IN v_pending) = 0
+     OR position('publishing_enabled' IN v_pending) > 0 THEN
+    RAISE EXCEPTION 'Pending photo moderation queue must require the active assigned adult operator while remaining usable during a publishing pause';
   END IF;
 END;
 $test$;
