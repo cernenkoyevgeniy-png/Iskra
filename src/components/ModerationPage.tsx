@@ -282,7 +282,7 @@ export default function ModerationPage() {
         </div>
         <button
           onClick={refreshCurrentView}
-          disabled={view === 'reports' ? loading : view === 'history' ? historyLoading : matchImagesLoading}
+          disabled={view === 'reports' ? loading : view === 'history' ? historyLoading : view === 'match_comment_reports' ? matchCommentReportsLoading : matchImagesLoading}
           className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 disabled:opacity-50"
         >
           <RefreshCw className="h-4 w-4" /> Обновить
