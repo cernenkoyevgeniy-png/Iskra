@@ -151,7 +151,7 @@ function Gate() {
           <SparkMark className="mx-auto h-12 w-12" />
           <h1 className="mt-4 font-display text-lg font-bold">Не удалось загрузить профиль</h1>
           <p role="alert" className="mt-2 text-sm text-white/55">{profileError ?? 'Профиль пока недоступен.'}</p>
-          <button onClick={() => void refreshProfile().catch(() => undefined)} className="mt-5 w-full rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-3 text-sm font-semibold">Повторить</button>
+          <button onClick={() => void refreshProfile().catch(() => undefined)} className="mt-5 w-full rounded-full bg-gradient-to-r from-spark-500 to-spark-600 py-3 text-sm font-semibold">Повторить</button>
           <button onClick={() => void signOut()} className="mt-2 w-full rounded-full border border-white/15 py-3 text-sm text-white/75">Выйти из аккаунта</button>
         </div>
       </div>
