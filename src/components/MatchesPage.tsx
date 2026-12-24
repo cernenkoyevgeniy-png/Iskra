@@ -12,7 +12,7 @@ import { joinEvent, leaveEvent } from '@/lib/events';
 import {
   addMatchComment, deleteMatchComment, listMatchComments, listMatches, reportMatchComment,
   listMyMatchSubmissions, submitMatch, uploadMatchCoverImage, uploadMatchCommentImage,
-  deleteMatchMediaObject,
+  deleteMatchMediaObject, MatchMediaCleanupError,
   type MatchComment, type MatchCommentReportReason, type MatchSubmission, type PublicMatch,
 } from '@/lib/matches';
 
@@ -158,7 +158,16 @@ function MatchCard({
         await addMatchComment(match.id, body, uploadedPath);
         onCommentCountChange(match.id, 1);
       } catch (cause) {
-        if (uploadedPath) await deleteMatchMediaObject(uploadedPath).catch(() => undefined);
+        const pathToClean = uploadedPath;
+        if (pathToClean) {
+          try {
+            await deleteMatchMediaObject(pathToClean);
+          } catch {
+            setOrphanedCommentPhotoPaths((current) =>
+              current.includes(pathToClean) ? current : [...current, pathToClean]
+            );
+          }
+        }
         throw cause;
       }
       setDraft('');
@@ -400,6 +409,8 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
   const [coverImageBlob, setCoverImageBlob] = useState<Blob | null>(null);
   const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
   const [coverImageError, setCoverImageError] = useState<string | null>(null);
+  const [coverCleanupPath, setCoverCleanupPath] = useState<string | null>(null);
+  const [coverCleanupBusy, setCoverCleanupBusy] = useState(false);
   const [publicVenueConfirmed, setPublicVenueConfirmed] = useState(false);
   const [adultSupervisionConfirmed, setAdultSupervisionConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -408,6 +419,20 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
   useEffect(() => {
     return () => { if (coverImagePreview) URL.revokeObjectURL(coverImagePreview); };
   }, [coverImagePreview]);
+
+  const retryCoverImageCleanup = async () => {
+    if (!coverCleanupPath || coverCleanupBusy) return;
+    setCoverCleanupBusy(true);
+    try {
+      await deleteMatchMediaObject(coverCleanupPath);
+      setCoverCleanupPath(null);
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось очистить временное фото.');
+    } finally {
+      setCoverCleanupBusy(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -456,7 +481,12 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
             await uploadMatchCoverImage(user.id, matchId, coverImageBlob);
             imageAttached = true;
           } catch (cause) {
-            setError(cause instanceof Error ? 'Матч создан, но фото не загрузилось: ' + cause.message : 'Матч создан, но фото не удалось загрузить.');
+            if (cause instanceof MatchMediaCleanupError) {
+              setCoverCleanupPath(cause.path);
+              setError(cause.message);
+            } else {
+              setError(cause instanceof Error ? 'Матч создан, но фото не загрузилось: ' + cause.message : 'Матч создан, но фото не удалось загрузить.');
+            }
           }
         }
       }
@@ -482,6 +512,16 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
       </div>
 
       {error && <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
+      {coverCleanupPath && (
+        <button
+          type="button"
+          onClick={() => void retryCoverImageCleanup()}
+          disabled={coverCleanupBusy}
+          className="mb-4 rounded-full border border-amber-300/30 px-4 py-2 text-xs font-semibold text-amber-100 disabled:opacity-40"
+        >
+          {coverCleanupBusy ? 'Очистка…' : 'Повторить очистку временного фото'}
+        </button>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={labelClass}>Название матча
