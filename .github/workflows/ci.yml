@@ -78,10 +78,46 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Require a disposable staging target and test accounts
+        env:
+          ISKRA_TEST_SUPABASE_URL: ${{ secrets.ISKRA_TEST_SUPABASE_URL }}
+          ISKRA_STAGING_SUPABASE_PROJECT_REF: ${{ secrets.ISKRA_STAGING_SUPABASE_PROJECT_REF }}
+          ISKRA_TEST_SUPABASE_ANON_KEY: ${{ secrets.ISKRA_TEST_SUPABASE_ANON_KEY }}
+          ISKRA_TEST_USER_A_EMAIL: ${{ secrets.ISKRA_TEST_USER_A_EMAIL }}
+          ISKRA_TEST_USER_A_PASSWORD: ${{ secrets.ISKRA_TEST_USER_A_PASSWORD }}
+          ISKRA_TEST_USER_B_EMAIL: ${{ secrets.ISKRA_TEST_USER_B_EMAIL }}
+          ISKRA_TEST_USER_B_PASSWORD: ${{ secrets.ISKRA_TEST_USER_B_PASSWORD }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { isAllowedStagingSupabaseTarget } from './tests/integration/staging-target.mjs';
+
+          const required = [
+            'ISKRA_TEST_SUPABASE_URL',
+            'ISKRA_STAGING_SUPABASE_PROJECT_REF',
+            'ISKRA_TEST_SUPABASE_ANON_KEY',
+            'ISKRA_TEST_USER_A_EMAIL',
+            'ISKRA_TEST_USER_A_PASSWORD',
+            'ISKRA_TEST_USER_B_EMAIL',
+            'ISKRA_TEST_USER_B_PASSWORD',
+          ];
+          const missing = required.filter((name) => !process.env[name]);
+          if (missing.length) {
+            console.error('Missing staging integration secrets:', missing.join(', '));
+            process.exit(1);
+          }
+          if (!isAllowedStagingSupabaseTarget(
+            process.env.ISKRA_TEST_SUPABASE_URL,
+            process.env.ISKRA_STAGING_SUPABASE_PROJECT_REF,
+          )) {
+            console.error('Integration target is not the separately declared HTTPS staging project. Production targets are forbidden.');
+            process.exit(1);
+          }
+          NODE
       - name: Run isolated two-account integration tests
         env:
           ISKRA_RUN_INTEGRATION_TESTS: "true"
           ISKRA_TEST_SUPABASE_URL: ${{ secrets.ISKRA_TEST_SUPABASE_URL }}
+          ISKRA_STAGING_SUPABASE_PROJECT_REF: ${{ secrets.ISKRA_STAGING_SUPABASE_PROJECT_REF }}
           ISKRA_TEST_SUPABASE_ANON_KEY: ${{ secrets.ISKRA_TEST_SUPABASE_ANON_KEY }}
           ISKRA_TEST_USER_A_EMAIL: ${{ secrets.ISKRA_TEST_USER_A_EMAIL }}
           ISKRA_TEST_USER_A_PASSWORD: ${{ secrets.ISKRA_TEST_USER_A_PASSWORD }}
