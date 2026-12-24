@@ -296,16 +296,15 @@ export default function ModerationPage() {
       });
       if (rpcError) throw rpcError;
       if (decision === 'rejected') {
+        let cleanupFailure: string | null = null;
         try {
           await removeRejectedImageAndConfirm(row.image_path);
         } catch (cause) {
-          await loadRejectedImageCleanup();
-          setRejectedImageCleanupError(
-            'Фото отклонено; файл добавлен в очередь повторной очистки. ' +
-            (cause instanceof Error ? cause.message : '')
-          );
+          cleanupFailure = 'Фото отклонено; файл добавлен в очередь повторной очистки. ' +
+            (cause instanceof Error ? cause.message : '');
         }
-        if (decision === 'rejected') await loadRejectedImageCleanup();
+        await loadRejectedImageCleanup();
+        if (cleanupFailure) setRejectedImageCleanupError(cleanupFailure);
       }
       await loadMatchImages();
     } catch (cause) {
