@@ -26,6 +26,10 @@ const reportPhotoReadMigration = await readFile(
   new URL('../supabase/migrations/20261224230000_keep_reported_comment_images_reviewable.sql', import.meta.url),
   'utf8',
 );
+const durableQuotaMigration = await readFile(
+  new URL('../supabase/migrations/20261224240000_durable_match_media_upload_quotas.sql', import.meta.url),
+  'utf8',
+);
 
 test('match media uploads have serialized per-account daily and retained-storage quotas', () => {
   assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(me::text \|\| ':match_media_uploads'/);
@@ -86,4 +90,12 @@ test('retained reported comment photos are readable only by the assigned operato
   assert.match(reportPhotoReadMigration, /r\.status <> 'dismissed'/);
   assert.match(reportPhotoReadMigration, /c\.operator_user_id = me/);
   assert.match(reportPhotoReadMigration, /c\.operator_verified = true/);
+});
+
+test('daily media upload quota is based on successful uploads, not only retained files', () => {
+  assert.match(durableQuotaMigration, /private\\.iskra_match_media_upload_log/);
+  assert.match(durableQuotaMigration, /AFTER INSERT ON storage\\.objects/);
+  assert.match(durableQuotaMigration, /REFERENCES auth\\.users\\(id\\) ON DELETE CASCADE/);
+  assert.match(durableQuotaMigration, /l\\.created_at >= now\\(\\) - interval '24 hours'/);
+  assert.match(durableQuotaMigration, /v_recent_uploads >= 10/);
 });
