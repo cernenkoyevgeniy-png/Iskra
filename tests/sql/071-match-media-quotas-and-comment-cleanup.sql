@@ -6,6 +6,8 @@ DO $test$
 DECLARE
   v_insert text;
   v_delete text;
+  v_report_create text;
+  v_report_review text;
   v_queue text;
   v_mark text;
   v_logs text;
@@ -41,6 +43,17 @@ BEGIN
     RAISE EXCEPTION 'Verified operator must be able to clean a reported comment image after removal';
   END IF;
 
+  v_report_create := pg_get_functiondef(
+    'private.iskra_rpc_create_match_comment_report(uuid,text,text)'::regprocedure
+  );
+  v_report_review := pg_get_functiondef(
+    'private.iskra_rpc_review_match_comment_report(uuid,text,text,boolean)'::regprocedure
+  );
+  IF position('publishing_enabled' IN v_report_create) > 0
+     OR position('publishing_enabled' IN v_report_review) > 0 THEN
+    RAISE EXCEPTION 'Reports and moderation must remain available while new publishing is paused';
+  END IF;
+
   v_queue := pg_get_functiondef(
     'private.iskra_rpc_list_match_comment_reports(text)'::regprocedure
   );
@@ -54,7 +67,8 @@ BEGIN
   );
   IF position('operator_user_id' IN v_mark) = 0
      OR position('operator_verified' IN v_mark) = 0
-     OR position('match_comment_report_logs' IN v_mark) = 0 THEN
+     OR position('match_comment_report_logs' IN v_mark) = 0
+     OR position('publishing_enabled' IN v_mark) > 0 THEN
     RAISE EXCEPTION 'Photo cleanup acknowledgement must be verified and audited';
   END IF;
 
