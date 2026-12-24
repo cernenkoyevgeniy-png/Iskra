@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight,
-  Handshake, MapPin, MessageCircle, Search, ShieldCheck, Sparkles,
+  Handshake, MapPin, MessageCircle, Search, ShieldCheck,
   Users, Zap,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
@@ -92,61 +92,42 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
         </div>
       </header>
 
-      <section className="iskra-home-hero relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-[#191a1e]">
-        <img src="https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=1800&q=90" alt="Волейбольный матч в спортивном зале" className="absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-45" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#101114] via-[#101114]/90 to-[#101114]/25" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#101114]/90 via-transparent to-transparent" />
-        <div className="grid min-h-[370px] items-center gap-8 px-6 py-9 sm:px-10 sm:py-12 lg:grid-cols-[1.2fr_.8fr]">
+      <section className="iskra-home-hero relative isolate overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#191a1e]">
+        <img src="https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=1600&q=85" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-30" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#101114]/95 via-[#101114]/85 to-[#101114]/45" />
+        <div className="grid min-h-[230px] items-center gap-6 px-5 py-6 sm:px-8 sm:py-7 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-spark-500/35 bg-black/35 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-orange-200">
-              <Zap className="h-3.5 w-3.5" /> ТВОЯ СПОРТИВНАЯ СРЕДА · {city.toUpperCase()}
+            <div className="inline-flex items-center gap-2 rounded-full border border-spark-500/30 bg-black/35 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[.14em] text-orange-200">
+              <Zap className="h-3.5 w-3.5" /> {city}
             </div>
-            <p className="mt-6 text-sm font-semibold text-white/65">С возвращением, {nickname}</p>
-            <h1 className="mt-2 max-w-xl text-4xl font-black leading-[1.02] tracking-tight text-white sm:text-6xl">
-              Не тренируйся <span className="text-white/55">в одиночку.</span>
-              <span className="mt-1 block text-spark-500">Найди своих.</span>
+            <p className="mt-4 text-sm font-semibold text-white/65">Привет, {nickname}!</p>
+            <h1 className="mt-1 max-w-2xl text-3xl font-black leading-[1.05] tracking-tight text-white sm:text-4xl">
+              Сегодня отличный день, <span className="text-spark-500">чтобы играть.</span>
             </h1>
-            <p className="mt-4 max-w-md text-sm leading-6 text-white/70 sm:text-base">
-              Находи игроков, подбирай партнёров, вступай в спортивные сообщества и планируй тренировки вместе.
+            <p className="mt-3 max-w-xl text-sm leading-6 text-white/65">
+              Находи игроков, собирай команду и тренируйся вместе с теми, кто разделяет твои интересы.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <button type="button" onClick={() => onNavigate('people')} className="inline-flex items-center justify-center gap-2 rounded-full bg-spark-500 px-6 py-3.5 text-sm font-extrabold text-white shadow-xl shadow-orange-950/30 transition hover:bg-orange-500">
-                <Search className="h-4 w-4" /> Найти игроков <ArrowRight className="h-4 w-4" />
-              </button>
-              <button type="button" onClick={() => onNavigate('match')} className="inline-flex items-center justify-center gap-2 rounded-full border border-white/25 bg-black/25 px-5 py-3.5 text-sm font-bold text-white transition hover:bg-white/10">
-                <Handshake className="h-4 w-4" /> Подобрать партнёра
+          </div>
+          <aside className="hidden lg:block">
+            <div className="rounded-2xl border border-white/15 bg-black/35 p-4 shadow-xl backdrop-blur-md">
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-spark-500/15 text-spark-300"><CheckCircle2 className="h-5 w-5" /></span>
+                <span className="text-xs font-bold uppercase tracking-wider text-white/55">Твой профиль</span>
+              </div>
+              <p className="mt-3 text-base font-extrabold text-white">{visible ? 'Виден спортсменам' : 'Скрыт из поиска'}</p>
+              <p className="mt-1 text-xs leading-5 text-white/50">{visible ? 'Другие участники могут найти тебя по спортивным интересам.' : 'Включи видимость, чтобы появляться в рекомендациях.'}</p>
+              <button type="button" onClick={() => onNavigate('profile')} className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-spark-300 hover:text-white">
+                Настройки профиля <ArrowUpRight className="h-3.5 w-3.5" />
               </button>
             </div>
-          </div>
-          <div className="hidden lg:block">
-            <div className="ml-auto max-w-xs space-y-3">
-              <div className="rounded-2xl border border-white/15 bg-black/35 p-4 shadow-2xl backdrop-blur-md">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-white/55">Твой следующий шаг</span>
-                  <Sparkles className="h-4 w-4 text-spark-400" />
-                </div>
-                <p className="mt-3 text-lg font-extrabold text-white">Найди команду под свой спорт</p>
-                <p className="mt-1 text-xs leading-5 text-white/50">Начни с интересов в профиле — рекомендации станут точнее.</p>
-                <button type="button" onClick={() => onNavigate('profile')} className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-spark-300 hover:text-white">
-                  Настроить интересы <ArrowUpRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <div className="flex items-center gap-3 rounded-2xl border border-emerald-300/20 bg-emerald-950/45 p-4 backdrop-blur-md">
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
-                <div>
-                  <p className="text-sm font-bold text-white">{visible ? 'Профиль виден в поиске' : 'Профиль скрыт'}</p>
-                  <p className="mt-0.5 text-xs text-white/50">{visible ? 'Другие спортсмены могут тебя найти.' : 'Измени видимость в настройках профиля.'}</p>
-                </div>
-              </div>
-            </div>
-          </div>
+          </aside>
         </div>
       </section>
 
-      <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <QuickAction icon={<Search className="h-5 w-5" />} eyebrow="ОТКРЫТЬ ПОИСК" title="Игроки рядом" description="Найди людей по видам спорта и интересам." onClick={() => onNavigate('people')} />
-        <QuickAction icon={<Handshake className="h-5 w-5" />} eyebrow="ПОДБОР" title="Спортивный партнёр" description="Посмотри взаимные рекомендации." onClick={() => onNavigate('match')} />
-        <QuickAction icon={<Users className="h-5 w-5" />} eyebrow="СООБЩЕСТВА" title="Своя команда" description="Общайся и тренируйся вместе." onClick={() => onNavigate('communities')} />
+      <section className="mt-5 grid grid-cols-4 gap-2 sm:gap-4">
+        <QuickAction icon={<Search className="h-5 w-5" />} eyebrow="ПОИСК" title="Игроки" description="Найди людей по видам спорта и интересам." onClick={() => onNavigate('people')} />
+        <QuickAction icon={<Handshake className="h-5 w-5" />} eyebrow="ПОДБОР" title="Партнёр" description="Посмотри взаимные рекомендации." onClick={() => onNavigate('match')} />
+        <QuickAction icon={<Users className="h-5 w-5" />} eyebrow="КОМАНДЫ" title="Команды" description="Общайся и тренируйся вместе." onClick={() => onNavigate('communities')} />
         <QuickAction icon={<CalendarDays className="h-5 w-5" />} eyebrow="ПЛАНЫ" title="События" description="Предложи тренировку на проверку." onClick={() => onNavigate('events')} />
       </section>
 
@@ -275,12 +256,19 @@ function QuickAction({
   onClick: () => void;
 }) {
   return (
-    <button type="button" onClick={onClick} className="group flex min-h-28 items-start gap-3 rounded-2xl border border-white/10 bg-[#17191e] p-4 text-left transition hover:-translate-y-0.5 hover:border-spark-500/35 hover:bg-[#1c1f25]">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-spark-500/12 text-spark-300 transition group-hover:bg-spark-500 group-hover:text-white">{icon}</span>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${title}. ${description}`}
+      className="group flex min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#17191e] px-1.5 py-3 text-center transition hover:-translate-y-0.5 hover:border-spark-500/35 hover:bg-[#1c1f25] sm:gap-2.5 sm:px-3 sm:py-4"
+    >
+      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-spark-500/20 bg-spark-500/12 text-spark-300 shadow-[0_6px_24px_rgba(255,106,0,.08)] transition group-hover:border-spark-500/40 group-hover:bg-spark-500 group-hover:text-white sm:h-14 sm:w-14">
+        {icon}
+      </span>
       <span className="min-w-0">
-        <span className="block text-[9px] font-extrabold tracking-[.16em] text-spark-400">{eyebrow}</span>
-        <span className="mt-1 block text-sm font-extrabold text-white">{title}</span>
-        <span className="mt-1 block text-[11px] leading-4 text-white/45">{description}</span>
+        <span className="hidden text-[9px] font-extrabold tracking-[.14em] text-spark-400 sm:block">{eyebrow}</span>
+        <span className="mt-0.5 block truncate text-[10px] font-extrabold text-white sm:text-sm">{title}</span>
+        <span className="mt-1 hidden text-[11px] leading-4 text-white/45 sm:block">{description}</span>
       </span>
     </button>
   );
