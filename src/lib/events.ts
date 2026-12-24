@@ -43,6 +43,7 @@ export type PendingEvent = {
   capacity: number;
   created_at: string;
   created_by_nickname: string | null;
+  image_path: string | null;
 };
 
 export type EventSubmissionInput = {
