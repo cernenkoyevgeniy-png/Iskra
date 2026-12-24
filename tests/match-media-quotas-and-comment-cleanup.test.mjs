@@ -128,7 +128,7 @@ test('rejected comment images have durable adult-gated cleanup and Storage error
   const reportMarkStart = rejectedImageCleanupMigration.indexOf('CREATE OR REPLACE FUNCTION private.iskra_rpc_mark_match_comment_report_image_cleaned');
   const reportMarkEnd = rejectedImageCleanupMigration.indexOf('REVOKE ALL ON FUNCTION private.iskra_match_media_can_delete', reportMarkStart);
   assert.ok(reportMarkStart >= 0 && reportMarkEnd > reportMarkStart);
-  assert.match(rejectedImageCleanupMigration.slice(reportMarkStart, reportMarkEnd), /storage\\.objects/);
+  assert.match(rejectedImageCleanupMigration.slice(reportMarkStart, reportMarkEnd), /storage\.objects/);
   assert.match(moderationUi, /list_rejected_match_image_cleanup/);
   assert.match(moderationUi, /mark_rejected_match_image_cleaned/);
   assert.match(moderationUi, /Повторить очистку/);
