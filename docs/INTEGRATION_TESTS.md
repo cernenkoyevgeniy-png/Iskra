@@ -65,7 +65,7 @@ URL проверяется по точному hostname, HTTPS, отсутств
 
 ## CORS для Edge Function удаления аккаунта
 
-По умолчанию браузерные запросы на удаление аккаунта принимаются только с точного origin `https://iskra-audit-preview.vercel.app`. Wildcard-доступ для Vercel Preview hostname отключён.
+По умолчанию браузерные запросы на удаление аккаунта принимаются только с двух точных origin: стабильного публичного адреса `https://iskra-audit-preview.vercel.app` и закреплённого Preview-алиаса ветки `https://iskra-audit-preview-git-iskra-visual-polish-2026-12-24-iskra15.vercel.app`. Wildcard-доступ для Vercel Preview hostname отключён. Для иных деплоев добавляй только проверенный точный origin через `APP_ALLOWED_ORIGINS`.
 
 Для отдельного проверенного домена (например, конкретного staging/preview deployment) добавь его в Supabase Edge Function secret `APP_ALLOWED_ORIGINS` как точный origin; несколько значений разделяются запятыми. Используй только canonical HTTPS origins без path/query/fragment. Для локальной разработки `http://localhost:5173` допускается только при явном добавлении в эту переменную. Не используй wildcard-домены и удаляй временные origins после тестирования.
 
