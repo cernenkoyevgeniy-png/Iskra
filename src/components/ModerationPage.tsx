@@ -40,6 +40,12 @@ type MatchImageReviewRow = {
   created_at: string;
 };
 
+type MatchImageCleanupRow = {
+  image_path: string;
+  comment_id: string | null;
+  requested_at: string;
+};
+
 type MatchCommentReportRow = {
   report_id: string;
   comment_id: string | null;
@@ -85,6 +91,9 @@ export default function ModerationPage() {
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [history, setHistory] = useState<ModerationLogRow[]>([]);
   const [matchImages, setMatchImages] = useState<MatchImageReviewRow[]>([]);
+  const [rejectedImageCleanup, setRejectedImageCleanup] = useState<MatchImageCleanupRow[]>([]);
+  const [rejectedImageCleanupLoading, setRejectedImageCleanupLoading] = useState(false);
+  const [rejectedImageCleanupError, setRejectedImageCleanupError] = useState<string | null>(null);
   const [matchCommentReports, setMatchCommentReports] = useState<MatchCommentReportRow[]>([]);
   const [matchCommentReportsLoading, setMatchCommentReportsLoading] = useState(false);
   const [matchCommentReportsError, setMatchCommentReportsError] = useState<string | null>(null);
@@ -143,6 +152,21 @@ export default function ModerationPage() {
       setMatchImages([]);
     } finally {
       setMatchImagesLoading(false);
+    }
+  }, []);
+
+  const loadRejectedImageCleanup = useCallback(async () => {
+    setRejectedImageCleanupLoading(true);
+    setRejectedImageCleanupError(null);
+    try {
+      const { data, error: rpcError } = await supabase.rpc('list_rejected_match_image_cleanup');
+      if (rpcError) throw rpcError;
+      setRejectedImageCleanup((data ?? []) as MatchImageCleanupRow[]);
+    } catch (cause) {
+      setRejectedImageCleanupError(cause instanceof Error ? cause.message : 'Не удалось загрузить очередь очистки фото.');
+      setRejectedImageCleanup([]);
+    } finally {
+      setRejectedImageCleanupLoading(false);
     }
   }, []);
 
@@ -215,15 +239,50 @@ export default function ModerationPage() {
   useEffect(() => {
     if (view === 'history') void loadHistory();
     else historyRequestId.current += 1;
-    if (view === 'match_images') void loadMatchImages();
+    if (view === 'match_images') {
+      void loadMatchImages();
+      void loadRejectedImageCleanup();
+    }
     if (view === 'match_comment_reports') void loadMatchCommentReports();
-  }, [view, loadHistory, loadMatchImages, loadMatchCommentReports]);
+  }, [view, loadHistory, loadMatchImages, loadRejectedImageCleanup, loadMatchCommentReports]);
 
   const refreshCurrentView = () => {
     if (view === 'history') void loadHistory();
-    else if (view === 'match_images') void loadMatchImages();
+    else if (view === 'match_images') {
+      void loadMatchImages();
+      void loadRejectedImageCleanup();
+    }
     else if (view === 'match_comment_reports') void loadMatchCommentReports();
     else void load();
+  };
+
+  const removeRejectedImageAndConfirm = async (path: string) => {
+    const { error: storageError } = await supabase.storage.from('match-media').remove([path]);
+    // The confirmation RPC checks storage.objects itself. This also handles an
+    // ambiguous network failure where Storage deleted the object but the response
+    // was lost: it can mark the item only when the object is truly absent.
+    const { error: markError } = await supabase.rpc('mark_rejected_match_image_cleaned', {
+      p_image_path: path,
+    });
+    if (markError) {
+      const storageMessage = storageError ? storageError.message + '. ' : '';
+      throw new Error(storageMessage + markError.message);
+    }
+  };
+
+  const cleanupRejectedMatchImage = async (row: MatchImageCleanupRow) => {
+    if (saving) return;
+    setSaving(row.image_path);
+    setRejectedImageCleanupError(null);
+    try {
+      await removeRejectedImageAndConfirm(row.image_path);
+      await loadRejectedImageCleanup();
+    } catch (cause) {
+      setRejectedImageCleanupError(cause instanceof Error ? cause.message : 'Не удалось очистить отклонённое фото.');
+      await loadRejectedImageCleanup();
+    } finally {
+      setSaving(null);
+    }
   };
 
   const reviewMatchImage = async (row: MatchImageReviewRow, decision: 'approved' | 'rejected') => {
@@ -238,10 +297,14 @@ export default function ModerationPage() {
       if (rpcError) throw rpcError;
       if (decision === 'rejected') {
         try {
-          await supabase.storage.from('match-media').remove([row.image_path]);
-        } catch {
-          setMatchImagesError('Фото отклонено. Его файл остался закрытым в хранилище и требует очистки.');
+          await removeRejectedImageAndConfirm(row.image_path);
+        } catch (cause) {
+          setRejectedImageCleanupError(
+            'Фото отклонено; файл добавлен в очередь повторной очистки. ' +
+            (cause instanceof Error ? cause.message : '')
+          );
         }
+        await loadRejectedImageCleanup();
       }
       await loadMatchImages();
     } catch (cause) {
@@ -482,6 +545,35 @@ export default function ModerationPage() {
               </article>
             ))}
           </div>
+
+          <section className="mt-8 rounded-2xl border border-amber-300/20 bg-amber-300/[0.035] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-amber-100">Очередь очистки отклонённых фото</h3>
+              <span className="text-xs text-white/45">{rejectedImageCleanup.length} ожидают очистки</span>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-white/50">Если Storage не удалил отклонённый файл, его путь сохраняется здесь. Очистку можно безопасно повторить после обновления страницы.</p>
+            {rejectedImageCleanupError && <p role="alert" className="mt-3 text-xs text-rose-200">{rejectedImageCleanupError}</p>}
+            {rejectedImageCleanupLoading && <div className="flex justify-center py-5"><Loader2 className="h-5 w-5 animate-spin text-white/50" /></div>}
+            {!rejectedImageCleanupLoading && rejectedImageCleanup.length === 0 && <p className="mt-4 text-xs text-white/40">Очередь пуста.</p>}
+            <div className="mt-3 space-y-2">
+              {rejectedImageCleanup.map((item) => (
+                <div key={item.image_path} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-ink-950/60 p-3">
+                  <div>
+                    <p className="text-xs font-semibold text-white/80">Фото отклонено · комментарий {item.comment_id?.slice(0, 8) ?? 'уже удалён'}</p>
+                    <time className="mt-1 block text-[10px] text-white/40">{new Date(item.requested_at).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })}</time>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={saving === item.image_path || Boolean(saving)}
+                    onClick={() => void cleanupRejectedMatchImage(item)}
+                    className="rounded-full border border-amber-300/30 px-3 py-2 text-xs font-semibold text-amber-100 disabled:opacity-40"
+                  >
+                    {saving === item.image_path ? 'Очистка…' : 'Повторить очистку'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       )}
 
