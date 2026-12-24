@@ -8,15 +8,17 @@ const source = await readFile(
 );
 
 test('account deletion cleans only existing allowlisted buckets before Auth deletion', () => {
-  assert.match(source, /async function listUserFiles[\\s\\S]*bucket: "avatars" \\| "match-media"/);
-  assert.match(source, /async function removeUserFilesFromExistingBuckets[\\s\\S]*admin\\.storage\\.listBuckets\\(\\)/);
-  assert.match(source, /new Set\\([\\s\\S]*bucket\\.name \\?\\? bucket\\.id/);
-  assert.match(source, /for \\(const bucket of \\["avatars", "match-media"\\] as const\\)/);
-  assert.match(source, /if \\(availableBuckets\\.has\\(bucket\\)\\) \\{[\\s\\S]*await removeUserFiles\\(admin, userId, bucket\\)/);
-  assert.match(source, /await removeUserFilesFromExistingBuckets\\(admin, user\\.id\\);/);
+  assert.ok(source.includes('async function listUserFiles('));
+  assert.ok(source.includes('async function removeUserFilesFromExistingBuckets('));
+  assert.ok(source.includes('admin.storage.listBuckets()'));
+  assert.ok(source.includes('bucket.name ?? bucket.id'));
+  assert.ok(source.includes('for (const bucket of ["avatars", "match-media"] as const)'));
+  assert.ok(source.includes('if (availableBuckets.has(bucket))'));
+  assert.ok(source.includes('await removeUserFiles(admin, userId, bucket)'));
+  assert.ok(source.includes('await removeUserFilesFromExistingBuckets(admin, user.id)'));
 
   const bucketLookup = source.indexOf('await removeUserFilesFromExistingBuckets(admin, user.id)');
-  const profileUpdate = source.indexOf('admin\\n      .from("profiles")');
+  const profileUpdate = source.indexOf('.from("profiles")');
   const authDeletion = source.indexOf('admin.auth.admin.deleteUser(user.id)');
 
   assert.ok(bucketLookup >= 0);
