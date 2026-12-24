@@ -26,6 +26,8 @@ type ModerationLogRow = {
   new_status: string | null;
   note: string | null;
   created_at: string;
+  match_title?: string;
+  kind?: 'user' | 'comment';
 };
 
 type MatchImageReviewRow = {
@@ -42,6 +44,9 @@ type MatchCommentReportRow = {
   report_id: string;
   comment_id: string | null;
   comment_exists: boolean;
+  comment_image_path: string | null;
+  comment_image_cleanup_allowed: boolean;
+  comment_image_cleaned_at: string | null;
   match_id: string;
   match_title: string;
   comment_author_id: string | null;
@@ -94,6 +99,7 @@ export default function ModerationPage() {
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyNotice, setHistoryNotice] = useState<string | null>(null);
   const filterRef = useRef(filter);
   const reportsRequestId = useRef(0);
   const historyRequestId = useRef(0);
@@ -159,20 +165,36 @@ export default function ModerationPage() {
     const requestId = ++historyRequestId.current;
     setHistoryLoading(true);
     setHistoryError(null);
+    setHistoryNotice(null);
     try {
-      const { data, error: queryError } = await supabase
-        .from('report_logs')
-        .select('id, report_id, moderator_id, action, previous_status, new_status, note, created_at')
-        .order('created_at', { ascending: false })
-        .limit(100);
+      const [userLogsResult, commentLogsResult] = await Promise.all([
+        supabase
+          .from('report_logs')
+          .select('id, report_id, moderator_id, action, previous_status, new_status, note, created_at')
+          .order('created_at', { ascending: false })
+          .limit(100),
+        supabase.rpc('list_match_comment_report_logs'),
+      ]);
 
       if (requestId !== historyRequestId.current) return;
-      if (queryError) {
-        setHistoryError(queryError.message);
-        setHistory([]);
-      } else {
-        setHistory((data ?? []) as ModerationLogRow[]);
+      if (userLogsResult.error) throw userLogsResult.error;
+
+      const userLogs = (userLogsResult.data ?? []) as ModerationLogRow[];
+      const commentLogs = commentLogsResult.error
+        ? []
+        : ((commentLogsResult.data ?? []) as Array<Omit<ModerationLogRow, 'id' | 'kind'> & { report_id: string; match_title: string }>)
+          .map((entry) => ({
+            ...entry,
+            id: 'comment:' + entry.report_id + ':' + entry.created_at + ':' + entry.action,
+            kind: 'comment' as const,
+          }));
+
+      if (commentLogsResult.error) {
+        setHistoryNotice('История жалоб на комментарии доступна только назначенному и проверенному взрослому оператору.');
       }
+      setHistory([...userLogs, ...commentLogs].sort((a, b) =>
+        b.created_at.localeCompare(a.created_at)
+      ).slice(0, 100));
     } catch (cause) {
       if (requestId === historyRequestId.current) {
         setHistoryError(cause instanceof Error ? cause.message : 'Не удалось загрузить историю модерации.');
@@ -240,9 +262,51 @@ export default function ModerationPage() {
         p_remove_comment: removeComment,
       });
       if (rpcError) throw rpcError;
+
+      if (removeComment && report.comment_image_path) {
+        const { error: storageError } = await supabase.storage
+          .from('match-media')
+          .remove([report.comment_image_path]);
+        if (storageError) {
+          await loadMatchCommentReports();
+          throw new Error('Комментарий удалён. Фото осталось закрытым в хранилище; используй кнопку очистки в карточке жалобы.');
+        }
+
+        const { error: markError } = await supabase.rpc('mark_match_comment_report_image_cleaned', {
+          p_report_id: report.report_id,
+        });
+        if (markError) {
+          await loadMatchCommentReports();
+          throw new Error('Фото удалено, но отметку очистки не удалось сохранить. Повтори очистку в карточке жалобы.');
+        }
+      }
+
       await loadMatchCommentReports();
+      if (view === 'history') await loadHistory();
     } catch (cause) {
       setMatchCommentReportsError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по жалобе.');
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const cleanupMatchCommentReportImage = async (report: MatchCommentReportRow) => {
+    if (!report.comment_image_cleanup_allowed || !report.comment_image_path || saving) return;
+    setSaving(report.report_id);
+    setMatchCommentReportsError(null);
+    try {
+      const { error: storageError } = await supabase.storage
+        .from('match-media')
+        .remove([report.comment_image_path]);
+      if (storageError) throw storageError;
+
+      const { error: markError } = await supabase.rpc('mark_match_comment_report_image_cleaned', {
+        p_report_id: report.report_id,
+      });
+      if (markError) throw markError;
+      await loadMatchCommentReports();
+    } catch (cause) {
+      setMatchCommentReportsError(cause instanceof Error ? cause.message : 'Не удалось очистить фото из хранилища.');
     } finally {
       setSaving(null);
     }
@@ -440,6 +504,7 @@ export default function ModerationPage() {
                 <p className="mt-3 text-xs text-amber-200/80">Причина: {commentReportReasonLabel[report.reason]}</p>
                 {report.details && <p className="mt-2 whitespace-pre-wrap text-sm text-white/60">Пояснение: {report.details}</p>}
                 {!report.comment_exists && <p className="mt-2 text-xs text-white/40">Исходный комментарий уже удалён; сохранён снимок для аудита.</p>}
+                {report.comment_image_cleaned_at && <p className="mt-2 text-xs text-emerald-200/75">Фото удалено из закрытого хранилища</p>}
                 <label className="mt-4 block text-xs text-white/55">Заметка модератора
                   <textarea rows={2} maxLength={500} value={matchCommentReportNotes[report.report_id] ?? report.moderator_note ?? ''} onChange={(event) => setMatchCommentReportNotes((prev) => ({ ...prev, [report.report_id]: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2 text-sm text-white outline-none focus:border-spark-500/60" placeholder="Краткое обоснование решения" />
                 </label>
@@ -448,6 +513,7 @@ export default function ModerationPage() {
                   {report.status !== 'resolved' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchCommentReport(report, 'resolved')} className="rounded-full border border-emerald-400/30 px-3 py-2 text-xs font-semibold text-emerald-200 disabled:opacity-40">Закрыть без удаления</button>}
                   {report.status !== 'dismissed' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchCommentReport(report, 'dismissed')} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/75 disabled:opacity-40">Отклонить жалобу</button>}
                   {report.status !== 'dismissed' && report.comment_exists && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchCommentReport(report, 'resolved', true)} className="rounded-full border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-40">{saving === report.report_id ? 'Сохранение…' : 'Удалить комментарий и закрыть жалобу'}</button>}
+                  {report.comment_image_cleanup_allowed && <button type="button" disabled={saving === report.report_id} onClick={() => void cleanupMatchCommentReportImage(report)} className="rounded-full border border-amber-400/30 px-3 py-2 text-xs font-semibold text-amber-100 disabled:opacity-40">{saving === report.report_id ? 'Очистка…' : 'Очистить фото из хранилища'}</button>}
                 </div>
               </article>
             ))}
@@ -462,6 +528,7 @@ export default function ModerationPage() {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {historyError}
             </div>
           )}
+          {historyNotice && <p className="mb-3 rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-xs text-amber-100/75">{historyNotice}</p>}
           {historyLoading && <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>}
           {!historyLoading && !historyError && history.length === 0 && (
             <p className="mt-10 text-center text-sm text-white/45">Записей пока нет.</p>
@@ -473,9 +540,10 @@ export default function ModerationPage() {
                 {history.map((entry) => (
                   <article key={entry.id} className="rounded-2xl border border-white/10 bg-ink-900/60 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-white">{entry.action === 'status_change' ? 'Изменение статуса жалобы' : entry.action}</span>
+                      <span className="text-sm font-semibold text-white">{entry.action === 'status_change' ? 'Изменение статуса жалобы' : entry.action === 'comment_removed' ? 'Комментарий удалён' : entry.action === 'comment_already_removed' ? 'Комментарий уже был удалён' : entry.action === 'comment_image_cleaned' ? 'Фото очищено из хранилища' : entry.action}</span>
                       <time className="text-xs text-white/40">{new Date(entry.created_at).toLocaleString('ru-RU')}</time>
                     </div>
+                    {entry.match_title && <p className="mt-1 text-xs text-white/50">Матч: {entry.match_title}</p>}
                     <div className="mt-2 grid gap-1 text-xs text-white/55 sm:grid-cols-2">
                       <p>Жалоба: <span className="font-mono">{entry.report_id.slice(0, 8)}</span></p>
                       <p>Модератор: <span className="font-mono">{entry.moderator_id?.slice(0, 8) ?? '—'}</span></p>
