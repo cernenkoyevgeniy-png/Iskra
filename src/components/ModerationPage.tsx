@@ -41,6 +41,7 @@ type MatchImageReviewRow = {
 type MatchCommentReportRow = {
   report_id: string;
   comment_id: string | null;
+  comment_exists: boolean;
   match_id: string;
   match_title: string;
   comment_author_id: string | null;
@@ -75,7 +76,7 @@ const statusLabel = (value: string | null) =>
     : statuses.find((status) => status.value === value)?.label ?? value ?? '—';
 
 export default function ModerationPage() {
-  const [view, setView] = useState<'reports' | 'history' | 'match_images'>('reports');
+  const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports'>('reports');
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [history, setHistory] = useState<ModerationLogRow[]>([]);
   const [matchImages, setMatchImages] = useState<MatchImageReviewRow[]>([]);
@@ -438,7 +439,7 @@ export default function ModerationPage() {
                 <p className="mt-3 rounded-xl bg-ink-950/80 p-3 whitespace-pre-wrap break-words text-sm text-white/80">{report.comment_body}</p>
                 <p className="mt-3 text-xs text-amber-200/80">Причина: {commentReportReasonLabel[report.reason]}</p>
                 {report.details && <p className="mt-2 whitespace-pre-wrap text-sm text-white/60">Пояснение: {report.details}</p>}
-                {report.comment_id === null && <p className="mt-2 text-xs text-white/40">Исходный комментарий уже удалён; сохранён снимок для аудита.</p>}
+                {!report.comment_exists && <p className="mt-2 text-xs text-white/40">Исходный комментарий уже удалён; сохранён снимок для аудита.</p>}
                 <label className="mt-4 block text-xs text-white/55">Заметка модератора
                   <textarea rows={2} maxLength={500} value={matchCommentReportNotes[report.report_id] ?? report.moderator_note ?? ''} onChange={(event) => setMatchCommentReportNotes((prev) => ({ ...prev, [report.report_id]: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2 text-sm text-white outline-none focus:border-spark-500/60" placeholder="Краткое обоснование решения" />
                 </label>
@@ -446,7 +447,7 @@ export default function ModerationPage() {
                   {report.status !== 'reviewing' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchCommentReport(report, 'reviewing')} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/75 disabled:opacity-40">На проверке</button>}
                   {report.status !== 'resolved' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchCommentReport(report, 'resolved')} className="rounded-full border border-emerald-400/30 px-3 py-2 text-xs font-semibold text-emerald-200 disabled:opacity-40">Закрыть без удаления</button>}
                   {report.status !== 'dismissed' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchCommentReport(report, 'dismissed')} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/75 disabled:opacity-40">Отклонить жалобу</button>}
-                  {report.status !== 'resolved' && report.comment_id && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchCommentReport(report, 'resolved', true)} className="rounded-full border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-40">{saving === report.report_id ? 'Сохранение…' : 'Удалить комментарий и закрыть жалобу'}</button>}
+                  {report.status !== 'dismissed' && report.comment_exists && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchCommentReport(report, 'resolved', true)} className="rounded-full border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-40">{saving === report.report_id ? 'Сохранение…' : 'Удалить комментарий и закрыть жалобу'}</button>}
                 </div>
               </article>
             ))}
