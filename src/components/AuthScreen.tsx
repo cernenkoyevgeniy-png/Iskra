@@ -44,7 +44,7 @@ export default function AuthScreen() {
   };
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-ink-950 px-5 py-10 text-white">
+    <main className="iskra-auth relative flex min-h-screen items-center justify-center overflow-hidden bg-ink-950 px-5 py-10 text-white">
       <div className="pointer-events-none absolute inset-0 -z-10 bg-radial-spark" />
       <div className="pointer-events-none absolute inset-0 -z-10 bg-grid [mask-image:radial-gradient(70%_60%_at_50%_30%,black,transparent)]" />
       <section className="w-full max-w-md">
@@ -54,7 +54,7 @@ export default function AuthScreen() {
           <p className="mt-1 text-sm text-white/55">Найди свою команду. Найди своих людей.</p>
         </div>
 
-        <div className="glass rounded-3xl p-6 shadow-2xl sm:p-7">
+        <div className="iskra-auth-card glass rounded-3xl p-6 shadow-2xl sm:p-7">
           <h2 className="font-display text-xl font-bold">Войти</h2>
           {!supabaseConfigured && (
             <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-3 text-sm text-amber-100">
