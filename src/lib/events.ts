@@ -54,6 +54,8 @@ export type EventSubmissionInput = {
   venueName: string;
   venueArea: string;
   capacity: number;
+  publicVenueConfirmed: boolean;
+  adultSupervisionConfirmed: boolean;
 };
 
 export async function listEvents(sportKey?: string): Promise<PublicEvent[]> {
@@ -67,6 +69,9 @@ export async function listEvents(sportKey?: string): Promise<PublicEvent[]> {
 }
 
 export async function submitEvent(input: EventSubmissionInput): Promise<string> {
+  if (!input.publicVenueConfirmed || !input.adultSupervisionConfirmed) {
+    throw new Error('Для отправки заявки нужны подтверждения публичной площадки и присутствия ответственного взрослого.');
+  }
   const { data, error } = await supabase.rpc('create_event_submission', {
     p_title: input.title.trim(),
     p_description: input.description.trim(),
@@ -77,8 +82,8 @@ export async function submitEvent(input: EventSubmissionInput): Promise<string> 
     p_venue_name: input.venueName.trim(),
     p_venue_area: input.venueArea.trim(),
     p_capacity: input.capacity,
-    p_public_venue_confirmed: true,
-    p_adult_supervision_confirmed: true,
+    p_public_venue_confirmed: input.publicVenueConfirmed,
+    p_adult_supervision_confirmed: input.adultSupervisionConfirmed,
   });
   if (error) throw error;
   if (typeof data !== 'string') throw new Error('Сервер не вернул идентификатор заявки.');
