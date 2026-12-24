@@ -18,6 +18,10 @@ const matchesApi = await readFile(
   new URL('../src/lib/matches.ts', import.meta.url),
   'utf8',
 );
+const photoReviewMigration = await readFile(
+  new URL('../supabase/migrations/20261224220000_keep_photo_moderation_available_during_publish_pause.sql', import.meta.url),
+  'utf8',
+);
 
 test('match media uploads have serialized per-account daily and retained-storage quotas', () => {
   assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(me::text \|\| ':match_media_uploads'/);
@@ -58,4 +62,15 @@ test('reporting and moderation stay available when new publication is paused', (
   assert.ok(reviewStart >= 0 && reviewEnd > reviewStart);
   assert.doesNotMatch(migration.slice(reportCreateStart, reportCreateEnd), /publishing_enabled/);
   assert.doesNotMatch(migration.slice(reviewStart, reviewEnd), /publishing_enabled/);
+});
+
+test('pending comment photos stay reviewable while publication is paused', () => {
+  const start = photoReviewMigration.indexOf('CREATE OR REPLACE FUNCTION private.iskra_rpc_review_match_comment_image');
+  const end = photoReviewMigration.indexOf('REVOKE ALL ON FUNCTION private.iskra_rpc_review_match_comment_image', start);
+  assert.ok(start >= 0 && end > start);
+  const review = photoReviewMigration.slice(start, end);
+  assert.match(review, /operator_user_id = me/);
+  assert.match(review, /operator_verified = true/);
+  assert.match(review, /is_current_user_active/);
+  assert.doesNotMatch(review, /publishing_enabled/);
 });
