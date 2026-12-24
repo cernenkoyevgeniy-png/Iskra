@@ -395,7 +395,17 @@ function MatchCard({
   );
 }
 
-function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAttached: boolean) => void; onCancel: () => void }) {
+function MatchSubmissionForm({
+  onSubmitted,
+  onCancel,
+  onCoverCleanupNeeded,
+  onCoverCleanupResolved,
+}: {
+  onSubmitted: (imageAttached: boolean) => void;
+  onCancel: () => void;
+  onCoverCleanupNeeded: (path: string) => void;
+  onCoverCleanupResolved: (path: string) => void;
+}) {
   const { profile, user } = useAuth();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -426,6 +436,7 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
     setCoverCleanupBusy(true);
     try {
       await deleteMatchMediaObject(coverCleanupPath);
+      onCoverCleanupResolved(coverCleanupPath);
       setCoverCleanupPath(null);
       setError(null);
       if (pendingSubmissionCompletion) onSubmitted(false);
@@ -486,6 +497,7 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
           } catch (cause) {
             if (cause instanceof MatchMediaCleanupError) {
               setCoverCleanupPath(cause.path);
+              onCoverCleanupNeeded(cause.path);
               setPendingSubmissionCompletion(true);
               cleanupMustBeRetried = true;
               setError(cause.message);
@@ -613,7 +625,7 @@ function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: (imageAtt
         <button type="submit" disabled={saving || pendingSubmissionCompletion || !publicVenueConfirmed || !adultSupervisionConfirmed} className="inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Отправить на проверку
         </button>
-        <button type="button" onClick={onCancel} disabled={saving || pendingSubmissionCompletion} className="rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-white/75">Назад</button>
+        <button type="button" onClick={onCancel} disabled={saving} className="rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-white/75">Назад</button>
       </div>
     </form>
   );
@@ -649,6 +661,8 @@ export default function MatchesPage() {
   const [busyMatch, setBusyMatch] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [orphanedCoverPhotoPaths, setOrphanedCoverPhotoPaths] = useState<string[]>([]);
+  const [cleaningCoverPhotos, setCleaningCoverPhotos] = useState(false);
   const refreshRequestId = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -676,6 +690,31 @@ export default function MatchesPage() {
     if (view !== 'create') void refresh();
     return () => { refreshRequestId.current += 1; };
   }, [refresh, view]);
+
+  const addOrphanedCoverPhotoPath = (path: string) => {
+    setOrphanedCoverPhotoPaths((current) => current.includes(path) ? current : [...current, path]);
+  };
+
+  const removeOrphanedCoverPhotoPath = (path: string) => {
+    setOrphanedCoverPhotoPaths((current) => current.filter((item) => item !== path));
+  };
+
+  const retryOrphanedCoverPhotoCleanup = async () => {
+    if (cleaningCoverPhotos || orphanedCoverPhotoPaths.length === 0) return;
+    setCleaningCoverPhotos(true);
+    const failed: string[] = [];
+    for (const path of orphanedCoverPhotoPaths) {
+      try {
+        await deleteMatchMediaObject(path);
+      } catch {
+        failed.push(path);
+      }
+    }
+    setOrphanedCoverPhotoPaths(failed);
+    setCleaningCoverPhotos(false);
+    if (failed.length > 0) setError('Не удалось очистить часть временных фото. Повтори попытку.');
+    else setError(null);
+  };
 
   const toggleRegistration = async (match: PublicMatch) => {
     if (busyMatch) return;
@@ -730,6 +769,14 @@ export default function MatchesPage() {
 
       {notice && <p role="status" className="mt-5 flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</p>}
       {error && <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
+      {orphanedCoverPhotoPaths.length > 0 && (
+        <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/25 bg-amber-300/[0.04] p-3">
+          <p className="text-xs text-amber-100/80">Есть {orphanedCoverPhotoPaths.length} временных фото, которые не удалось удалить.</p>
+          <button type="button" onClick={() => void retryOrphanedCoverPhotoCleanup()} disabled={cleaningCoverPhotos} className="rounded-full border border-amber-300/30 px-3 py-2 text-xs font-semibold text-amber-100 disabled:opacity-40">
+            {cleaningCoverPhotos ? 'Очистка…' : 'Повторить очистку фото'}
+          </button>
+        </div>
+      )}
 
       <div className="mt-5 flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-4">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-spark-400" />
@@ -763,7 +810,7 @@ export default function MatchesPage() {
         </>
       )}
 
-      {view === 'create' && <div className="mt-5"><MatchSubmissionForm onSubmitted={submitted} onCancel={() => setView('browse')} /></div>}
+      {view === 'create' && <div className="mt-5"><MatchSubmissionForm onSubmitted={submitted} onCancel={() => setView('browse')} onCoverCleanupNeeded={addOrphanedCoverPhotoPath} onCoverCleanupResolved={removeOrphanedCoverPhotoPath} /></div>}
 
       {view === 'mine' && (
         <div className="mt-5">
