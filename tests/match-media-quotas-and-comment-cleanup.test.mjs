@@ -80,9 +80,9 @@ test('pending comment photos stay reviewable while publication is paused', () =>
 });
 
 test('retained reported comment photos are readable only by the assigned operator', () => {
-  assert.match(reportPhotoReadMigration, /r\\.comment_image_path = p_name/);
-  assert.match(reportPhotoReadMigration, /r\\.comment_image_cleaned_at IS NULL/);
-  assert.match(reportPhotoReadMigration, /r\\.status <> 'dismissed'/);
-  assert.match(reportPhotoReadMigration, /c\\.operator_user_id = me/);
-  assert.match(reportPhotoReadMigration, /c\\.operator_verified = true/);
+  assert.match(reportPhotoReadMigration, /r\.comment_image_path = p_name/);
+  assert.match(reportPhotoReadMigration, /r\.comment_image_cleaned_at IS NULL/);
+  assert.match(reportPhotoReadMigration, /r\.status <> 'dismissed'/);
+  assert.match(reportPhotoReadMigration, /c\.operator_user_id = me/);
+  assert.match(reportPhotoReadMigration, /c\.operator_verified = true/);
 });
