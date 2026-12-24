@@ -168,6 +168,13 @@ export default function ModerationPage() {
         p_note: matchImageNotes[row.comment_id]?.trim() || null,
       });
       if (rpcError) throw rpcError;
+      if (decision === 'rejected') {
+        try {
+          await supabase.storage.from('match-media').remove([row.image_path]);
+        } catch {
+          setMatchImagesError('Фото отклонено. Его файл остался закрытым в хранилище и требует очистки.');
+        }
+      }
       await loadMatchImages();
     } catch (cause) {
       setMatchImagesError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по фото.');
