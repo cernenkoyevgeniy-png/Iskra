@@ -134,7 +134,7 @@ function CropModal({
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="iskra-profile-sheet w-full max-w-md rounded-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl"
+        className="iskra-modal-card w-full max-w-md rounded-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
