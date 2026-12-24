@@ -64,6 +64,7 @@ BEGIN
   END IF;
 
   IF position('operator_user_id' IN v_list) = 0
+     OR position('comment_exists' IN v_list) = 0
      OR position('operator_verified' IN v_list) = 0
      OR position('is_current_user_active' IN v_list) = 0 THEN
     RAISE EXCEPTION 'Report queue must be restricted to the active assigned adult operator';
