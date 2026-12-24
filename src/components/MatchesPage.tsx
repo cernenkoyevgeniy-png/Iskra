@@ -93,8 +93,6 @@ function MatchCard({
   const [commentImageError, setCommentImageError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [orphanedCommentPhotoPaths, setOrphanedCommentPhotoPaths] = useState<string[]>([]);
-  const [cleaningOrphanedPhoto, setCleaningOrphanedPhoto] = useState(false);
   const [reportingCommentId, setReportingCommentId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState<MatchCommentReportReason>('inappropriate');
   const [reportDetails, setReportDetails] = useState('');
@@ -167,9 +165,6 @@ function MatchCard({
           try {
             await deleteMatchMediaObject(pathToClean);
           } catch {
-            setOrphanedCommentPhotoPaths((current) =>
-              current.includes(pathToClean) ? current : [...current, pathToClean]
-            );
             onOrphanedPhotoAdded(pathToClean);
           }
         }
@@ -201,7 +196,6 @@ function MatchCard({
           await deleteMatchMediaObject(photoPath);
         } catch {
           photoCleanupFailed = true;
-          setOrphanedCommentPhotoPaths((current) => current.includes(photoPath) ? current : [...current, photoPath]);
           onOrphanedPhotoAdded(photoPath);
         }
       }
@@ -214,26 +208,6 @@ function MatchCard({
     } finally {
       setDeleting(null);
     }
-  };
-
-  const retryOrphanedPhotoCleanup = async () => {
-    if (orphanedCommentPhotoPaths.length === 0 || cleaningOrphanedPhoto) return;
-    setCleaningOrphanedPhoto(true);
-    setCommentsError(null);
-    const failedPaths: string[] = [];
-    for (const path of orphanedCommentPhotoPaths) {
-      try {
-        await deleteMatchMediaObject(path);
-        onOrphanedPhotoResolved(path);
-      } catch {
-        failedPaths.push(path);
-      }
-    }
-    setOrphanedCommentPhotoPaths(failedPaths);
-    if (failedPaths.length > 0) {
-      setCommentsError('Не удалось очистить часть фото. Повтори попытку.');
-    }
-    setCleaningOrphanedPhoto(false);
   };
 
   const submitCommentReport = async (event: FormEvent, commentId: string) => {
@@ -301,7 +275,6 @@ function MatchCard({
           <div className="space-y-3 border-t border-white/10 px-5 py-4">
             {commentsError && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{commentsError}</p>}
             {reportNotice && <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs text-emerald-200">{reportNotice}</p>}
-            {orphanedCommentPhotoPaths.length > 0 && <button type="button" onClick={() => void retryOrphanedPhotoCleanup()} disabled={cleaningOrphanedPhoto} className="w-full rounded-xl border border-amber-300/25 px-3 py-2 text-xs font-semibold text-amber-100/85 disabled:opacity-40">{cleaningOrphanedPhoto ? 'Очистка…' : 'Повторить очистку фото (' + orphanedCommentPhotoPaths.length + ')'}</button>}
             {commentsLoading && <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-white/45" /></div>}
             {!commentsLoading && hasOlderComments && (
               <button
