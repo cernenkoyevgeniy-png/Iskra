@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ImageOff } from 'lucide-react';
 import { resolveMatchMediaUrl } from '@/lib/matches';
 
 type Props = {
