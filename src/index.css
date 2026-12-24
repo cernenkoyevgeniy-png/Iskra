@@ -497,7 +497,7 @@ button:disabled {
   box-shadow: 0 28px 90px rgba(0,0,0,.48);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .app-shell-main {
     padding-bottom: 0;
   }
