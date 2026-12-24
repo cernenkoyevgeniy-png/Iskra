@@ -4,7 +4,10 @@ import { isAllowedOrigin, parseAllowedOrigins } from "../_shared/origin-allowlis
 
 const allowedOrigins = parseAllowedOrigins(
   Deno.env.get("APP_ALLOWED_ORIGINS") ?? "",
-  ["https://iskra-audit-preview.vercel.app"],
+  [
+    "https://iskra-audit-preview.vercel.app",
+    "https://iskra-audit-preview-git-iskra-visual-polish-2026-12-24-iskra15.vercel.app",
+  ],
 );
 
 function corsHeadersFor(origin: string | null): HeadersInit {
