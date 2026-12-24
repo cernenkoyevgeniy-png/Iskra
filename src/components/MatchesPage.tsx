@@ -1,0 +1,495 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
+  MessageCircle, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users,
+} from 'lucide-react';
+import { useAuth } from '@/lib/authContext';
+import { LAUNCH_CITY, SPORT_CATEGORIES } from '@/lib/types';
+import type { EventSubmissionInput, EventStatus } from '@/lib/events';
+import { joinEvent, leaveEvent } from '@/lib/events';
+import {
+  addMatchComment, deleteMatchComment, listMatchComments, listMatches,
+  listMyMatchSubmissions, submitMatch,
+  type MatchComment, type MatchSubmission, type PublicMatch,
+} from '@/lib/matches';
+
+type View = 'browse' | 'create' | 'mine';
+
+const statusText: Record<EventStatus, string> = {
+  pending: 'На проверке',
+  approved: 'Одобрена',
+  rejected: 'Отклонена',
+  cancelled: 'Отменена',
+};
+
+function sportLabel(key: string) {
+  return SPORT_CATEGORIES.find((sport) => sport.key === key)?.label ?? 'Спорт';
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Moscow',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+}
+
+function moscowLocalInput(date: Date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Moscow',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return get('year') + '-' + get('month') + '-' + get('day') + 'T' + get('hour') + ':' + get('minute');
+}
+
+function minLocalDateTime() {
+  return moscowLocalInput(new Date(Date.now() + 13 * 60 * 60 * 1000));
+}
+
+function toIso(value: string) {
+  const parsed = new Date(value + ':00+03:00');
+  if (!Number.isFinite(parsed.getTime())) throw new Error('Проверь дату и время по Москве.');
+  return parsed.toISOString();
+}
+
+function MatchCard({
+  match,
+  busy,
+  onToggle,
+  onCommentCountChange,
+}: {
+  match: PublicMatch;
+  busy: boolean;
+  onToggle: (match: PublicMatch) => void;
+  onCommentCountChange: (matchId: string, count: number) => void;
+}) {
+  const full = match.registered_count >= match.capacity && !match.is_registered;
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [comments, setComments] = useState<MatchComment[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsError, setCommentsError] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  const refreshComments = useCallback(async () => {
+    setCommentsLoading(true);
+    setCommentsError(null);
+    try {
+      const rows = await listMatchComments(match.id);
+      setComments(rows);
+      onCommentCountChange(match.id, rows.length);
+    } catch (cause) {
+      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось загрузить комментарии.');
+    } finally {
+      setCommentsLoading(false);
+    }
+  }, [match.id, onCommentCountChange]);
+
+  useEffect(() => {
+    if (commentsOpen) void refreshComments();
+  }, [commentsOpen, refreshComments]);
+
+  const sendComment = async (e: FormEvent) => {
+    e.preventDefault();
+    const body = draft.trim();
+    if (!body || sending) return;
+    setSending(true);
+    setCommentsError(null);
+    try {
+      await addMatchComment(match.id, body);
+      setDraft('');
+      await refreshComments();
+    } catch (cause) {
+      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось отправить комментарий.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const removeComment = async (commentId: string) => {
+    if (deleting) return;
+    setDeleting(commentId);
+    setCommentsError(null);
+    try {
+      await deleteMatchComment(commentId);
+      await refreshComments();
+    } catch (cause) {
+      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось удалить комментарий.');
+    } finally {
+      setDeleting(null);
+    }
+  };
+
+  return (
+    <article className="overflow-hidden rounded-3xl border border-white/10 bg-ink-900/70 shadow-xl shadow-black/10">
+      <div className="border-b border-white/10 bg-gradient-to-r from-spark-500/10 via-transparent to-transparent px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="rounded-full bg-spark-500/15 px-3 py-1 text-xs font-semibold text-spark-300">{sportLabel(match.sport_key)}</span>
+          <span className="inline-flex items-center gap-1.5 text-xs text-white/50"><MapPin className="h-3.5 w-3.5 text-spark-400" />{match.city}</span>
+        </div>
+        <h2 className="mt-3 text-xl font-extrabold tracking-tight text-white">{match.title}</h2>
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/65">{match.description}</p>
+      </div>
+
+      <div className="grid gap-3 px-5 py-4 sm:grid-cols-2">
+        <p className="flex items-start gap-2 text-sm text-white/75"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-spark-400" />{formatDate(match.starts_at)}</p>
+        <p className="flex items-start gap-2 text-sm text-white/75"><Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-white/45" />До {new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' }).format(new Date(match.ends_at))}</p>
+        <p className="flex items-start gap-2 text-sm text-white/75"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-white/45" /><span>{match.venue_name} · {match.venue_area}</span></p>
+        <p className="flex items-start gap-2 text-sm text-white/75"><Users className="mt-0.5 h-4 w-4 shrink-0 text-white/45" /><span>{match.organizer_name}</span></p>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-5 py-4">
+        <span className="text-xs text-white/50">Участники: {match.registered_count} / {match.capacity}</span>
+        <button
+          type="button"
+          disabled={busy || full}
+          onClick={() => onToggle(match)}
+          className={'rounded-full px-4 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ' + (match.is_registered ? 'border border-white/20 text-white/80 hover:bg-white/10' : 'bg-spark-500 text-white hover:bg-orange-500')}
+        >
+          {busy ? 'Сохранение…' : match.is_registered ? 'Отменить запись' : full ? 'Мест нет' : 'Записаться'}
+        </button>
+      </div>
+
+      <div className="border-t border-white/10">
+        <button
+          type="button"
+          aria-expanded={commentsOpen}
+          onClick={() => setCommentsOpen((open) => !open)}
+          className="flex w-full items-center justify-between px-5 py-3.5 text-sm font-semibold text-white/75 transition hover:bg-white/[0.035] hover:text-white"
+        >
+          <span className="inline-flex items-center gap-2"><MessageCircle className="h-4 w-4 text-spark-400" />Комментарии</span>
+          <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/65">{match.comment_count}</span>
+        </button>
+
+        {commentsOpen && (
+          <div className="space-y-3 border-t border-white/10 px-5 py-4">
+            {commentsError && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{commentsError}</p>}
+            {commentsLoading && <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-white/45" /></div>}
+            {!commentsLoading && comments.length === 0 && <p className="py-2 text-center text-xs text-white/40">Пока нет комментариев. Начни обсуждение.</p>}
+            {!commentsLoading && comments.map((comment) => (
+              <div key={comment.id} className="rounded-2xl bg-white/[0.035] px-3.5 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="truncate text-xs font-bold text-spark-300">{comment.author_nickname}</p>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <time className="text-[10px] text-white/35">{new Date(comment.created_at).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
+                    {comment.is_mine && (
+                      <button type="button" onClick={() => void removeComment(comment.id)} disabled={deleting === comment.id} aria-label="Удалить комментарий" className="rounded-full p-1 text-white/35 transition hover:bg-rose-500/10 hover:text-rose-300 disabled:opacity-40">
+                        {deleting === comment.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-5 text-white/75">{comment.body}</p>
+              </div>
+            ))}
+            <form onSubmit={(e) => void sendComment(e)} className="flex items-end gap-2">
+              <textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                maxLength={500}
+                rows={2}
+                placeholder="Написать комментарий…"
+                className="min-h-11 flex-1 resize-y rounded-xl border border-white/10 bg-ink-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/30 focus:border-spark-500/60"
+              />
+              <button type="submit" disabled={sending || !draft.trim()} aria-label="Отправить комментарий" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-spark-500 text-white transition hover:bg-orange-500 disabled:opacity-40">
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              </button>
+            </form>
+            <p className="text-[10px] leading-4 text-white/35">До 500 символов. Не публикуй адреса, номера телефонов, ссылки или личные контакты. Есть ограничение частоты комментариев.</p>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function MatchSubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => void; onCancel: () => void }) {
+  const { profile } = useAuth();
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [sportKey, setSportKey] = useState('volleyball');
+  const [startsAt, setStartsAt] = useState('');
+  const [endsAt, setEndsAt] = useState('');
+  const [organizerName, setOrganizerName] = useState(profile?.nickname?.trim() || '');
+  const [venueName, setVenueName] = useState('');
+  const [venueArea, setVenueArea] = useState('');
+  const [capacity, setCapacity] = useState('12');
+  const [publicVenueConfirmed, setPublicVenueConfirmed] = useState(false);
+  const [adultSupervisionConfirmed, setAdultSupervisionConfirmed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    let start: Date;
+    let end: Date;
+    try {
+      start = new Date(toIso(startsAt));
+      end = new Date(toIso(endsAt));
+    } catch {
+      setError('Укажи корректные дату и время по Москве.');
+      return;
+    }
+    if (start.getTime() < Date.now() + 12 * 60 * 60 * 1000) {
+      setError('Матч нужно планировать минимум за 12 часов.');
+      return;
+    }
+    if (start.getTime() > Date.now() + 90 * 24 * 60 * 60 * 1000) {
+      setError('Матч можно запланировать не более чем на 90 дней вперёд.');
+      return;
+    }
+    if (end <= start || end.getTime() - start.getTime() > 6 * 60 * 60 * 1000) {
+      setError('Окончание должно быть позже начала, длительность — не более 6 часов.');
+      return;
+    }
+    if (!publicVenueConfirmed || !adultSupervisionConfirmed) {
+      setError('Подтверди публичную площадку и присутствие ответственного взрослого / тренера.');
+      return;
+    }
+
+    const input: EventSubmissionInput = {
+      title, description, sportKey, startsAt: toIso(startsAt), endsAt: toIso(endsAt),
+      organizerName, venueName, venueArea, capacity: Number(capacity),
+      publicVenueConfirmed, adultSupervisionConfirmed,
+    };
+
+    setSaving(true);
+    try {
+      await submitMatch(input);
+      onSubmitted();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось отправить матч на проверку.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const fieldClass = 'mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950 px-3.5 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-spark-500/70';
+  const labelClass = 'block text-xs font-semibold text-white/65';
+
+  return (
+    <form onSubmit={(e) => void handleSubmit(e)} className="rounded-3xl border border-white/10 bg-ink-900/70 p-5 sm:p-7">
+      <div className="mb-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xl font-extrabold text-white">Создать матч</h2>
+          <span className="rounded-full border border-spark-500/25 bg-spark-500/10 px-3 py-1 text-xs font-bold text-spark-200">Москва</span>
+        </div>
+        <p className="mt-2 text-sm leading-6 text-white/50">Заполни данные матча. Заявка станет доступна другим участникам только после независимой проверки площадки и ответственного взрослого.</p>
+      </div>
+
+      {error && <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={labelClass}>Название матча
+          <input required minLength={5} maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} className={fieldClass} placeholder="Волейбол 4×4 · любительский матч" />
+        </label>
+        <label className={labelClass}>Вид спорта
+          <select value={sportKey} onChange={(e) => setSportKey(e.target.value)} className={fieldClass}>
+            {SPORT_CATEGORIES.map((sport) => <option key={sport.key} value={sport.key}>{sport.label}</option>)}
+          </select>
+        </label>
+        <label className={labelClass}>Начало (МСК)
+          <input required type="datetime-local" min={minLocalDateTime()} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={fieldClass} />
+        </label>
+        <label className={labelClass}>Окончание (МСК)
+          <input required type="datetime-local" min={startsAt || minLocalDateTime()} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className={fieldClass} />
+        </label>
+        <label className={labelClass + ' sm:col-span-2'}>Описание
+          <textarea required minLength={10} maxLength={500} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className={fieldClass} placeholder="Формат, уровень игры, что взять с собой. Не добавляй личные контакты." />
+        </label>
+        <label className={labelClass}>Организатор / секция
+          <input required minLength={2} maxLength={120} value={organizerName} onChange={(e) => setOrganizerName(e.target.value)} className={fieldClass} placeholder="Имя организатора или название секции" />
+        </label>
+        <label className={labelClass}>Публичная спортивная площадка
+          <input required minLength={2} maxLength={120} value={venueName} onChange={(e) => setVenueName(e.target.value)} className={fieldClass} placeholder="Название спорткомплекса или арены" />
+        </label>
+        <label className={labelClass}>Район или станция метро
+          <input required minLength={2} maxLength={100} value={venueArea} onChange={(e) => setVenueArea(e.target.value)} className={fieldClass} placeholder="Например, район Сокол" />
+        </label>
+        <label className={labelClass}>Лимит участников
+          <select value={capacity} onChange={(e) => setCapacity(e.target.value)} className={fieldClass}>
+            {[2, 4, 6, 8, 10, 12, 16, 20, 24, 30].map((n) => <option key={n} value={n}>{n} участников</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className="mt-5 space-y-3 rounded-2xl border border-white/10 bg-ink-950/70 p-4">
+        <label className="flex items-start gap-3 text-sm leading-5 text-white/75">
+          <input type="checkbox" checked={publicVenueConfirmed} onChange={(e) => setPublicVenueConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-orange-500" />
+          <span>Подтверждаю, что это общедоступная спортивная площадка, а не частный адрес.</span>
+        </label>
+        <label className="flex items-start gap-3 text-sm leading-5 text-white/75">
+          <input type="checkbox" checked={adultSupervisionConfirmed} onChange={(e) => setAdultSupervisionConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-orange-500" />
+          <span>Подтверждаю, что ответственный взрослый / тренер согласовал матч и будет присутствовать.</span>
+        </label>
+      </div>
+
+      <p className="mt-4 text-xs leading-5 text-white/45">Не публикуй домашние адреса, точные координаты, номера телефонов, личные аккаунты или данные других несовершеннолетних. Заявки остаются закрытыми до независимой проверки.</p>
+
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button type="submit" disabled={saving || !publicVenueConfirmed || !adultSupervisionConfirmed} className="inline-flex items-center gap-2 rounded-full bg-spark-500 px-5 py-3 text-sm font-bold text-white disabled:opacity-40">
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Отправить на проверку
+        </button>
+        <button type="button" onClick={onCancel} disabled={saving} className="rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-white/75">Назад</button>
+      </div>
+    </form>
+  );
+}
+
+function MyMatches({ rows }: { rows: MatchSubmission[] }) {
+  if (!rows.length) {
+    return <p className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-white/45">Ты ещё не отправлял матчи на проверку.</p>;
+  }
+  return (
+    <div className="space-y-3">
+      {rows.map((row) => (
+        <article key={row.id} className="rounded-2xl border border-white/10 bg-ink-900/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold text-white">{row.title}</h3>
+            <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">{statusText[row.status] ?? row.status}</span>
+          </div>
+          <p className="mt-2 text-xs text-white/50">{formatDate(row.starts_at)}</p>
+          {row.moderator_note && <p className="mt-3 text-sm text-white/65">Комментарий модератора: {row.moderator_note}</p>}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+export default function MatchesPage() {
+  const [view, setView] = useState<View>('browse');
+  const [filter, setFilter] = useState('');
+  const [matches, setMatches] = useState<PublicMatch[]>([]);
+  const [mine, setMine] = useState<MatchSubmission[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyMatch, setBusyMatch] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const refreshRequestId = useRef(0);
+
+  const refresh = useCallback(async () => {
+    const requestId = ++refreshRequestId.current;
+    setLoading(true);
+    setError(null);
+    try {
+      if (view === 'browse') {
+        const rows = await listMatches(filter);
+        if (requestId === refreshRequestId.current) setMatches(rows);
+      } else if (view === 'mine') {
+        const rows = await listMyMatchSubmissions();
+        if (requestId === refreshRequestId.current) setMine(rows);
+      }
+    } catch (cause) {
+      if (requestId === refreshRequestId.current) {
+        setError(cause instanceof Error ? cause.message : 'Не удалось загрузить матчи.');
+      }
+    } finally {
+      if (requestId === refreshRequestId.current) setLoading(false);
+    }
+  }, [view, filter]);
+
+  useEffect(() => {
+    if (view !== 'create') void refresh();
+    return () => { refreshRequestId.current += 1; };
+  }, [refresh, view]);
+
+  const toggleRegistration = async (match: PublicMatch) => {
+    if (busyMatch) return;
+    setBusyMatch(match.id);
+    setError(null);
+    setNotice(null);
+    try {
+      if (match.is_registered) await leaveEvent(match.id);
+      else await joinEvent(match.id);
+      const rows = await listMatches(filter);
+      setMatches(rows);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось изменить запись на матч.');
+    } finally {
+      setBusyMatch(null);
+    }
+  };
+
+  const updateCommentCount = useCallback((matchId: string, count: number) => {
+    setMatches((current) => current.map((match) => match.id === matchId ? { ...match, comment_count: count } : match));
+  }, []);
+
+  const submitted = () => {
+    setNotice('Заявка на матч отправлена. Она появится в списке после проверки.');
+    setView('mine');
+  };
+
+  const tabClass = (selected: boolean) => 'rounded-full border px-4 py-2 text-xs font-semibold transition ' + (selected ? 'border-spark-400 bg-spark-500/15 text-white' : 'border-white/10 text-white/55 hover:bg-white/5');
+
+  return (
+    <section className="iskra-page mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-9">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <CalendarDays className="h-6 w-6 text-spark-400" />
+            <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Матчи в Москве</h1>
+          </div>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/55">Создавай спортивные матчи, находи состав и обсуждай детали в комментариях. Город запуска — Москва.</p>
+        </div>
+        <button type="button" onClick={() => void refresh()} disabled={loading || view === 'create'} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/70 disabled:opacity-40">
+          <RefreshCw className="h-4 w-4" /> Обновить
+        </button>
+      </header>
+
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button type="button" onClick={() => { setView('browse'); setNotice(null); }} className={tabClass(view === 'browse')}>Матчи</button>
+        <button type="button" onClick={() => { setView('create'); setError(null); }} className={tabClass(view === 'create')}>Создать матч</button>
+        <button type="button" onClick={() => { setView('mine'); setNotice(null); }} className={tabClass(view === 'mine')}>Мои заявки</button>
+      </div>
+
+      {notice && <p role="status" className="mt-5 flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</p>}
+      {error && <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
+
+      {view === 'browse' && (
+        <>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <label className="text-xs font-semibold text-white/55">Вид спорта
+              <select value={filter} onChange={(e) => setFilter(e.target.value)} className="ml-2 rounded-full border border-white/10 bg-ink-900 px-3 py-2 text-xs text-white">
+                <option value="">Все виды спорта</option>
+                {SPORT_CATEGORIES.map((sport) => <option key={sport.key} value={sport.key}>{sport.label}</option>)}
+              </select>
+            </label>
+            <span className="text-xs text-white/40">{matches.length} матчей</span>
+          </div>
+          {loading && <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>}
+          {!loading && matches.length === 0 && !error && (
+            <div className="mt-6 rounded-3xl border border-dashed border-white/15 p-10 text-center">
+              <CalendarDays className="mx-auto h-8 w-8 text-white/30" />
+              <p className="mt-3 font-semibold text-white/70">Пока нет опубликованных матчей</p>
+              <p className="mt-1 text-sm leading-6 text-white/40">Можешь предложить матч. Он появится здесь после независимой проверки и включения публикации взрослым оператором.</p>
+              <button type="button" onClick={() => setView('create')} className="mt-4 inline-flex items-center gap-2 rounded-full bg-spark-500 px-4 py-2.5 text-xs font-bold text-white"><Plus className="h-4 w-4" /> Создать матч</button>
+            </div>
+          )}
+          {!loading && matches.length > 0 && <div className="mt-5 grid gap-4 lg:grid-cols-2">{matches.map((match) => (
+            <MatchCard key={match.id} match={match} busy={busyMatch === match.id} onToggle={toggleRegistration} onCommentCountChange={updateCommentCount} />
+          ))}</div>}
+          <p className="mt-8 border-t border-white/10 pt-4 text-xs leading-5 text-white/35">Площадка: Москва. Запись и комментарии доступны только для опубликованных проверенных матчей. Личные контакты и точные адреса не публикуются.</p>
+        </>
+      )}
+
+      {view === 'create' && <div className="mt-5"><MatchSubmissionForm onSubmitted={submitted} onCancel={() => setView('browse')} /></div>}
+
+      {view === 'mine' && (
+        <div className="mt-5">
+          {loading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div> : <MyMatches rows={mine} />}
+        </div>
+      )}
+    </section>
+  );
+}
