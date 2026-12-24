@@ -69,7 +69,10 @@ BEGIN
         AND e.image_path = p_name
         AND (
           e.created_by = me
-          OR v_role = 'moderator'
+          OR (v_role = 'moderator' AND EXISTS (
+            SELECT 1 FROM private.event_safety_config c
+            WHERE c.singleton = true AND c.operator_user_id = me AND c.operator_verified = true
+          ))
           OR (e.status = 'approved' AND EXISTS (
             SELECT 1 FROM private.event_safety_config c
             WHERE c.singleton = true
@@ -89,7 +92,10 @@ BEGIN
         AND e.event_type = 'match'
         AND (
           mc.author_id = me
-          OR v_role = 'moderator'
+          OR (v_role = 'moderator' AND EXISTS (
+            SELECT 1 FROM private.event_safety_config c
+            WHERE c.singleton = true AND c.operator_user_id = me AND c.operator_verified = true
+          ))
           OR (mc.image_status = 'approved' AND e.status = 'approved' AND EXISTS (
             SELECT 1 FROM private.event_safety_config c
             WHERE c.singleton = true
@@ -404,8 +410,10 @@ BEGIN
 
   RETURN QUERY
   SELECT mc.id, mc.body, mc.created_at, p.nickname, (mc.author_id = me),
-    CASE WHEN mc.image_status = 'approved' OR mc.author_id = me OR v_role = 'moderator'
-      THEN mc.image_path ELSE NULL END,
+    CASE WHEN mc.image_status = 'approved' OR mc.author_id = me OR (v_role = 'moderator' AND EXISTS (
+      SELECT 1 FROM private.event_safety_config c
+      WHERE c.singleton = true AND c.operator_user_id = me AND c.operator_verified = true
+    )) THEN mc.image_path ELSE NULL END,
     mc.image_status
   FROM public.match_comments mc
   JOIN public.profiles p ON p.id = mc.author_id
