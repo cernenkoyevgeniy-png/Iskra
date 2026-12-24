@@ -631,6 +631,7 @@ function MyMatches({ rows }: { rows: MatchSubmission[] }) {
 }
 
 export default function MatchesPage() {
+  const { user } = useAuth();
   const [view, setView] = useState<View>('browse');
   const [filter, setFilter] = useState('');
   const [matches, setMatches] = useState<PublicMatch[]>([]);
@@ -643,6 +644,7 @@ export default function MatchesPage() {
   const [cleaningOrphanedPhotos, setCleaningOrphanedPhotos] = useState(false);
   const [orphanedPhotoError, setOrphanedPhotoError] = useState<string | null>(null);
   const refreshRequestId = useRef(0);
+  const orphanedPhotoRequestId = useRef(0);
 
   const refresh = useCallback(async () => {
     const requestId = ++refreshRequestId.current;
@@ -671,22 +673,36 @@ export default function MatchesPage() {
   }, [refresh, view]);
 
   const refreshOrphanedPhotoPaths = useCallback(async () => {
+    const requestId = ++orphanedPhotoRequestId.current;
     try {
       const paths = await listMyOrphanedMatchMedia();
-      setOrphanedPhotoPaths((current) => Array.from(new Set([...current, ...paths])));
+      if (requestId !== orphanedPhotoRequestId.current) return;
+      const ownedPaths = user?.id
+        ? paths.filter((path) => path.startsWith(user.id + '/'))
+        : [];
+      setOrphanedPhotoPaths((current) => Array.from(new Set([...current, ...ownedPaths])));
       setOrphanedPhotoError(null);
     } catch (cause) {
-      setOrphanedPhotoError(cause instanceof Error ? cause.message : 'Не удалось загрузить список временных фото.');
+      if (requestId === orphanedPhotoRequestId.current) {
+        setOrphanedPhotoError(cause instanceof Error ? cause.message : 'Не удалось загрузить список временных фото.');
+      }
     }
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
-    void refreshOrphanedPhotoPaths();
-  }, [refreshOrphanedPhotoPaths]);
+    orphanedPhotoRequestId.current += 1;
+    setOrphanedPhotoPaths([]);
+    setOrphanedPhotoError(null);
+    if (user?.id) void refreshOrphanedPhotoPaths();
+    return () => { orphanedPhotoRequestId.current += 1; };
+  }, [refreshOrphanedPhotoPaths, user?.id]);
 
   const addOrphanedPhotoPath = async (path: string) => {
+    if (!user?.id || !path.startsWith(user.id + '/')) return;
+    const requestId = orphanedPhotoRequestId.current;
     try {
       const eligiblePaths = await listMyOrphanedMatchMedia();
+      if (requestId !== orphanedPhotoRequestId.current) return;
       if (eligiblePaths.includes(path)) {
         setOrphanedPhotoPaths((current) => current.includes(path) ? current : [...current, path]);
         setOrphanedPhotoError(null);
@@ -694,6 +710,7 @@ export default function MatchesPage() {
         setOrphanedPhotoError('Фото связано с жалобой или модерацией. Оно остаётся закрытым и будет очищено назначенным взрослым оператором.');
       }
     } catch (cause) {
+      if (requestId !== orphanedPhotoRequestId.current) return;
       // Preserve a local retry affordance when the recovery listing itself is
       // temporarily unavailable; the Storage policy remains the final authority.
       setOrphanedPhotoPaths((current) => current.includes(path) ? current : [...current, path]);
