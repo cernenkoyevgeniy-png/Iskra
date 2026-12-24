@@ -15,7 +15,7 @@ export default function HomePage({ onNavigate }: { onNavigate: (tab: Tab) => voi
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
+    <div className="iskra-home mx-auto max-w-6xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
       <header className="mb-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-spark-500 text-lg font-black text-white">И</span>
@@ -30,7 +30,7 @@ export default function HomePage({ onNavigate }: { onNavigate: (tab: Tab) => voi
         </button>
       </header>
 
-      <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-[#191a1e]">
+      <section className="iskra-home-hero relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-[#191a1e]">
         <img src="https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=1800&q=90" alt="Волейбольный матч в спортивном зале" className="absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-45" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#101114] via-[#101114]/90 to-[#101114]/25" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#101114]/85 via-transparent to-transparent" />
