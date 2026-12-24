@@ -456,6 +456,11 @@ export default function MatchesPage() {
       {notice && <p role="status" className="mt-5 flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</p>}
       {error && <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
 
+      <div className="mt-5 flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-4">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-spark-400" />
+        <p className="text-xs leading-5 text-white/55">Заявки на матчи проходят независимую проверку. Публикация, запись и комментарии включаются только после назначения и проверки взрослого оператора администратором базы.</p>
+      </div>
+
       {view === 'browse' && (
         <>
           <div className="mt-5 flex flex-wrap items-center gap-3">
