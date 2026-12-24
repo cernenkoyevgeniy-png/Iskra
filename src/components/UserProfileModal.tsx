@@ -185,7 +185,7 @@ export default function UserProfileModal({
             <button
               onClick={() => onOpenChat(userId)}
               disabled={blocked}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-3 text-sm font-semibold text-white transition-transform hover:scale-[1.02] disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-spark-600 px-5 py-3 text-sm font-semibold text-white transition-transform hover:scale-[1.02] disabled:opacity-50"
             >
               {blocked ? <><Lock className="h-4 w-4" /> Пользователь заблокирован</> : <><MessageCircle className="h-4 w-4" /> Написать</>}
             </button>
