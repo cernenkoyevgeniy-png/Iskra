@@ -170,7 +170,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
           <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
             <MessageCircle className="mx-auto h-10 w-10 text-white/30" />
             <p className="mt-3 text-sm text-white/55">Пока нет диалогов</p>
-            <p className="mt-1 text-xs text-white/40">Найди людей во вкладке «Люди» и напиши первым</p>
+            <p className="mt-1 text-xs text-white/40">Найди спортсмена во вкладке «Найти» и напиши первым</p>
           </div>
         )}
         {conversations.map((c) => (
@@ -420,9 +420,9 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   };
 
   return (
-    <div className="app-chat-view relative mx-auto flex max-w-3xl flex-col">
+    <div className="iskra-chat-view app-chat-view relative mx-auto flex max-w-3xl flex-col">
       {/* Header */}
-      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+      <div className="iskra-chat-header flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -462,11 +462,11 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             <div key={m.id} className={`group flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div className={`relative max-w-[80%] ${mine ? 'items-end' : 'items-start'}`}>
                 <div
-                  className={`rounded-2xl px-3.5 py-2.5 text-sm ${
+                  className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${
                     deleted
                       ? 'italic text-white/40 border border-white/10 bg-white/[0.03]'
                       : mine
-                        ? 'bg-gradient-to-br from-spark-500 to-rose-500 text-white'
+                        ? 'bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white'
                         : 'bg-white/10 text-white'
                   } ${mine ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
                 >
@@ -514,7 +514,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       )}
 
       {/* Composer */}
-      <div className="border-t border-white/10 p-3">
+      <div className="iskra-chat-composer border-t border-white/10 p-3">
         <div className="flex items-end gap-2">
           <textarea
             value={text}
@@ -524,7 +524,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             }}
             rows={1}
             placeholder="Сообщение..."
-            className="max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
+            className="iskra-chat-input max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
           <button
             onClick={handleSend}
