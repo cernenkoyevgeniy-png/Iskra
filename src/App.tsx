@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { AuthProvider } from '@/lib/auth';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { supabase } from '@/lib/supabase';
@@ -7,48 +7,18 @@ import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
 
-import Header from '@/components/Header';
-import Hero from '@/components/Hero';
-import Features from '@/components/Features';
-import HowItWorks from '@/components/HowItWorks';
-import Safety from '@/components/Safety';
-import FAQ from '@/components/FAQ';
-import CTA from '@/components/CTA';
-import Footer from '@/components/Footer';
-import Demo from '@/components/Demo';
-
 import AuthScreen from '@/components/AuthScreen';
 import ResetPasswordScreen from '@/components/ResetPasswordScreen';
 import AppNav, { type Tab } from '@/components/AppNav';
-import PeoplePage from '@/components/PeoplePage';
-import HomePage from '@/components/HomePage';
-import MatchPage from '@/components/MatchPage';
-import ChatsPage from '@/components/ChatsPage';
-import GroupsPage from '@/components/GroupsPage';
-import EventsPage from '@/components/EventsPage';
-import MatchesPage from '@/components/MatchesPage';
-import ProfilePage from '@/components/ProfilePage';
-import ModerationPage from '@/components/ModerationPage';
-
-// Маркетинговая страница — пока не используется в роутинге, оставлена для будущего захода.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function Landing() {
-  return (
-    <div className="relative min-h-screen overflow-x-hidden bg-ink-950 text-white">
-      <Header />
-      <main>
-        <Hero />
-        <Demo />
-        <Features />
-        <HowItWorks />
-        <Safety />
-        <FAQ />
-        <CTA />
-      </main>
-      <Footer />
-    </div>
-  );
-}
+const PeoplePage = lazy(() => import('@/components/PeoplePage'));
+const HomePage = lazy(() => import('@/components/HomePage'));
+const MatchPage = lazy(() => import('@/components/MatchPage'));
+const ChatsPage = lazy(() => import('@/components/ChatsPage'));
+const GroupsPage = lazy(() => import('@/components/GroupsPage'));
+const EventsPage = lazy(() => import('@/components/EventsPage'));
+const MatchesPage = lazy(() => import('@/components/MatchesPage'));
+const ProfilePage = lazy(() => import('@/components/ProfilePage'));
+const ModerationPage = lazy(() => import('@/components/ModerationPage'));
 
 function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTab: Tab }) {
   const { user } = useAuth();
@@ -147,21 +117,27 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
     <div className="relative min-h-screen bg-ink-950 text-white">
       <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} />
       <main className="app-shell-main">
-        {tab === 'home' && <HomePage onNavigate={navigateTo} onOpenChat={openChat} onSelectSport={selectSport} />}
-        {tab === 'match' && <MatchPage onOpenChat={openChat} />}
-        {tab === 'matches' && <MatchesPage />}
-        {tab === 'people' && <PeoplePage onOpenChat={openChat} initialSport={peopleInitialSport} />}
-        {tab === 'chats' && (
-          <ChatsPage
-            initialUserId={chatWith}
-            onClearInitial={clearInitialChat}
-            onOpenGroups={() => setTab('communities')}
-          />
-        )}
-        {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
-        {tab === 'events' && <EventsPage />}
-        {tab === 'profile' && <ProfilePage />}
-        {tab === 'moderation' && isModerator && <ModerationPage />}
+        <Suspense fallback={
+          <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
+            <Loader2 className="h-6 w-6 animate-spin text-white/45" />
+          </div>
+        }>
+          {tab === 'home' && <HomePage onNavigate={navigateTo} onOpenChat={openChat} onSelectSport={selectSport} />}
+          {tab === 'match' && <MatchPage onOpenChat={openChat} />}
+          {tab === 'matches' && <MatchesPage />}
+          {tab === 'people' && <PeoplePage onOpenChat={openChat} initialSport={peopleInitialSport} />}
+          {tab === 'chats' && (
+            <ChatsPage
+              initialUserId={chatWith}
+              onClearInitial={clearInitialChat}
+              onOpenGroups={() => setTab('communities')}
+            />
+          )}
+          {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
+          {tab === 'events' && <EventsPage />}
+          {tab === 'profile' && <ProfilePage />}
+          {tab === 'moderation' && isModerator && <ModerationPage />}
+        </Suspense>
       </main>
     </div>
   );
