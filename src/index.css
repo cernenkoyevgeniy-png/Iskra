@@ -173,6 +173,7 @@ button:disabled {
 }
 
 .app-shell-main:has(.app-chat-view) {
+  min-height: 0;
   padding-bottom: 0;
 }
 
