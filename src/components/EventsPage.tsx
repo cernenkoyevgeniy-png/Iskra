@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
   Plus, RefreshCw, Users, XCircle,
@@ -319,30 +319,42 @@ export default function EventsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const refreshRequestId = useRef(0);
+
   const refresh = useCallback(async () => {
+    const requestId = ++refreshRequestId.current;
     setLoading(true);
     setError(null);
     try {
       if (view === 'review') {
         if (!isModerator) throw new Error('Доступ только для модераторов.');
-        setPending(await listPendingEvents());
+        const rows = await listPendingEvents();
+        if (requestId === refreshRequestId.current) setPending(rows);
       } else if (view === 'mine') {
-        setMine(await listMyEventSubmissions());
+        const rows = await listMyEventSubmissions();
+        if (requestId === refreshRequestId.current) setMine(rows);
       } else if (view === 'browse') {
-        setEvents(await listEvents(filter));
+        const rows = await listEvents(filter);
+        if (requestId === refreshRequestId.current) setEvents(rows);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось загрузить данные.');
+      if (requestId === refreshRequestId.current) {
+        setError(cause instanceof Error ? cause.message : 'Не удалось загрузить данные.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === refreshRequestId.current) setLoading(false);
     }
   }, [view, filter, isModerator]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    return () => { refreshRequestId.current += 1; };
+  }, [refresh]);
 
   const eventCount = useMemo(() => events.length, [events.length]);
 
   const toggleRegistration = async (event: PublicEvent) => {
+    const requestId = ++refreshRequestId.current;
     setBusyEvent(event.id);
     setError(null);
     setNotice(null);
@@ -350,18 +362,19 @@ export default function EventsPage() {
       if (event.is_registered) await leaveEvent(event.id);
       else await joinEvent(event.id);
       const updated = await listEvents(filter);
-      setEvents(updated);
+      if (requestId === refreshRequestId.current) setEvents(updated);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось обновить запись.');
+      if (requestId === refreshRequestId.current) {
+        setError(cause instanceof Error ? cause.message : 'Не удалось обновить запись.');
+      }
     } finally {
-      setBusyEvent(null);
+      if (requestId === refreshRequestId.current) setBusyEvent(null);
     }
   };
 
-  const submitComplete = async () => {
+  const submitComplete = () => {
     setNotice('Заявка отправлена. Она появится в расписании только после проверки.');
     setView('mine');
-    await listMyEventSubmissions().then(setMine).catch((cause) => setError(cause instanceof Error ? cause.message : 'Не удалось загрузить заявки.'));
   };
 
   const navClass = (selected: boolean) => 'rounded-full border px-4 py-2 text-xs font-semibold transition ' + (selected ? 'border-spark-400 bg-spark-500/15 text-white' : 'border-white/10 text-white/55 hover:bg-white/5');
