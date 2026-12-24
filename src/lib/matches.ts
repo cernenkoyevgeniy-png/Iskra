@@ -32,6 +32,8 @@ export type MatchSubmission = {
   image_path: string | null;
 };
 
+export type MatchCommentReportReason = 'spam' | 'harassment' | 'personal_data' | 'inappropriate' | 'other';
+
 export type MatchComment = {
   id: string;
   body: string;
@@ -104,6 +106,19 @@ export async function addMatchComment(matchId: string, body: string, imagePath: 
   if (error) throw error;
   if (typeof data !== 'string') throw new Error('Сервер не вернул идентификатор комментария.');
   return data;
+}
+
+export async function reportMatchComment(
+  commentId: string,
+  reason: MatchCommentReportReason,
+  details = '',
+): Promise<void> {
+  const { error } = await supabase.rpc('create_match_comment_report', {
+    p_comment_id: commentId,
+    p_reason: reason,
+    p_details: details.trim() || null,
+  });
+  if (error) throw error;
 }
 
 export async function deleteMatchComment(commentId: string): Promise<void> {
