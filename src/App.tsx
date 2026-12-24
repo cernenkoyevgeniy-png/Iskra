@@ -26,6 +26,7 @@ import MatchPage from '@/components/MatchPage';
 import ChatsPage from '@/components/ChatsPage';
 import GroupsPage from '@/components/GroupsPage';
 import EventsPage from '@/components/EventsPage';
+import MatchesPage from '@/components/MatchesPage';
 import ProfilePage from '@/components/ProfilePage';
 import ModerationPage from '@/components/ModerationPage';
 
@@ -148,6 +149,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       <main className="app-shell-main">
         {tab === 'home' && <HomePage onNavigate={navigateTo} onOpenChat={openChat} onSelectSport={selectSport} />}
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
+        {tab === 'matches' && <MatchesPage />}
         {tab === 'people' && <PeoplePage onOpenChat={openChat} initialSport={peopleInitialSport} />}
         {tab === 'chats' && (
           <ChatsPage
