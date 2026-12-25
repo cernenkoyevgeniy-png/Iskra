@@ -7,9 +7,6 @@ export type Profile = {
   city: string | null;
   hidden_from_search: boolean;
   hidden_from_match: boolean;
-  school: string | null;
-  grade: string | null;
-  show_school: boolean;
   dm_privacy: 'all' | 'matches' | 'none';
   created_at: string;
   updated_at: string;

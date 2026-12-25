@@ -21,9 +21,6 @@ export default function ProfilePage() {
   const [city, setCity] = useState(profile?.city ?? LAUNCH_CITY);
   const [hidden, setHidden] = useState(profile?.hidden_from_search ?? false);
   const [hiddenMatch, setHiddenMatch] = useState(profile?.hidden_from_match ?? false);
-  const [school, setSchool] = useState(profile?.school ?? '');
-  const [grade, setGrade] = useState(profile?.grade ?? '');
-  const [showSchool, setShowSchool] = useState(profile?.show_school ?? false);
   const [dmPrivacy, setDmPrivacy] = useState<'all' | 'matches' | 'none'>(profile?.dm_privacy ?? 'all');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -51,9 +48,6 @@ export default function ProfilePage() {
     setCity(profile.city?.trim() || LAUNCH_CITY);
     setHidden(profile.hidden_from_search);
     setHiddenMatch(profile.hidden_from_match);
-    setSchool(profile.school ?? '');
-    setGrade(profile.grade ?? '');
-    setShowSchool(profile.show_school);
     setDmPrivacy(profile.dm_privacy ?? 'all');
   }, [profile]);
 
@@ -131,9 +125,6 @@ export default function ProfilePage() {
         city: city.trim(),
         hidden_from_search: hidden,
         hidden_from_match: hiddenMatch,
-        school: school.trim() || null,
-        grade: grade.trim() || null,
-        show_school: showSchool,
         dm_privacy: dmPrivacy,
       });
       await refreshProfile();
@@ -300,7 +291,7 @@ export default function ProfilePage() {
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
           <span className="block text-xs font-semibold uppercase tracking-wider text-white/55">Спортивный профиль</span>
           <p className="mt-2 text-sm leading-relaxed text-white/55">
-            Выбери виды спорта и интересы, которыми хочешь делиться с сообществом. Школа и класс не отображаются в спортивном профиле.
+            Выбери виды спорта и интересы, которыми хочешь делиться с сообществом. Школа и класс не собираются и не показываются в спортивном профиле.
           </p>
         </div>
 

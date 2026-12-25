@@ -11,7 +11,6 @@ AS $function$
 DECLARE
   me uuid := auth.uid();
   p record;
-  can_see_school boolean;
   has_existing_relationship boolean := false;
 BEGIN
   IF me IS NULL THEN
@@ -64,7 +63,6 @@ BEGIN
     END IF;
   END IF;
 
-  can_see_school := (target_id = me) OR p.show_school;
 
   RETURN jsonb_build_object(
     'id', p.id,
@@ -72,9 +70,9 @@ BEGIN
     'avatar_url', p.avatar_url,
     'bio', p.bio,
     'interests', p.interests,
-    'school', CASE WHEN can_see_school THEN p.school ELSE NULL END,
-    'grade', CASE WHEN can_see_school THEN p.grade ELSE NULL END,
-    'show_school', CASE WHEN target_id = me THEN p.show_school ELSE false END,
+    'school', NULL::text,
+    'grade', NULL::text,
+    'show_school', false,
     'dm_privacy', CASE WHEN target_id = me THEN p.dm_privacy ELSE 'all' END,
     'hidden_from_search', CASE WHEN target_id = me THEN p.hidden_from_search ELSE false END,
     'hidden_from_match', CASE WHEN target_id = me THEN p.hidden_from_match ELSE false END,
