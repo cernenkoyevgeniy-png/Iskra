@@ -50,8 +50,8 @@ export default function AuthScreen() {
       <section className="w-full max-w-md">
         <div className="mb-7 text-center">
           <SparkMark className="mx-auto h-14 w-14" animate />
-          <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight">Искра</h1>
-          <p className="mt-1 text-sm text-white/55">Найди своих. Зажги общение.</p>
+          <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight">ISKRA <span className="text-spark-500">SPORT</span></h1>
+          <p className="mt-1 text-sm text-white/55">Найди свою команду. Найди своих людей.</p>
         </div>
 
         <div className="glass rounded-3xl p-6 shadow-2xl sm:p-7">
@@ -93,7 +93,7 @@ export default function AuthScreen() {
             <button
               type="submit"
               disabled={loading || !supabaseConfigured || !email.trim() || !password}
-              className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-spark-500 via-rose-500 to-ember-500 px-6 py-3.5 text-base font-semibold text-white shadow-xl shadow-spark-500/30 transition-transform duration-300 hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60"
+              className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-spark-500 px-6 py-3.5 text-base font-semibold text-white shadow-xl shadow-spark-500/30 transition-transform duration-300 hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
               {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <>Войти <ArrowRight className="h-4 w-4" /></>}

@@ -20,9 +20,11 @@ import AuthScreen from '@/components/AuthScreen';
 import ResetPasswordScreen from '@/components/ResetPasswordScreen';
 import AppNav, { type Tab } from '@/components/AppNav';
 import PeoplePage from '@/components/PeoplePage';
+import HomePage from '@/components/HomePage';
 import MatchPage from '@/components/MatchPage';
 import ChatsPage from '@/components/ChatsPage';
 import GroupsPage from '@/components/GroupsPage';
+import EventsPage from '@/components/EventsPage';
 import ProfilePage from '@/components/ProfilePage';
 import ModerationPage from '@/components/ModerationPage';
 
@@ -50,7 +52,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   // Direct /admin navigation is supported, while the moderator UI remains role-gated.
   const [tab, setTab] = useState<Tab>(initialTab);
   const [chatWith, setChatWith] = useState<string | null>(null);
-  const [showGroups, setShowGroups] = useState(false);
+  const [peopleInterest, setPeopleInterest] = useState<string | undefined>();
   const [newReportCount, setNewReportCount] = useState(0);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
@@ -91,31 +93,37 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   const openChat = (userId: string) => {
     setChatWith(userId);
     setTab('chats');
-    setShowGroups(false);
+  };
+
+  const openSportSearch = (sportKey: string) => {
+    setPeopleInterest(sportKey);
+    setTab('people');
   };
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
       <AppNav tab={tab} onChange={(nextTab) => {
         setTab(nextTab);
+        if (nextTab !== 'people') setPeopleInterest(undefined);
         if (nextTab === 'moderation') {
           window.history.replaceState(null, '', '/admin');
         } else if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
           window.history.replaceState(null, '', '/');
         }
-        if (nextTab !== 'chats') setShowGroups(false);
       }} isModerator={isModerator} newReportsCount={newReportCount} />
       <main className="app-shell-main">
+        {tab === 'home' && <HomePage onNavigate={setTab} onSelectSport={openSportSearch} />}
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
-        {tab === 'people' && <PeoplePage onOpenChat={openChat} />}
-        {tab === 'chats' && !showGroups && (
+        {tab === 'people' && <PeoplePage onOpenChat={openChat} initialInterest={peopleInterest} />}
+        {tab === 'chats' && (
           <ChatsPage
             initialUserId={chatWith}
             onClearInitial={clearInitialChat}
-            onOpenGroups={() => setShowGroups(true)}
+            onOpenGroups={() => setTab('communities')}
           />
         )}
-        {tab === 'chats' && showGroups && <GroupsPage onBack={() => setShowGroups(false)} />}
+        {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
+        {tab === 'events' && <EventsPage />}
         {tab === 'profile' && <ProfilePage />}
         {tab === 'moderation' && isModerator && <ModerationPage />}
       </main>
@@ -174,7 +182,7 @@ function Gate() {
     );
   }
 
-  return <AppShell isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'chats'} />;
+  return <AppShell isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'home'} />;
 }
 
 export default function App() {

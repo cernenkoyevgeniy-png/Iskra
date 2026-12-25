@@ -1,16 +1,18 @@
 import { supabase } from '@/lib/supabase';
-import type { Profile } from '@/lib/types';
+import { LAUNCH_CITY, type Profile } from '@/lib/types';
 
 export async function searchProfiles(opts: {
   query?: string;
   interests?: string[];
   limit?: number;
+  city?: string;
 }): Promise<Profile[]> {
-  const { query = '', interests = [], limit = 50 } = opts;
+  const { query = '', interests = [], limit = 50, city = LAUNCH_CITY } = opts;
   const { data, error } = await supabase.rpc('search_profiles', {
     nick_query: query,
     interest_filter: interests.length ? interests : null,
     limit_count: limit,
+    city_filter: city,
   });
   if (error) throw error;
   return (data ?? []) as Profile[];
@@ -22,7 +24,7 @@ export async function getProfile(id: string): Promise<Profile | null> {
 
 export async function updateProfile(
   id: string,
-  patch: Partial<Pick<Profile, 'nickname' | 'avatar_url' | 'bio' | 'interests' | 'hidden_from_search' | 'hidden_from_match' | 'school' | 'grade' | 'show_school' | 'dm_privacy'>>,
+  patch: Partial<Pick<Profile, 'nickname' | 'avatar_url' | 'bio' | 'interests' | 'city' | 'hidden_from_search' | 'hidden_from_match' | 'school' | 'grade' | 'show_school' | 'dm_privacy'>>,
 ) {
   // Без .select(): RETURNING * запросил бы school/grade/show_school, на которые
   // у authenticated нет SELECT-привилегии — весь UPDATE упал бы с 42501,
@@ -176,14 +178,15 @@ export type RecommendedUser = {
   avatar_url: string | null;
   bio: string;
   interests: string[];
+  city: string | null;
   school: string | null;
   grade: string | null;
   common_interests: number;
   recommended_reason: string[];
 };
 
-export async function listRecommended(limit = 20): Promise<RecommendedUser[]> {
-  const { data, error } = await supabase.rpc('list_recommended', { limit_count: limit });
+export async function listRecommended(limit = 20, city = LAUNCH_CITY): Promise<RecommendedUser[]> {
+  const { data, error } = await supabase.rpc('list_recommended', { limit_count: limit, city_filter: city });
   if (error) throw error;
   return (data ?? []) as RecommendedUser[];
 }

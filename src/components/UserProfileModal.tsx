@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { getProfileVisible, isBlocked, blockUser, unblockUser, reportUser } from '@/lib/profiles';
 import { recordSwipe } from '@/lib/match';
-import type { Profile } from '@/lib/types';
+import { LAUNCH_CITY, type Profile } from '@/lib/types';
 import { REPORT_REASONS } from '@/lib/types';
 import Avatar from './Avatar';
 import {
-  X, MessageCircle, Heart, Ban, Flag, Check, Loader2, Lock, School, AlertCircle,
+  X, MessageCircle, Handshake, Ban, Flag, Check, Loader2, Lock, AlertCircle, MapPin,
 } from 'lucide-react';
 
 type Props = {
@@ -15,9 +15,9 @@ type Props = {
   onOpenChat: (id: string) => void;
   /** Дополнительные данные для отображения, пока грузится полный профиль. */
   fallback?: Partial<Profile>;
-  /** Показывать кнопку «Хочу общаться» (для Искра Match). */
+  /** Показывать кнопку «Хочу тренироваться вместе». */
   showLike?: boolean;
-  /** Вызывается после успешного «Хочу общаться». */
+  /** Вызывается после успешного запроса на совместные тренировки. */
   onLiked?: (matched: boolean) => void;
 };
 
@@ -98,9 +98,9 @@ export default function UserProfileModal({
     try {
       const res = await recordSwipe(userId, 'like');
       if (res.matched) {
-        setLikeResult('Взаимное совпадение! Можно начать переписку.');
+        setLikeResult('Вы выбрали друг друга как спортивных партнёров. Можно связаться.');
       } else {
-        setLikeResult('Отмечено! Если человек тоже отметит тебя — появится в совпадениях.');
+        setLikeResult('Интерес отправлен. Если он будет взаимным, вы сможете связаться.');
       }
       onLiked?.(res.matched);
     } catch {
@@ -117,8 +117,7 @@ export default function UserProfileModal({
   const avatarUrl = profile?.avatar_url ?? (allowFallback ? fallback?.avatar_url : null) ?? null;
   const bio = profile?.bio ?? (allowFallback ? fallback?.bio : null) ?? '';
   const interests = profile?.interests ?? (allowFallback ? fallback?.interests : null) ?? [];
-  const school = profile?.school ?? (allowFallback ? fallback?.school : null) ?? null;
-  const grade = profile?.grade ?? (allowFallback ? fallback?.grade : null) ?? null;
+  const city = profile?.city ?? (allowFallback ? fallback?.city : null) ?? LAUNCH_CITY;
   const createdAt = profile?.created_at ?? '';
 
   return (
@@ -133,8 +132,9 @@ export default function UserProfileModal({
             <Avatar url={avatarUrl} name={nickname} size="lg" className="!h-16 !w-16 !text-2xl" />
             <div>
               <p className="font-display text-lg font-bold">{nickname}</p>
+              <p className="mt-1 flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />{city}</p>
               {createdAt && (
-                <p className="text-xs text-white/45">В Искре с {new Date(createdAt).toLocaleDateString('ru-RU')}</p>
+                <p className="text-xs text-white/45">В ISKRA SPORT с {new Date(createdAt).toLocaleDateString('ru-RU')}</p>
               )}
             </div>
           </div>
@@ -159,16 +159,9 @@ export default function UserProfileModal({
           <>
             {bio && <p className="mt-4 text-sm text-white/75">{bio}</p>}
 
-            {(school || grade) && (
-              <div className="mt-3 flex items-center gap-1.5 text-xs text-white/60">
-                <School className="h-3.5 w-3.5 text-spark-300" />
-                {[school, grade].filter(Boolean).join(', ')}
-              </div>
-            )}
-
             {interests.length > 0 && (
               <div className="mt-4">
-                <span className="text-xs font-semibold uppercase tracking-wider text-white/55">Интересы</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-white/55">Виды спорта и интересы</span>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {interests.map((i) => (
                     <span key={i} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/80">#{i}</span>
@@ -182,7 +175,7 @@ export default function UserProfileModal({
         {msg && <p className="mt-4 text-sm text-emerald-300">{msg}</p>}
         {likeResult && (
           <div className="mt-4 flex items-center gap-2 rounded-xl border border-spark-500/30 bg-spark-500/10 px-3.5 py-2.5 text-sm text-spark-200">
-            <Heart className="h-4 w-4 shrink-0" /> {likeResult}
+            <Handshake className="h-4 w-4 shrink-0" /> {likeResult}
           </div>
         )}
 
@@ -204,8 +197,8 @@ export default function UserProfileModal({
               disabled={liking}
               className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-spark-500/40 px-5 py-3 text-sm font-semibold text-spark-200 transition-colors hover:bg-spark-500/10 disabled:opacity-50"
             >
-              {liking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Heart className="h-4 w-4" />}
-              Хочу общаться
+              {liking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Handshake className="h-4 w-4" />}
+              Хочу тренироваться вместе
             </button>
           )}
 

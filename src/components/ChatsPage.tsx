@@ -141,14 +141,14 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
+    <div className="iskra-page mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <div className="flex items-center justify-between">
         <h1 className="font-display text-2xl font-extrabold tracking-tight">Чаты</h1>
         <button
           onClick={onOpenGroups}
           className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-white/85 transition-colors hover:bg-white/5"
         >
-          <Users className="h-4 w-4" /> Группы
+          <Users className="h-4 w-4" /> Сообщества
         </button>
       </div>
 
@@ -181,7 +181,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
                 id: c.other_user_id,
                 nickname: c.other_nickname,
                 avatar_url: c.other_avatar,
-                bio: '', interests: [], hidden_from_search: false, hidden_from_match: false,
+                bio: '', interests: [], city: null, hidden_from_search: false, hidden_from_match: false,
                 school: null, grade: null, show_school: false, dm_privacy: 'all',
                 created_at: '', updated_at: '',
               });
@@ -529,7 +529,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
           <button
             onClick={handleSend}
             disabled={sending || !text.trim()}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-spark-500 to-rose-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-spark-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
           >
             {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
           </button>

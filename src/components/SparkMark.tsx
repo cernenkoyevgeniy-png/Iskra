@@ -14,13 +14,13 @@ export default function SparkMark({ className = 'h-7 w-7', animate = false }: Pr
     >
       <defs>
         <linearGradient id="sparkGrad" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#fdba74" />
-          <stop offset="0.5" stopColor="#f97316" />
-          <stop offset="1" stopColor="#f43f5e" />
+          <stop stopColor="#FF9A4D" />
+          <stop offset="0.5" stopColor="#FF6A00" />
+          <stop offset="1" stopColor="#FF6A00" />
         </linearGradient>
         <radialGradient id="sparkCore" cx="24" cy="22" r="8" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#fff7ed" />
-          <stop offset="1" stopColor="#fdba74" stopOpacity="0" />
+          <stop stopColor="#FFFFFF" />
+          <stop offset="1" stopColor="#FF9A4D" stopOpacity="0" />
         </radialGradient>
       </defs>
       <path
@@ -32,14 +32,14 @@ export default function SparkMark({ className = 'h-7 w-7', animate = false }: Pr
         fill="url(#sparkCore)"
         opacity="0.9"
       />
-      <circle cx="24" cy="16" r="3.2" fill="#fff7ed" />
+      <circle cx="24" cy="16" r="3.2" fill="#FFFFFF" />
       <path
         d="M38 30c.5 2.6 1.8 4.1 4.2 4.7-2.4.6-3.7 2.1-4.2 4.7-.5-2.6-1.8-4.1-4.2-4.7 2.4-.6 3.7-2.1 4.2-4.7Z"
-        fill="#fbbf24"
+        fill="#FF853D"
       />
       <path
         d="M9 6c.4 2 .9 3 2.8 3.4C9.9 9.8 9.4 10.8 9 12.8c-.4-2-.9-3-2.8-3.4C8.1 9 8.6 8 9 6Z"
-        fill="#fdba74"
+        fill="#FF9A4D"
         opacity="0.85"
       />
     </svg>
