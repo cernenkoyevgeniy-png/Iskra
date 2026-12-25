@@ -7,10 +7,18 @@ function readErrorField(error, field) {
   return typeof value === 'string' ? value : '';
 }
 
+function readErrorStatus(error) {
+  if (!error || typeof error !== 'object') return '';
+  const value = error.statusCode ?? error.status;
+  return typeof value === 'number' && Number.isFinite(value)
+    ? String(value)
+    : typeof value === 'string' ? value : '';
+}
+
 export function normalizeSportsBackendError(error) {
   const code = readErrorField(error, 'code');
   const message = readErrorField(error, 'message');
-  const status = readErrorField(error, 'statusCode');
+  const status = readErrorStatus(error);
   const missingBackend = (
     code === 'PGRST202' ||
     code === 'PGRST205' ||

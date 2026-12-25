@@ -42,3 +42,17 @@ test('unknown errors preserve their original message', () => {
     'permission denied for table events',
   );
 });
+
+
+test('numeric HTTP status fields identify a missing sports backend', () => {
+  for (const error of [
+    { statusCode: 404, message: 'Not Found' },
+    { status: 404, message: 'Not Found' },
+    { statusCode: '404', message: 'Not Found' },
+  ]) {
+    assert.equal(
+      normalizeSportsBackendError(error).message,
+      SPORTS_BACKEND_NOT_READY_MESSAGE,
+    );
+  }
+});
