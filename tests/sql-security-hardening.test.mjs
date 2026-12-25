@@ -100,7 +100,7 @@ test('public RPC wrappers revoke public defaults and grant only authenticated ex
 
 test('every newly created sports table enables RLS and denies direct client table privileges', () => {
   const tableNames = [...allMigrationSql.matchAll(
-    /CREATE TABLE(?: IF NOT EXISTS)?\s+((?:public|private)\\.[a-z0-9_."]+)/gi,
+    /CREATE TABLE(?: IF NOT EXISTS)?\s+((?:public|private)\.[a-z0-9_."]+)/gi,
   )].map((match) => match[1].replace(/"/g, '').toLowerCase());
   const uniqueTables = [...new Set(tableNames)];
   assert.ok(uniqueTables.length >= 8, 'expected the sports and moderation table inventory');
@@ -120,7 +120,7 @@ test('every newly created sports table enables RLS and denies direct client tabl
   assert.deepEqual(unprotected, []);
 
   const directClientGrants = [...allMigrationSql.matchAll(
-    /GRANT\s+[^;]+?\\s+ON\\s+TABLE\\s+((?:public|private)\\.[a-z0-9_."]+)[^;]+?\\s+TO\\s+(?:PUBLIC|anon|authenticated)\\b/gi,
+    /GRANT\s+[^;]+?\s+ON\s+TABLE\s+((?:public|private)\.[a-z0-9_."]+)[^;]+?\s+TO\s+(?:PUBLIC|anon|authenticated)\\b/gi,
   )].map((match) => match[1]);
   assert.deepEqual(directClientGrants, []);
 });
