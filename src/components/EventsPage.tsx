@@ -25,6 +25,8 @@ function sportLabel(key: string) {
   return SPORT_CATEGORIES.find((sport) => sport.key === key)?.label ?? 'Спорт';
 }
 
+const SPORT_LABELS = Object.fromEntries(SPORT_CATEGORIES.map((sport) => [sport.key, sport.label]));
+
 function formatDate(value: string) {
   return new Intl.DateTimeFormat('ru-RU', {
     timeZone: 'Europe/Moscow',
@@ -341,9 +343,8 @@ export default function EventsPage() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const sportLabels = Object.fromEntries(SPORT_CATEGORIES.map((sport) => [sport.key, sport.label]));
   const visibleEvents = useMemo(
-    () => filterPublicEvents(events, search, sportLabels),
+    () => filterPublicEvents(events, search, SPORT_LABELS),
     [events, search],
   );
   const eventCount = visibleEvents.length;
