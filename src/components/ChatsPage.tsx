@@ -170,7 +170,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
           <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
             <MessageCircle className="mx-auto h-10 w-10 text-white/30" />
             <p className="mt-3 text-sm text-white/55">Пока нет диалогов</p>
-            <p className="mt-1 text-xs text-white/40">Найди людей во вкладке «Люди» и напиши первым</p>
+            <p className="mt-1 text-xs text-white/40">Найди спортсмена во вкладке «Найти» и напиши первым</p>
           </div>
         )}
         {conversations.map((c) => (
@@ -182,7 +182,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
                 nickname: c.other_nickname,
                 avatar_url: c.other_avatar,
                 bio: '', interests: [], city: null, hidden_from_search: false, hidden_from_match: false,
-                school: null, grade: null, show_school: false, dm_privacy: 'all',
+                dm_privacy: 'all',
                 created_at: '', updated_at: '',
               });
               setActiveId(c.other_user_id);
@@ -420,10 +420,10 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   };
 
   return (
-    <div className="app-chat-view relative mx-auto flex max-w-3xl flex-col">
+    <div className="iskra-chat-view app-chat-view relative mx-auto flex max-w-3xl flex-col">
       {/* Header */}
-      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
-        <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
+      <div className="iskra-chat-header flex items-center gap-3 border-b border-white/10 px-4 py-3">
+        <button type="button" onClick={onBack} aria-label="Назад к списку чатов" className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <ArrowLeft className="h-5 w-5" />
         </button>
         <Avatar url={other.avatar_url} name={other.nickname} size="md" />
@@ -434,7 +434,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       </div>
 
       {/* Messages */}
-      <div className="app-chat-messages flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
+      <div className="iskra-chat-messages app-chat-messages flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
         {hasOlder && !loading && (
           <div className="flex justify-center">
             <button onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/70 disabled:opacity-50">
@@ -462,11 +462,11 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             <div key={m.id} className={`group flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div className={`relative max-w-[80%] ${mine ? 'items-end' : 'items-start'}`}>
                 <div
-                  className={`rounded-2xl px-3.5 py-2.5 text-sm ${
+                  className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${
                     deleted
                       ? 'italic text-white/40 border border-white/10 bg-white/[0.03]'
                       : mine
-                        ? 'bg-gradient-to-br from-spark-500 to-rose-500 text-white'
+                        ? 'bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white'
                         : 'bg-white/10 text-white'
                   } ${mine ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
                 >
@@ -480,6 +480,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
                     onClick={() => setConfirmDeleteId(m.id)}
                     className="absolute -top-2 left-0 hidden h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-ink-800 text-white/55 transition-colors hover:text-rose-300 group-hover:flex"
                     title="Удалить сообщение"
+                    aria-label="Удалить сообщение"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -514,7 +515,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       )}
 
       {/* Composer */}
-      <div className="border-t border-white/10 p-3">
+      <div className="iskra-chat-composer border-t border-white/10 p-3">
         <div className="flex items-end gap-2">
           <textarea
             value={text}
@@ -524,10 +525,12 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             }}
             rows={1}
             placeholder="Сообщение..."
-            className="max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
+            className="iskra-chat-input max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
           <button
+            type="button"
             onClick={handleSend}
+            aria-label="Отправить сообщение"
             disabled={sending || !text.trim()}
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-spark-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
           >

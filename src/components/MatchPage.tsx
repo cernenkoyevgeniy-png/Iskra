@@ -269,69 +269,79 @@ function CardsView({
 
   return (
     <div className="mt-6">
-      <div className="relative mx-auto max-w-sm overflow-hidden rounded-3xl border border-white/10 bg-ink-900 shadow-2xl">
-        <div className="flex flex-col items-center p-6">
-          <button onClick={() => onOpenProfile(current)} className="transition-transform hover:scale-105">
-            <AvatarLarge url={current.avatar_url} name={current.nickname} />
-          </button>
-          <button
-            onClick={() => onOpenProfile(current)}
-            className="mt-4 font-display text-xl font-bold transition-colors hover:text-spark-300"
-          >
-            {current.nickname}
-          </button>
-          <p className="mt-1 inline-flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />{current.city || LAUNCH_CITY}</p>
-          <button
-            onClick={() => onOpenProfile(current)}
-            className="mt-2 inline-flex items-center gap-1 text-xs text-spark-300 transition-colors hover:text-spark-200"
-          >
-            <UserRound className="h-3 w-3" /> Смотреть профиль
-          </button>
-          {current.bio && <p className="mt-1 text-center text-sm text-white/65">{current.bio}</p>}
-          {/* Процент совпадения */}
-          <div className="mt-4 w-full">
-            <div className="flex items-center justify-between text-xs text-white/55">
-              <span>Совпадение спортивных интересов</span>
-              <span className="font-semibold text-spark-300">{pct}%</span>
+      <div className="relative mx-auto max-w-3xl overflow-hidden rounded-[2rem] border border-white/10 bg-[#17191e] shadow-2xl">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-br from-spark-500/15 via-transparent to-transparent" />
+        <div className="relative grid gap-6 p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_13rem]">
+          <div className="min-w-0">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-spark-500/25 bg-spark-500/10 px-3 py-1.5 text-[10px] font-extrabold tracking-[.15em] text-spark-200">
+              <Sparkles className="h-3.5 w-3.5" /> ПОДХОДИТ ПО ИНТЕРЕСАМ
             </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full bg-spark-500 transition-all"
-                style={{ width: `${pct}%` }}
-              />
+            <div className="flex items-center gap-4">
+              <button type="button" onClick={() => onOpenProfile(current)} aria-label={`Открыть профиль ${current.nickname}`} className="shrink-0 transition-transform hover:scale-105">
+                <AvatarLarge url={current.avatar_url} name={current.nickname} />
+              </button>
+              <div className="min-w-0">
+                <button
+                  onClick={() => onOpenProfile(current)}
+                  className="max-w-full truncate text-left font-display text-2xl font-extrabold tracking-tight text-white transition-colors hover:text-spark-300"
+                >
+                  {current.nickname}
+                </button>
+                <p className="mt-1 flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />{current.city || LAUNCH_CITY}</p>
+                <button
+                  onClick={() => onOpenProfile(current)}
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-spark-300 transition-colors hover:text-spark-200"
+                >
+                  <UserRound className="h-3 w-3" /> Смотреть профиль
+                </button>
+              </div>
             </div>
-            <p className="mt-1.5 text-[11px] text-white/40">
-              {current.common_interests} общих интересов
-            </p>
+            {current.bio && <p className="mt-5 max-w-xl text-sm leading-6 text-white/65">{current.bio}</p>}
+            {current.interests.length > 0 && (
+              <div className="mt-5">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[.15em] text-white/40">Спортивные интересы</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {current.interests.slice(0, 8).map((i) => {
+                    const shared = current.recommended_reason.includes(i);
+                    return (
+                      <span
+                        key={i}
+                        className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold ${
+                          shared ? 'border-spark-500/30 bg-spark-500/15 text-spark-200' : 'border-white/10 bg-white/[0.05] text-white/65'
+                        }`}
+                      >
+                        {i}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
-          {current.interests.length > 0 && (
-            <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-              {current.interests.slice(0, 8).map((i) => {
-                const shared = current.recommended_reason.includes(i);
-                return (
-                  <span
-                    key={i}
-                    className={`rounded-full px-2.5 py-1 text-[11px] ${
-                      shared ? 'bg-spark-500/25 text-spark-200' : 'bg-white/10 text-white/70'
-                    }`}
-                  >
-                    #{i}
-                  </span>
-                );
-              })}
+          <aside className="flex flex-col justify-center rounded-2xl border border-white/10 bg-ink-950/70 p-4">
+            <p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-white/40">Ваше совпадение</p>
+            <p className="mt-2 font-display text-5xl font-black tracking-tight text-spark-400">{pct}<span className="text-2xl">%</span></p>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-spark-500 transition-all" style={{ width: `${pct}%` }} />
             </div>
-          )}
+            <div className="mt-4 flex items-center gap-2">
+              <Handshake className="h-4 w-4 text-spark-300" />
+              <span className="text-sm font-bold text-white">{current.common_interests} общих интереса</span>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-white/40">Процент рассчитан по совпадению выбранных интересов.</p>
+          </aside>
         </div>
       </div>
 
       {/* Кнопки */}
-      <div className="mx-auto mt-6 flex max-w-sm items-center justify-center gap-4">
+      <div className="mx-auto mt-6 flex max-w-3xl items-center justify-center gap-4">
         <button
           onClick={onSkip}
           disabled={acting}
           className="flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-ink-900 text-white/80 shadow-lg transition-all hover:scale-110 disabled:opacity-50"
           title="Пропустить"
+          aria-label="Пропустить спортсмена"
         >
           <X className="h-6 w-6" />
         </button>
@@ -340,6 +350,7 @@ function CardsView({
           disabled={acting}
           className="flex h-16 w-16 items-center justify-center rounded-full bg-spark-500 text-white shadow-xl transition-all hover:scale-110 disabled:opacity-50"
           title="Хочу тренироваться вместе"
+          aria-label="Выбрать спортивного партнёра"
         >
           {acting ? <Loader2 className="h-6 w-6 animate-spin" /> : <Handshake className="h-7 w-7" />}
         </button>
@@ -393,7 +404,7 @@ function MatchesView({
       {matches.map((m) => (
         <div key={m.match_id} className="card-hover rounded-2xl border border-white/10 bg-ink-900/50 p-4">
           <div className="flex items-center gap-3">
-            <button onClick={() => onOpenProfile(m)}>
+            <button type="button" onClick={() => onOpenProfile(m)} aria-label={`Открыть профиль ${m.nickname}`}>
               <Avatar url={m.avatar_url} name={m.nickname} size="lg" />
             </button>
             <button onClick={() => onOpenProfile(m)} className="min-w-0 flex-1 text-left">

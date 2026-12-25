@@ -123,7 +123,7 @@ export default function UserProfileModal({
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
       <div
-        className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl"
+        className="iskra-profile-sheet flex max-h-[92dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -138,7 +138,7 @@ export default function UserProfileModal({
               )}
             </div>
           </div>
-          <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Закрыть профиль" className="rounded-full p-1.5 text-white/55 hover:bg-white/10 hover:text-white">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -185,7 +185,7 @@ export default function UserProfileModal({
             <button
               onClick={() => onOpenChat(userId)}
               disabled={blocked}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-3 text-sm font-semibold text-white transition-transform hover:scale-[1.02] disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-spark-600 px-5 py-3 text-sm font-semibold text-white transition-transform hover:scale-[1.02] disabled:opacity-50"
             >
               {blocked ? <><Lock className="h-4 w-4" /> Пользователь заблокирован</> : <><MessageCircle className="h-4 w-4" /> Написать</>}
             </button>

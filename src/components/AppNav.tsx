@@ -1,14 +1,16 @@
-import { Users, MessageCircle, User, ShieldCheck, Search, CalendarDays, House } from 'lucide-react';
+import { Users, MessageCircle, User, ShieldCheck, Search, CalendarDays, House, Handshake, Trophy } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
 
-export type Tab = 'home' | 'match' | 'people' | 'communities' | 'events' | 'chats' | 'profile' | 'moderation';
+export type Tab = 'home' | 'match' | 'matches' | 'people' | 'communities' | 'events' | 'chats' | 'profile' | 'moderation';
 
 export default function AppNav({
-  tab, onChange, isModerator = false, newReportsCount = 0,
-}: { tab: Tab; onChange: (t: Tab) => void; isModerator?: boolean; newReportsCount?: number }) {
+  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0,
+}: { tab: Tab; onChange: (t: Tab) => void; isModerator?: boolean; newReportsCount?: number; unreadMessagesCount?: number }) {
   const items: { key: Tab; label: string; icon: typeof Users }[] = [
     { key: 'home', label: 'Главная', icon: House },
     { key: 'people', label: 'Найти', icon: Search },
+    { key: 'match', label: 'Партнёр', icon: Handshake },
+    { key: 'matches', label: 'Матчи', icon: Trophy },
     { key: 'communities', label: 'Сообщества', icon: Users },
     { key: 'events', label: 'События', icon: CalendarDays },
     { key: 'chats', label: 'Чаты', icon: MessageCircle },
@@ -18,7 +20,7 @@ export default function AppNav({
 
   return (
     <>
-      <header className="sticky top-0 z-40 hidden border-b border-white/10 bg-ink-950/90 backdrop-blur-md md:block">
+      <header className="iskra-desktop-nav sticky top-0 z-40 hidden border-b border-white/10 bg-ink-950/90 backdrop-blur-md lg:block">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <div className="flex items-center gap-2">
             <SparkMark className="h-7 w-7" />
@@ -30,7 +32,7 @@ export default function AppNav({
                 key={it.key}
                 type="button"
                 aria-current={tab === it.key ? 'page' : undefined}
-                aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : undefined}
+                aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : it.key === 'chats' && unreadMessagesCount > 0 ? `Чаты, непрочитанных сообщений: ${unreadMessagesCount}` : undefined}
                 onClick={() => onChange(it.key)}
                 className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === it.key ? 'bg-spark-500 text-white shadow-lg shadow-spark-500/20' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}
               >
@@ -41,12 +43,17 @@ export default function AppNav({
                     {newReportsCount > 99 ? '99+' : newReportsCount}
                   </span>
                 )}
+                {it.key === 'chats' && unreadMessagesCount > 0 && (
+                  <span className="rounded-full bg-spark-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
         </div>
       </header>
-      <nav aria-label="Основная навигация" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-950/96 backdrop-blur-md md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <nav aria-label="Основная навигация" className="iskra-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-950/96 backdrop-blur-md lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="mx-auto flex max-w-2xl items-center justify-around gap-1 px-2 py-2">
           {items.map((it) => (
             <button
@@ -62,6 +69,11 @@ export default function AppNav({
                 {it.key === 'moderation' && newReportsCount > 0 && (
                   <span className="absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">
                     {newReportsCount > 99 ? '99+' : newReportsCount}
+                  </span>
+                )}
+                {it.key === 'chats' && unreadMessagesCount > 0 && (
+                  <span className="absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-spark-500 px-1 text-[9px] font-bold leading-none text-white">
+                    {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
                   </span>
                 )}
               </span>

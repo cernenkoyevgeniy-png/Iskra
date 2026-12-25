@@ -1,59 +1,33 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { AuthProvider } from '@/lib/auth';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { supabase } from '@/lib/supabase';
+import { getUnreadTotal } from '@/lib/messages';
 import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
 
-import Header from '@/components/Header';
-import Hero from '@/components/Hero';
-import Features from '@/components/Features';
-import HowItWorks from '@/components/HowItWorks';
-import Safety from '@/components/Safety';
-import FAQ from '@/components/FAQ';
-import CTA from '@/components/CTA';
-import Footer from '@/components/Footer';
-import Demo from '@/components/Demo';
-
 import AuthScreen from '@/components/AuthScreen';
 import ResetPasswordScreen from '@/components/ResetPasswordScreen';
 import AppNav, { type Tab } from '@/components/AppNav';
-import PeoplePage from '@/components/PeoplePage';
-import HomePage from '@/components/HomePage';
-import MatchPage from '@/components/MatchPage';
-import ChatsPage from '@/components/ChatsPage';
-import GroupsPage from '@/components/GroupsPage';
-import EventsPage from '@/components/EventsPage';
-import ProfilePage from '@/components/ProfilePage';
-import ModerationPage from '@/components/ModerationPage';
-
-// Маркетинговая страница — пока не используется в роутинге, оставлена для будущего захода.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function Landing() {
-  return (
-    <div className="relative min-h-screen overflow-x-hidden bg-ink-950 text-white">
-      <Header />
-      <main>
-        <Hero />
-        <Demo />
-        <Features />
-        <HowItWorks />
-        <Safety />
-        <FAQ />
-        <CTA />
-      </main>
-      <Footer />
-    </div>
-  );
-}
+const PeoplePage = lazy(() => import('@/components/PeoplePage'));
+const HomePage = lazy(() => import('@/components/HomePage'));
+const MatchPage = lazy(() => import('@/components/MatchPage'));
+const ChatsPage = lazy(() => import('@/components/ChatsPage'));
+const GroupsPage = lazy(() => import('@/components/GroupsPage'));
+const EventsPage = lazy(() => import('@/components/EventsPage'));
+const MatchesPage = lazy(() => import('@/components/MatchesPage'));
+const ProfilePage = lazy(() => import('@/components/ProfilePage'));
+const ModerationPage = lazy(() => import('@/components/ModerationPage'));
 
 function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTab: Tab }) {
+  const { user } = useAuth();
   // Direct /admin navigation is supported, while the moderator UI remains role-gated.
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [peopleInitialSport, setPeopleInitialSport] = useState<string | null>(null);
   const [chatWith, setChatWith] = useState<string | null>(null);
-  const [peopleInterest, setPeopleInterest] = useState<string | undefined>();
   const [newReportCount, setNewReportCount] = useState(0);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
   // A lightweight in-app reminder for signed-in moderators. This is not a
@@ -90,42 +64,80 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
     };
   }, [isModerator]);
 
-  const openChat = (userId: string) => {
-    setChatWith(userId);
-    setTab('chats');
+  useEffect(() => {
+    if (!user?.id) {
+      setUnreadMessagesCount(0);
+      return;
+    }
+
+    let active = true;
+    let inFlight = false;
+    const refreshUnreadCount = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const count = await getUnreadTotal();
+        if (active) setUnreadMessagesCount(count);
+      } catch (error) {
+        console.warn('Could not refresh the unread message counter', error);
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void refreshUnreadCount();
+    const timer = window.setInterval(() => { void refreshUnreadCount(); }, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [user?.id]);
+
+  const navigateTo = (nextTab: Tab) => {
+    setTab(nextTab);
+    if (nextTab !== 'people') setPeopleInitialSport(null);
+    if (nextTab === 'moderation') {
+      window.history.replaceState(null, '', '/admin');
+    } else if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
+      window.history.replaceState(null, '', '/');
+    }
   };
 
-  const openSportSearch = (sportKey: string) => {
-    setPeopleInterest(sportKey);
+  const selectSport = (sportKey: string) => {
+    setPeopleInitialSport(sportKey);
     setTab('people');
+  };
+
+  const openChat = (userId: string) => {
+    setChatWith(userId);
+    navigateTo('chats');
   };
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
-      <AppNav tab={tab} onChange={(nextTab) => {
-        setTab(nextTab);
-        if (nextTab !== 'people') setPeopleInterest(undefined);
-        if (nextTab === 'moderation') {
-          window.history.replaceState(null, '', '/admin');
-        } else if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
-          window.history.replaceState(null, '', '/');
-        }
-      }} isModerator={isModerator} newReportsCount={newReportCount} />
+      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} />
       <main className="app-shell-main">
-        {tab === 'home' && <HomePage onNavigate={setTab} onSelectSport={openSportSearch} />}
-        {tab === 'match' && <MatchPage onOpenChat={openChat} />}
-        {tab === 'people' && <PeoplePage onOpenChat={openChat} initialInterest={peopleInterest} />}
-        {tab === 'chats' && (
-          <ChatsPage
-            initialUserId={chatWith}
-            onClearInitial={clearInitialChat}
-            onOpenGroups={() => setTab('communities')}
-          />
-        )}
-        {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
-        {tab === 'events' && <EventsPage />}
-        {tab === 'profile' && <ProfilePage />}
-        {tab === 'moderation' && isModerator && <ModerationPage />}
+        <Suspense fallback={
+          <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
+            <Loader2 className="h-6 w-6 animate-spin text-white/45" />
+          </div>
+        }>
+          {tab === 'home' && <HomePage onNavigate={navigateTo} onOpenChat={openChat} onSelectSport={selectSport} />}
+          {tab === 'match' && <MatchPage onOpenChat={openChat} />}
+          {tab === 'matches' && <MatchesPage />}
+          {tab === 'people' && <PeoplePage onOpenChat={openChat} initialSport={peopleInitialSport} />}
+          {tab === 'chats' && (
+            <ChatsPage
+              initialUserId={chatWith}
+              onClearInitial={clearInitialChat}
+              onOpenGroups={() => setTab('communities')}
+            />
+          )}
+          {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
+          {tab === 'events' && <EventsPage />}
+          {tab === 'profile' && <ProfilePage />}
+          {tab === 'moderation' && isModerator && <ModerationPage />}
+        </Suspense>
       </main>
     </div>
   );
@@ -158,7 +170,7 @@ function Gate() {
           <SparkMark className="mx-auto h-12 w-12" />
           <h1 className="mt-4 font-display text-lg font-bold">Не удалось загрузить профиль</h1>
           <p role="alert" className="mt-2 text-sm text-white/55">{profileError ?? 'Профиль пока недоступен.'}</p>
-          <button onClick={() => void refreshProfile().catch(() => undefined)} className="mt-5 w-full rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-3 text-sm font-semibold">Повторить</button>
+          <button onClick={() => void refreshProfile().catch(() => undefined)} className="mt-5 w-full rounded-full bg-gradient-to-r from-spark-500 to-spark-600 py-3 text-sm font-semibold">Повторить</button>
           <button onClick={() => void signOut()} className="mt-2 w-full rounded-full border border-white/15 py-3 text-sm text-white/75">Выйти из аккаунта</button>
         </div>
       </div>

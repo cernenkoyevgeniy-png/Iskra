@@ -1,6 +1,19 @@
 # Iskra — интеграционные тесты двух аккаунтов
 
-Интеграционный набор находится в `tests/integration/supabase-two-account.test.mjs`. Он проверяет взаимодействие реальных клиентских сессий с изолированной тестовой Supabase.
+Интеграционный набор находится в `tests/integration/supabase-two-account.test.mjs`. Он проверяет реальные клиентские сессии только в отдельном disposable staging-проекте Supabase.
+
+## Жёсткая изоляция от рабочей базы
+
+Тесты намеренно запрещают проект, к которому сейчас подключено приложение Iskra (`exvtakhkwvfqhdsuajzk`). Для запуска нужны одновременно:
+
+- точный project ref отдельной staging-базы в `ISKRA_STAGING_SUPABASE_PROJECT_REF`;
+- URL вида `https://<тот-же-project-ref>.supabase.co`;
+- отдельный publishable/anon key этой staging-базы;
+- две отдельные disposable-учётные записи.
+
+URL проверяется по точному hostname, HTTPS, отсутствию логина/пароля, порта, пути, query и fragment. Сходный домен, production ref или произвольный Supabase URL не допускаются. CI дополнительно завершает job ошибкой при пропущенных secrets или неправильном target — а не выдаёт пропущенный тест за успешный.
+
+**Не указывай production URL, личные аккаунты или реальные данные пользователей.** Не вставляй ключи и пароли в коммиты, PR, логи или чат.
 
 ## Что покрывается
 
@@ -16,77 +29,86 @@
 
 Набор opt-in: обычный `npm test` не обращается к удалённой базе и не использует тестовые учётные записи.
 
-## Проверка согласия при регистрации
+## Переменные окружения
 
-SQL preflight для миграции 045 находится в `tests/sql/045-personal-data-consent.sql`. Он выполняется только в изолированной тестовой базе после применения миграции 045 и проверяет серверную регистрацию версий документов и согласия. Скрипт выполняет `ROLLBACK`.
-
-Этот тест не заменяет браузерную регистрацию и не доказывает физический клик пользователя: версии согласий поступают в user metadata от клиента и могут быть подделаны прямым API-запросом. До публичного использования документы и процесс сбора согласий должны быть утверждены оператором и юристом.
-
-## Требования
-
-Использовать исключительно две отдельные, специально созданные тестовые учётные записи в изолированном тестовом проекте. Не используйте личные аккаунты или данные реальных школьников.
-
-Локально задать переменные окружения (не добавлять их в репозиторий):
+Задай только для отдельного тестового проекта:
 
 - `ISKRA_RUN_INTEGRATION_TESTS=true`
-- `ISKRA_TEST_SUPABASE_URL=https://exvtakhkwvfqhdsuajzk.supabase.co`
+- `ISKRA_TEST_SUPABASE_URL=https://<staging-project-ref>.supabase.co`
+- `ISKRA_STAGING_SUPABASE_PROJECT_REF=<staging-project-ref>`
 - `ISKRA_TEST_SUPABASE_ANON_KEY=...`
 - `ISKRA_TEST_USER_A_EMAIL=...`
 - `ISKRA_TEST_USER_A_PASSWORD=...`
 - `ISKRA_TEST_USER_B_EMAIL=...`
 - `ISKRA_TEST_USER_B_PASSWORD=...`
 
-Запустить:
+Запуск:
 
     npm ci
     npm run test:integration
 
-Тест намеренно пропускается, если opt-in флаг не включён, обязательные переменные отсутствуют или URL не указывает на изолированный проект `exvtakhkwvfqhdsuajzk.supabase.co`.
+Если ref, URL или аккаунты не соответствуют требованиям, набор пропускается локально. В GitHub Actions при включённом opt-in флаге отдельный preflight step требует все secrets и останавливает job при любом несоответствии.
 
 ## GitHub Actions
 
-Job `staging-integration` запускается только при repository variable `ISKRA_RUN_INTEGRATION_TESTS=true` и наличии шести тестовых secrets, перечисленных выше. Не вставлять пароли в pull request, логи, комментарии, исходники или чат. После теста удалять выделенные аккаунты контролируемо.
+Нужно включить repository variable `ISKRA_RUN_INTEGRATION_TESTS=true` и добавить secrets:
+
+- `ISKRA_TEST_SUPABASE_URL`
+- `ISKRA_STAGING_SUPABASE_PROJECT_REF`
+- `ISKRA_TEST_SUPABASE_ANON_KEY`
+- `ISKRA_TEST_USER_A_EMAIL`
+- `ISKRA_TEST_USER_A_PASSWORD`
+- `ISKRA_TEST_USER_B_EMAIL`
+- `ISKRA_TEST_USER_B_PASSWORD`
+
+Тесты запускаются только на выделенных тестовых аккаунтах и проекте. Не используйте для них подключённый проект Iskra или любые реальные пользовательские аккаунты.
+
+## CORS для Edge Function удаления аккаунта
+
+По умолчанию браузерные запросы на удаление аккаунта принимаются только с двух точных origin: стабильного публичного адреса `https://iskra-audit-preview.vercel.app` и закреплённого Preview-алиаса ветки `https://iskra-audit-preview-git-iskra-visual-polish-2026-12-24-iskra15.vercel.app`. Wildcard-доступ для Vercel Preview hostname отключён. Для иных деплоев добавляй только проверенный точный origin через `APP_ALLOWED_ORIGINS`.
+
+Для отдельного проверенного домена (например, конкретного staging/preview deployment) добавь его в Supabase Edge Function secret `APP_ALLOWED_ORIGINS` как точный origin; несколько значений разделяются запятыми. Используй только canonical HTTPS origins без path/query/fragment. Для локальной разработки `http://localhost:5173` допускается только при явном добавлении в эту переменную. Не используй wildcard-домены и удаляй временные origins после тестирования.
+
+Запросы без заголовка `Origin` остаются допустимыми для небраузерных клиентов, но функция всё равно требует действительный Bearer-токен и подтверждает свежесть именно текущей сессии перед удалением.
 
 ## Известные ограничения
 
-- Автоматический тест не заменяет браузерную проверку адаптивности, фокуса, клавиатуры, экранных состояний, OTP и восстановления пароля по email.
+- Автоматический тест не заменяет браузерную проверку адаптивности, фокуса, клавиатуры, OTP и восстановления пароля по email.
 - Тест оставляет один мягко удалённый DM в базе, потому что физическое удаление DM для клиента специально запрещено.
 - Тестирование реального удаления аккаунта требует отдельной disposable-учётной записи.
-- Не запускать одновременно несколько экземпляров на одной и той же паре аккаунтов.
-- Отчёт CI относится только к тому commit, на котором он выполнен.
+- Не запускай несколько экземпляров на одной и той же паре аккаунтов одновременно.
+- Отчёт CI относится только к commit, на котором он выполнен.
+- Этот набор пока не проверяет публикацию матчей/комментариев: для этого отдельно нужен DB-owned verified adult operator. Не включай публичную публикацию ради интеграционного теста.
 
 ## SQL preflight миграций
 
 - `tests/sql/045-personal-data-consent.sql` — требования к версиям согласий.
 - `tests/sql/048-group-rls-regression.sql` — сценарии групп, приглашений, сообщений, Match, блокировок и модерации.
-- `tests/sql/049-default-privileges.sql` — проверка default privileges.
+- `tests/sql/049-default-privileges.sql` — default privileges.
 - `tests/sql/054-conversation-preview-regression.sql` — превью входящих/удалённых DM и unread count.
-- `tests/sql/061-private-definer-rpc-wrapper-regression.sql` — девять private SECURITY DEFINER implementations с public SECURITY INVOKER wrappers.
-- `tests/sql/062-rls-policy-consolidation.sql` — структурная проверка объединённых RLS-политик и moderator JWT initplans.
+- `tests/sql/061-private-definer-rpc-wrapper-regression.sql` — private SECURITY DEFINER implementations и public SECURITY INVOKER wrappers.
+- `tests/sql/062-rls-policy-consolidation.sql` — объединённые RLS-политики и moderator JWT initplans.
+- `tests/sql/068-events-privacy-moderation.sql` — базовая модель событий, таблицы и права.
+- `tests/sql/069-match-media-and-comment-pagination.sql` — Storage access, изображения и cursor pagination.
+- `tests/sql/070-match-comment-reports.sql` — жалобы на комментарии и модерация.
+- `tests/sql/071-match-media-quotas-and-comment-cleanup.sql` — лимиты и очистка.
+- `tests/sql/072-photo-moderation-during-publish-pause.sql` — модерация при остановленной публикации.
+- `tests/sql/073-durable-match-media-upload-quotas.sql` — долговременный upload ledger.
+- `tests/sql/074-rejected-comment-image-cleanup.sql` — долговременная очередь rejected-фото.
+- `tests/sql/075-active-event-rpc-guards.sql` — активность аккаунта для всех event/match RPC.
+- `tests/sql/076-media-upload-ledger-replay.sql` — реальное повторное использование пути через Storage trigger в транзакции с откатом.
+- `tests/sql/077-reported-image-evidence-retention.sql` — сохранение снимков жалоб до решения взрослого оператора.
+- `tests/sql/078-my-orphaned-match-media.sql` — собственная очередь восстановления незакреплённых загрузок.
 
-Тесты 045, 048, 049, 054 и 061 ранее выполнялись на изолированном тестовом проекте. Тест 062 выполнен после миграции `20261220190110_consolidate_remaining_rls_policies`; он завершился без ошибок и откатил транзакцию.
+Все SQL preflight-скрипты должны исполняться только в изолированной staging-базе после применения миграций в установленном порядке. Они используют транзакции с `ROLLBACK`, но сам запуск всё равно требует корректной тестовой базы.
 
-## Текущее состояние аудита (20 декабря 2026)
+## Прочие обязательные проверки до запуска
 
-- В рабочей ветке и тестовой Supabase зафиксировано 65 миграций из 65 файлов.
-- Девять проверяемых клиентских RPC имеют публичные SECURITY INVOKER wrappers; их приватные реализации используют SECURITY DEFINER и пустой search_path. Security Advisor больше не показывает соответствующие public RPC warnings.
-- Все пять RLS performance warnings устранены. В последнем Advisor scan нет performance warnings.
-- Security Advisor оставляет один warning: `auth_leaked_password_protection`. Проверка утёкших паролей — функция Supabase Pro и выше; на текущем Free-плане включить её нельзя.
-- Три INFO `rls_enabled_no_policy` для закрытых таблиц `private` ожидаемы: у anon/authenticated нет прямых table privileges. Не создавать для них permissive policies только ради удаления INFO.
-- Восемь INFO `unused_index` пока оставлены: проект небольшой, статистики нагрузки недостаточно для безопасного удаления индексов.
-- Storage bucket `avatars` подтверждён как private, лимит 2 MiB, разрешён только JPEG.
-- SQL query не позволяет надёжно подтвердить настройку Supabase Dashboard → API → Exposed schemas. В панели владельца нужно убедиться, что схема `private` не включена в exposed schemas.
-- CI run #311 для commit `17e939a46600ae67c6b1d32799291777f7a0eb8c` прошёл install, unit tests, typecheck, lint, dependency audit и production build. Job `staging-integration` был SKIPPED, поэтому двухаккаунтный E2E не считается пройденным.
+- Убедиться в Supabase Dashboard, что схема `private` не включена в exposed schemas.
+- Проверить signup OTP, повторную отправку и reset-password email через настроенный SMTP.
+- Выполнить двухаккаунтные тесты на staging и отдельный тест удаления аккаунта.
+- Проверить Vercel Preview в браузере: регистрацию, вход, поиск, Match, DM, группы, блокировку, жалобу, аватар, logout и recovery.
+- Утвердить политику конфиденциальности, правила, согласия, сроки хранения и процедуру отзыва с ответственным взрослым и профильным юристом.
+- Назначить совершеннолетнего оператора и подготовить модерацию, эскалацию и процесс работы с жалобами.
 
-## Перед публичным запуском
-
-Не считать приложение готовым к реальным школьникам, пока не выполнено следующее:
-
-1. Подтвердить в Supabase Dashboard, что `private` не опубликована через Data API.
-2. Проверить доставку signup OTP, повторного письма и reset-password email через настроенный SMTP.
-3. Запустить `staging-integration` на двух disposable test accounts и проверить удаление аккаунта отдельным тестом.
-4. Проверить Vercel Preview в браузере (регистрация, вход, поиск, Match, DM, группы, блокировка, жалоба, аватар, logout и recovery).
-5. Утвердить финальные документы: политика конфиденциальности, пользовательские правила, отдельное согласие, оператор/контакт, сроки хранения и процесс отзыва. Текущие версии 0.1/1.0 в интерфейсе прямо обозначены как проектные.
-6. Назначить совершеннолетнего ответственного оператора, модераторов, процедуру обработки жалоб/угроз и безопасную эскалацию для несовершеннолетних.
-
-Это внешние и организационные проверки; их нельзя заменить SQL-миграцией или успешным CI. Не запускать public production до их завершения.
+**Не включай публичную регистрацию, публикацию матчей или комментарии до завершения внешней правовой и safeguarding-проверки.**

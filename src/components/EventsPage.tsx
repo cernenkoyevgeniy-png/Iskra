@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
   Plus, RefreshCw, Search, Users, XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
+import MatchMediaImage from '@/components/MatchMediaImage';
 import { LAUNCH_CITY, SPORT_CATEGORIES } from '@/lib/types';
 import {
   joinEvent, leaveEvent, listEvents, listMyEventSubmissions, listPendingEvents,
@@ -25,7 +26,9 @@ function sportLabel(key: string) {
   return SPORT_CATEGORIES.find((sport) => sport.key === key)?.label ?? 'Спорт';
 }
 
-const SPORT_LABELS = Object.fromEntries(SPORT_CATEGORIES.map((sport) => [sport.key, sport.label]));
+const SPORT_LABELS = Object.fromEntries(
+  SPORT_CATEGORIES.map((sport) => [sport.key, sport.label]),
+);
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat('ru-RU', {
@@ -139,6 +142,7 @@ function SubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => void; on
       await submitEvent({
         title, description, sportKey, startsAt: toIso(startsAt), endsAt: toIso(endsAt),
         organizerName, venueName, venueArea, capacity: Number(capacity),
+        publicVenueConfirmed, adultSupervisionConfirmed,
       });
       onSubmitted();
     } catch (cause) {
@@ -273,6 +277,7 @@ function EventReviewQueue({ rows, onReviewed }: { rows: PendingEvent[]; onReview
             </div>
             <h3 className="mt-3 text-lg font-bold">{row.title}</h3>
             <p className="mt-2 whitespace-pre-wrap text-sm text-white/65">{row.description}</p>
+            {row.image_path && <MatchMediaImage path={row.image_path} alt={row.title} className="mt-4 aspect-[16/9] max-w-lg rounded-xl bg-white/[0.03]" />}
             <div className="mt-3 grid gap-2 text-sm text-white/65 sm:grid-cols-2">
               <p>{sportLabel(row.sport_key)}</p>
               <p>{formatDate(row.starts_at)}</p>
@@ -322,26 +327,37 @@ export default function EventsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const refreshRequestId = useRef(0);
+
   const refresh = useCallback(async () => {
+    const requestId = ++refreshRequestId.current;
     setLoading(true);
     setError(null);
     try {
       if (view === 'review') {
         if (!isModerator) throw new Error('Доступ только для модераторов.');
-        setPending(await listPendingEvents());
+        const rows = await listPendingEvents();
+        if (requestId === refreshRequestId.current) setPending(rows);
       } else if (view === 'mine') {
-        setMine(await listMyEventSubmissions());
+        const rows = await listMyEventSubmissions();
+        if (requestId === refreshRequestId.current) setMine(rows);
       } else if (view === 'browse') {
-        setEvents(await listEvents(filter));
+        const rows = await listEvents(filter);
+        if (requestId === refreshRequestId.current) setEvents(rows);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось загрузить данные.');
+      if (requestId === refreshRequestId.current) {
+        setError(cause instanceof Error ? cause.message : 'Не удалось загрузить данные.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === refreshRequestId.current) setLoading(false);
     }
   }, [view, filter, isModerator]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    return () => { refreshRequestId.current += 1; };
+  }, [refresh]);
 
   const visibleEvents = useMemo(
     () => filterPublicEvents(events, search, SPORT_LABELS),
@@ -350,6 +366,7 @@ export default function EventsPage() {
   const eventCount = visibleEvents.length;
 
   const toggleRegistration = async (event: PublicEvent) => {
+    const requestId = ++refreshRequestId.current;
     setBusyEvent(event.id);
     setError(null);
     setNotice(null);
@@ -357,18 +374,19 @@ export default function EventsPage() {
       if (event.is_registered) await leaveEvent(event.id);
       else await joinEvent(event.id);
       const updated = await listEvents(filter);
-      setEvents(updated);
+      if (requestId === refreshRequestId.current) setEvents(updated);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось обновить запись.');
+      if (requestId === refreshRequestId.current) {
+        setError(cause instanceof Error ? cause.message : 'Не удалось обновить запись.');
+      }
     } finally {
-      setBusyEvent(null);
+      if (requestId === refreshRequestId.current) setBusyEvent(null);
     }
   };
 
-  const submitComplete = async () => {
+  const submitComplete = () => {
     setNotice('Заявка отправлена. Она появится в расписании только после проверки.');
     setView('mine');
-    await listMyEventSubmissions().then(setMine).catch((cause) => setError(cause instanceof Error ? cause.message : 'Не удалось загрузить заявки.'));
   };
 
   const navClass = (selected: boolean) => 'rounded-full border px-4 py-2 text-xs font-semibold transition ' + (selected ? 'border-spark-400 bg-spark-500/15 text-white' : 'border-white/10 text-white/55 hover:bg-white/5');

@@ -134,12 +134,12 @@ function CropModal({
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl"
+        className="iskra-modal-card w-full max-w-md rounded-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
           <p className="font-display text-lg font-bold">Аватар</p>
-          <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Закрыть редактор аватара" className="rounded-full p-1.5 text-white/55 hover:bg-white/10 hover:text-white">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -186,6 +186,7 @@ function CropModal({
                 onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))}
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/5"
                 title="Уменьшить"
+                aria-label="Уменьшить фото"
               >
                 <ZoomOut className="h-4 w-4" />
               </button>
@@ -202,6 +203,7 @@ function CropModal({
                 onClick={() => setZoom((z) => Math.min(3, +(z + 0.1).toFixed(2)))}
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/5"
                 title="Увеличить"
+                aria-label="Увеличить фото"
               >
                 <ZoomIn className="h-4 w-4" />
               </button>
@@ -212,6 +214,7 @@ function CropModal({
                 }}
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/5"
                 title="Сбросить"
+                aria-label="Сбросить кадрирование"
               >
                 <RotateCw className="h-4 w-4" />
               </button>
@@ -244,7 +247,7 @@ function CropModal({
           <button
             onClick={save}
             disabled={!imgUrl || !imageSize || busy}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-spark-600 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Сохранить
           </button>

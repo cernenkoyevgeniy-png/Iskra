@@ -1,31 +1,14 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isAllowedOrigin, parseAllowedOrigins } from "../_shared/origin-allowlist.mjs";
 
-const allowedOrigins = new Set([
-  // Stable project URL and stable branch alias for the isolated Vercel Preview.
-  "https://iskra-audit-preview.vercel.app",
-  "https://iskra-audit-preview-git-iskra-privacy-and-launch-e32292-iskra15.vercel.app",
-  "https://iskra-audit-preview-git-iskra-remediation-2026-12-20-iskra15.vercel.app",
-  "https://iskra-audit-preview-8qn8wv42q-iskra15.vercel.app",
-  "http://localhost:5173",
-  ...(Deno.env.get("APP_ALLOWED_ORIGINS") ?? "")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
-]);
-
-function isAllowedOrigin(origin: string | null): boolean {
-  if (!origin) return true;
-  if (allowedOrigins.has(origin)) return true;
-
-  try {
-    const parsedOrigin = new URL(origin);
-    return parsedOrigin.protocol === "https:"
-      && /^iskra-audit-preview(?:-[a-z0-9-]+)?-iskra15\.vercel\.app$/i.test(parsedOrigin.hostname);
-  } catch {
-    return false;
-  }
-}
+const allowedOrigins = parseAllowedOrigins(
+  Deno.env.get("APP_ALLOWED_ORIGINS") ?? "",
+  [
+    "https://iskra-audit-preview.vercel.app",
+    "https://iskra-audit-preview-git-iskra-visual-polish-2026-12-24-iskra15.vercel.app",
+  ],
+);
 
 function corsHeadersFor(origin: string | null): HeadersInit {
   const headers: Record<string, string> = {
@@ -35,7 +18,7 @@ function corsHeadersFor(origin: string | null): HeadersInit {
     "Vary": "Origin",
   };
 
-  if (origin && isAllowedOrigin(origin)) {
+  if (origin && isAllowedOrigin(origin, allowedOrigins)) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
 
@@ -50,13 +33,14 @@ const PAGE_SIZE = 100;
 async function listUserFiles(
   admin: ReturnType<typeof createClient>,
   prefix: string,
+  bucket: "avatars" | "match-media",
 ): Promise<string[]> {
   const files: string[] = [];
   let offset = 0;
 
   while (true) {
     const { data, error } = await admin.storage
-      .from("avatars")
+      .from(bucket)
       .list(prefix, { limit: PAGE_SIZE, offset, sortBy: { column: "name", order: "asc" } });
 
     if (error) throw new Error("Не удалось получить список файлов аккаунта.");
@@ -68,7 +52,7 @@ async function listUserFiles(
       // Storage list returns folders with a null id. Recurse so older nested
       // avatar paths are cleaned up as well as the current flat avatar path.
       if (entry.id === null) {
-        files.push(...await listUserFiles(admin, `${prefix}/${entry.name}`));
+        files.push(...await listUserFiles(admin, `${prefix}/${entry.name}`, bucket));
       } else {
         files.push(`${prefix}/${entry.name}`);
       }
@@ -84,23 +68,46 @@ async function listUserFiles(
 async function removeUserFiles(
   admin: ReturnType<typeof createClient>,
   userId: string,
+  bucket: "avatars" | "match-media",
 ): Promise<void> {
-  const paths = await listUserFiles(admin, userId);
+  const paths = await listUserFiles(admin, userId, bucket);
 
   for (let index = 0; index < paths.length; index += 100) {
     const batch = paths.slice(index, index + 100);
-    const { error } = await admin.storage.from("avatars").remove(batch);
-    if (error) throw new Error("Не удалось удалить файлы аватара аккаунта.");
+    const { error } = await admin.storage.from(bucket).remove(batch);
+    if (error) throw new Error(`Не удалось очистить файлы аккаунта из хранилища ${bucket}.`);
+  }
+}
+
+async function removeUserFilesFromExistingBuckets(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+): Promise<void> {
+  const { data: buckets, error } = await admin.storage.listBuckets();
+  if (error) throw new Error("Не удалось проверить хранилища файлов аккаунта.");
+
+  const availableBuckets = new Set(
+    (buckets ?? []).map((bucket) => bucket.name ?? bucket.id),
+  );
+
+  // The account-deletion function can be deployed before an optional feature
+  // bucket exists. Skip only absent allowlisted buckets; never ignore Storage
+  // errors for a bucket that is present.
+  for (const bucket of ["avatars", "match-media"] as const) {
+    if (availableBuckets.has(bucket)) {
+      await removeUserFiles(admin, userId, bucket);
+    }
   }
 }
 
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("Origin");
-  const corsHeaders = corsHeadersFor(origin);
 
-  if (origin && !isAllowedOrigin(origin)) {
-    return response(403, { error: "Источник запроса не разрешён." }, corsHeaders);
+  if (origin && !isAllowedOrigin(origin, allowedOrigins)) {
+    return response(403, { error: "Источник запроса не разрешён." }, corsHeadersFor(origin));
   }
+
+  const corsHeaders = corsHeadersFor(origin);
 
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -173,9 +180,9 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
-    // This project currently has one user-owned Storage bucket. If new buckets
-    // are added later, extend this allowlist and test cleanup before release.
-    await removeUserFiles(admin, user.id);
+    // Clean both user-owned buckets before deleting Auth. If any Storage
+    // cleanup fails, the account remains intact so the operation can be retried.
+    await removeUserFilesFromExistingBuckets(admin, user.id);
 
     // Avoid leaving a broken avatar URL if Auth deletion itself fails.
     const { error: profileUpdateError } = await admin

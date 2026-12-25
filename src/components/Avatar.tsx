@@ -44,7 +44,7 @@ export default function Avatar({ url, name, size = 'md', className = '', rounded
     };
   }, [url]);
 
-  const wrapperClass = `flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-spark-500/40 to-rose-500/30 font-display font-bold uppercase text-white ${SIZES[size]} ${ROUNDED[rounded]} ${className}`;
+  const wrapperClass = `flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-spark-500/45 to-spark-300/30 font-display font-bold uppercase text-white ${SIZES[size]} ${ROUNDED[rounded]} ${className}`;
 
   if (imageSrc && !failed) {
     return (

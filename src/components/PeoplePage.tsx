@@ -12,9 +12,8 @@ import UserProfileModal from './UserProfileModal';
 
 type Tab = 'search' | 'recommended';
 
-export default function PeoplePage({ onOpenChat, initialInterest }: { onOpenChat: (userId: string) => void; initialInterest?: string }) {
+export default function PeoplePage({ onOpenChat, initialSport = null }: { onOpenChat: (userId: string) => void; initialSport?: string | null }) {
   const { user, profile } = useAuth();
-  const initialSport = initialInterest && INTEREST_CATEGORIES.some((item) => item.key === initialInterest) ? initialInterest : undefined;
   const [tab, setTab] = useState<Tab>(initialSport ? 'search' : 'recommended');
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string[]>(initialSport ? [initialSport] : []);

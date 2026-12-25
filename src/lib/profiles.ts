@@ -24,7 +24,7 @@ export async function getProfile(id: string): Promise<Profile | null> {
 
 export async function updateProfile(
   id: string,
-  patch: Partial<Pick<Profile, 'nickname' | 'avatar_url' | 'bio' | 'interests' | 'city' | 'hidden_from_search' | 'hidden_from_match' | 'school' | 'grade' | 'show_school' | 'dm_privacy'>>,
+  patch: Partial<Pick<Profile, 'nickname' | 'avatar_url' | 'bio' | 'interests' | 'city' | 'hidden_from_search' | 'hidden_from_match' | 'dm_privacy'>>,
 ) {
   // Без .select(): RETURNING * запросил бы school/grade/show_school, на которые
   // у authenticated нет SELECT-привилегии — весь UPDATE упал бы с 42501,
@@ -49,9 +49,14 @@ export async function blockUser(blockedId: string) {
 }
 
 export async function unblockUser(blockedId: string) {
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!user) throw new Error('Не авторизован');
+
   const { error } = await supabase
     .from('blocks')
     .delete()
+    .eq('blocker_id', user.id)
     .eq('blocked_id', blockedId);
   if (error) throw error;
 }
@@ -179,8 +184,6 @@ export type RecommendedUser = {
   bio: string;
   interests: string[];
   city: string | null;
-  school: string | null;
-  grade: string | null;
   common_interests: number;
   recommended_reason: string[];
 };
