@@ -51,7 +51,7 @@ export async function listMatches(sportKey?: string): Promise<PublicMatch[]> {
     p_sport_key: sportKey || null,
     p_limit: 50,
   });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   return (data ?? []) as PublicMatch[];
 }
 
@@ -72,14 +72,14 @@ export async function submitMatch(input: EventSubmissionInput): Promise<string> 
     p_public_venue_confirmed: input.publicVenueConfirmed,
     p_adult_supervision_confirmed: input.adultSupervisionConfirmed,
   });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   if (typeof data !== 'string') throw new Error('Сервер не вернул идентификатор заявки на матч.');
   return data;
 }
 
 export async function listMyMatchSubmissions(): Promise<MatchSubmission[]> {
   const { data, error } = await supabase.rpc('list_my_match_submissions');
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   return (data ?? []) as MatchSubmission[];
 }
 
@@ -93,7 +93,7 @@ export async function listMatchComments(
     p_before_created_at: before?.created_at ?? null,
     p_before_id: before?.id ?? null,
   });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   // The RPC pages newest-first; the UI renders each page oldest-to-newest.
   return ((data ?? []) as MatchComment[]).reverse();
 }
@@ -104,7 +104,7 @@ export async function addMatchComment(matchId: string, body: string, imagePath: 
     p_body: body.trim(),
     p_image_path: imagePath,
   });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   if (typeof data !== 'string') throw new Error('Сервер не вернул идентификатор комментария.');
   return data;
 }
@@ -119,12 +119,12 @@ export async function reportMatchComment(
     p_reason: reason,
     p_details: details.trim() || null,
   });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
 }
 
 export async function deleteMatchComment(commentId: string): Promise<void> {
   const { error } = await supabase.rpc('delete_match_comment', { p_comment_id: commentId });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
 }
 
 
@@ -214,7 +214,7 @@ export async function resolveMatchMediaUrl(
 
 export async function deleteMatchMediaObject(path: string): Promise<void> {
   const { error } = await supabase.storage.from('match-media').remove([path]);
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   // The cache is intentionally cleared across user namespaces after any deletion.
   for (const key of matchImageUrlCache.keys()) {
     if (key.endsWith(':' + path)) matchImageUrlCache.delete(key);
@@ -225,7 +225,7 @@ export async function listMyOrphanedMatchMedia(): Promise<string[]> {
   const { data, error } = await supabase.rpc('list_my_orphaned_match_media', {
     p_limit: 100,
   });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   return ((data ?? []) as Array<{ image_path: string }>).map((item) => item.image_path);
 }
 
@@ -246,7 +246,7 @@ export async function uploadMatchCoverImage(
       p_match_id: matchId,
       p_image_path: path,
     });
-    if (error) throw error;
+    if (error) throw normalizeSportsBackendError(error);
     return path;
   } catch (cause) {
     try {

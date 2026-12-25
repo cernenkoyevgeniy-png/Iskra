@@ -67,7 +67,7 @@ export async function listEvents(sportKey?: string): Promise<PublicEvent[]> {
     p_sport_key: sportKey || null,
     p_limit: 50,
   });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   return (data ?? []) as PublicEvent[];
 }
 
@@ -87,30 +87,30 @@ export async function submitEvent(input: EventSubmissionInput): Promise<string> 
     p_public_venue_confirmed: input.publicVenueConfirmed,
     p_adult_supervision_confirmed: input.adultSupervisionConfirmed,
   });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   if (typeof data !== 'string') throw new Error('Сервер не вернул идентификатор заявки.');
   return data;
 }
 
 export async function listMyEventSubmissions(): Promise<MyEventSubmission[]> {
   const { data, error } = await supabase.rpc('list_my_event_submissions');
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   return (data ?? []) as MyEventSubmission[];
 }
 
 export async function joinEvent(eventId: string): Promise<void> {
   const { error } = await supabase.rpc('join_event', { p_event_id: eventId });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
 }
 
 export async function leaveEvent(eventId: string): Promise<void> {
   const { error } = await supabase.rpc('leave_event', { p_event_id: eventId });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
 }
 
 export async function listPendingEvents(): Promise<PendingEvent[]> {
   const { data, error } = await supabase.rpc('list_pending_events');
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
   return (data ?? []) as PendingEvent[];
 }
 
@@ -128,5 +128,5 @@ export async function reviewEvent(
     p_public_venue_verified: publicVenueVerified,
     p_adult_supervision_verified: adultSupervisionVerified,
   });
-  if (error) throw error;
+  if (error) throw normalizeSportsBackendError(error);
 }
