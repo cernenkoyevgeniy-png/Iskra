@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { LAUNCH_CITY } from '@/lib/types';
 import { getEventConfirmationError } from '@/lib/eventRules.js';
 import type { EventSubmissionInput, EventStatus } from '@/lib/events';
+import { normalizeSportsBackendError } from '@/lib/sportsBackendError.js';
 
 export type PublicMatch = {
   id: string;
@@ -165,7 +166,7 @@ function normalizeMatchUploadError(error: { message?: string }): Error {
       'Сервер отклонил загрузку. Возможные причины: достигнут лимит 10 фото за 24 часа или 20 МБ на аккаунт, публикация закрыта оператором либо у аккаунта нет доступа к этому матчу.',
     );
   }
-  return new Error(error.message || 'Не удалось загрузить фото.');
+  return normalizeSportsBackendError(error);
 }
 
 export async function resolveMatchMediaUrl(
@@ -253,7 +254,7 @@ export async function uploadMatchCoverImage(
     } catch {
       throw new MatchMediaCleanupError(path);
     }
-    throw cause;
+    throw normalizeSportsBackendError(cause);
   }
 }
 

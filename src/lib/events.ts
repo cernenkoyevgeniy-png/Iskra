@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { LAUNCH_CITY } from '@/lib/types';
 import { getEventConfirmationError } from '@/lib/eventRules.js';
+import { normalizeSportsBackendError } from '@/lib/sportsBackendError.js';
 
 export type EventStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
