@@ -120,7 +120,7 @@ test('every newly created sports table enables RLS and denies direct client tabl
   assert.deepEqual(unprotected, []);
 
   const directClientGrants = [...allMigrationSql.matchAll(
-    /GRANT\s+[^;]+?\s+ON\s+TABLE\s+((?:public|private)\.[a-z0-9_."]+)[^;]+?\s+TO\s+(?:PUBLIC|anon|authenticated)\\b/gi,
+    /GRANT\s+[^;]+?\s+ON\s+TABLE\s+((?:public|private)\.[a-z0-9_."]+)[^;]+?\s+TO\s+(?:PUBLIC|anon|authenticated)\b/gi,
   )].map((match) => match[1]);
   assert.deepEqual(directClientGrants, []);
 });
