@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
-  Plus, RefreshCw, Users, XCircle,
+  Plus, RefreshCw, Search, Users, XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import MatchMediaImage from '@/components/MatchMediaImage';
@@ -11,6 +11,7 @@ import {
   reviewEvent, submitEvent,
   type MyEventSubmission, type PendingEvent, type PublicEvent,
 } from '@/lib/events';
+import { filterPublicEvents } from '@/lib/eventSearch';
 
 type View = 'browse' | 'create' | 'mine' | 'review';
 
@@ -24,6 +25,10 @@ const statusText: Record<string, string> = {
 function sportLabel(key: string) {
   return SPORT_CATEGORIES.find((sport) => sport.key === key)?.label ?? 'Спорт';
 }
+
+const SPORT_LABELS = Object.fromEntries(
+  SPORT_CATEGORIES.map((sport) => [sport.key, sport.label]),
+);
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat('ru-RU', {
@@ -313,6 +318,7 @@ export default function EventsPage() {
   const isModerator = user?.app_metadata?.role === 'moderator';
   const [view, setView] = useState<View>('browse');
   const [filter, setFilter] = useState('');
+  const [search, setSearch] = useState('');
   const [events, setEvents] = useState<PublicEvent[]>([]);
   const [mine, setMine] = useState<MyEventSubmission[]>([]);
   const [pending, setPending] = useState<PendingEvent[]>([]);
@@ -353,7 +359,11 @@ export default function EventsPage() {
     return () => { refreshRequestId.current += 1; };
   }, [refresh]);
 
-  const eventCount = useMemo(() => events.length, [events.length]);
+  const visibleEvents = useMemo(
+    () => filterPublicEvents(events, search, SPORT_LABELS),
+    [events, search],
+  );
+  const eventCount = visibleEvents.length;
 
   const toggleRegistration = async (event: PublicEvent) => {
     const requestId = ++refreshRequestId.current;
@@ -408,18 +418,33 @@ export default function EventsPage() {
 
       {view === 'browse' && (
         <>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-end gap-3">
             <label className="text-xs font-semibold text-white/55">Вид спорта
-              <select value={filter} onChange={(e) => setFilter(e.target.value)} className="ml-2 rounded-full border border-white/10 bg-ink-900 px-3 py-2 text-xs text-white">
+              <select value={filter} onChange={(e) => setFilter(e.target.value)} className="mt-1.5 block rounded-full border border-white/10 bg-ink-900 px-3 py-2.5 text-xs text-white">
                 <option value="">Все виды спорта</option>
                 {SPORT_CATEGORIES.map((sport) => <option key={sport.key} value={sport.key}>{sport.label}</option>)}
               </select>
             </label>
-            <span className="text-xs text-white/40">{eventCount} событий</span>
+            <label className="min-w-[220px] flex-1 text-xs font-semibold text-white/55">
+              Поиск по событию, площадке или району
+              <span className="relative mt-1.5 block">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  aria-label="Поиск по названию, площадке, району и виду спорта"
+                  placeholder="Например, волейбол или Сокол"
+                  className="w-full rounded-full border border-white/10 bg-ink-900 py-2.5 pl-9 pr-4 text-xs text-white placeholder:text-white/30 outline-none focus:border-spark-500/60"
+                />
+              </span>
+            </label>
+            <span className="pb-2 text-xs text-white/40">{eventCount} событий</span>
           </div>
           {loading && <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>}
           {!loading && events.length === 0 && <div className="mt-6 rounded-3xl border border-dashed border-white/15 p-10 text-center"><CalendarDays className="mx-auto h-8 w-8 text-white/30" /><p className="mt-3 font-semibold text-white/70">Пока нет опубликованных событий</p><p className="mt-1 text-sm text-white/40">Предложи мероприятие спортивной секции — после проверки оно появится здесь.</p></div>}
-          {!loading && events.length > 0 && <div className="mt-5 grid gap-4 lg:grid-cols-2">{events.map((event) => <EventCard key={event.id} event={event} busy={busyEvent === event.id} onToggle={(row) => void toggleRegistration(row)} />)}</div>}
+          {!loading && events.length > 0 && visibleEvents.length === 0 && <div className="mt-6 rounded-3xl border border-dashed border-white/15 p-10 text-center"><Search className="mx-auto h-8 w-8 text-white/30" /><p className="mt-3 font-semibold text-white/70">Ничего не найдено</p><p className="mt-1 text-sm text-white/40">Измени запрос или выбери другой вид спорта.</p><button type="button" onClick={() => { setSearch(''); setFilter(''); }} className="mt-4 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-white/70 hover:bg-white/5">Сбросить фильтры</button></div>}
+          {!loading && visibleEvents.length > 0 && <div className="mt-5 grid gap-4 lg:grid-cols-2">{visibleEvents.map((event) => <EventCard key={event.id} event={event} busy={busyEvent === event.id} onToggle={(row) => void toggleRegistration(row)} />)}</div>}
         </>
       )}
 
