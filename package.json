@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test": "node --test",
-    "test:integration": "node --test tests/integration/*.test.mjs"
+    "test:integration": "node --test tests/integration/*.test.mjs",
+    "prebuild": "npm test && npm run typecheck && npm run lint -- --max-warnings=0"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
