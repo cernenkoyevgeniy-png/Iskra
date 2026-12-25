@@ -168,7 +168,10 @@ function normalizeMatchUploadError(error: { message?: string }): Error {
   return new Error(error.message || 'Не удалось загрузить фото.');
 }
 
-export async function resolveMatchMediaUrl(path: string | null | undefined): Promise<string | null> {
+export async function resolveMatchMediaUrl(
+  path: string | null | undefined,
+  options: { forceRefresh?: boolean } = {},
+): Promise<string | null> {
   if (!path) return null;
 
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -185,6 +188,7 @@ export async function resolveMatchMediaUrl(path: string | null | undefined): Pro
   }
 
   const cacheKey = userId + ':' + path;
+  if (options.forceRefresh) matchImageUrlCache.delete(cacheKey);
   const cached = matchImageUrlCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now() + 15_000) return cached.url;
 
