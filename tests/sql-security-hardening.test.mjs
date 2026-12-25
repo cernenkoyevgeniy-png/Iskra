@@ -33,7 +33,8 @@ test('all added match migration functions are covered by the SQL security scanne
 test('every SECURITY DEFINER function pins an empty search_path', () => {
   const definers = functions.filter(({ body }) => /SECURITY\s+DEFINER/i.test(body));
   assert.ok(definers.length >= 50, 'expected to inspect private privileged RPC implementations');
-  const unsafe = definers.filter(({ body }) => !/SET\s+search_path\s*=\s*''/i.test(body));
+  // PostgreSQL accepts both SET search_path = '' and SET search_path TO ''.
+  const unsafe = definers.filter(({ body }) => !/SET\s+search_path\s*(?:=|TO)\s*''/i.test(body));
   assert.deepEqual(unsafe.map(({ migration, name }) => ({ migration, name })), []);
 });
 
