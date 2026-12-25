@@ -4,14 +4,14 @@ import { LAUNCH_CITY } from '@/lib/types';
 import Avatar from '@/components/Avatar';
 import type { Tab } from '@/components/AppNav';
 
-export default function HomePage({ onNavigate }: { onNavigate: (tab: Tab) => void }) {
+export default function HomePage({ onNavigate, onSelectSport }: { onNavigate: (tab: Tab) => void; onSelectSport: (sportKey: string) => void }) {
   const { profile } = useAuth();
   const nickname = profile?.nickname?.trim() || 'спортсмен';
   const visible = !profile?.hidden_from_search;
   const sports = [
-    { name: 'Волейбол', image: 'https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=720&q=85' },
-    { name: 'Баскетбол', image: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=720&q=85' },
-    { name: 'Футбол', image: 'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?auto=format&fit=crop&w=720&q=85' },
+    { key: 'volleyball', name: 'Волейбол', image: 'https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=720&q=85' },
+    { key: 'basketball', name: 'Баскетбол', image: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=720&q=85' },
+    { key: 'football', name: 'Футбол', image: 'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?auto=format&fit=crop&w=720&q=85' },
   ];
 
   return (
@@ -71,7 +71,7 @@ export default function HomePage({ onNavigate }: { onNavigate: (tab: Tab) => voi
         </div>
         <div className="grid grid-cols-3 gap-3">
           {sports.map((sport) => (
-            <button key={sport.name} type="button" onClick={() => onNavigate('people')} className="group relative isolate aspect-[4/5] overflow-hidden rounded-2xl border border-white/10 bg-white/5 text-left">
+            <button key={sport.name} type="button" onClick={() => onSelectSport(sport.key)} className="group relative isolate aspect-[4/5] overflow-hidden rounded-2xl border border-white/10 bg-white/5 text-left">
               <img src={sport.image} alt="" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
               <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/15 to-transparent" />
               <span className="absolute bottom-3 left-3 right-2 text-sm font-extrabold text-white sm:bottom-4 sm:left-4 sm:text-lg">{sport.name}</span>

@@ -52,6 +52,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   // Direct /admin navigation is supported, while the moderator UI remains role-gated.
   const [tab, setTab] = useState<Tab>(initialTab);
   const [chatWith, setChatWith] = useState<string | null>(null);
+  const [peopleInterest, setPeopleInterest] = useState<string | undefined>();
   const [newReportCount, setNewReportCount] = useState(0);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
@@ -94,10 +95,16 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
     setTab('chats');
   };
 
+  const openSportSearch = (sportKey: string) => {
+    setPeopleInterest(sportKey);
+    setTab('people');
+  };
+
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
       <AppNav tab={tab} onChange={(nextTab) => {
         setTab(nextTab);
+        if (nextTab !== 'people') setPeopleInterest(undefined);
         if (nextTab === 'moderation') {
           window.history.replaceState(null, '', '/admin');
         } else if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
@@ -105,9 +112,9 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
         }
       }} isModerator={isModerator} newReportsCount={newReportCount} />
       <main className="app-shell-main">
-        {tab === 'home' && <HomePage onNavigate={setTab} />}
+        {tab === 'home' && <HomePage onNavigate={setTab} onSelectSport={openSportSearch} />}
         {tab === 'match' && <MatchPage onOpenChat={openChat} />}
-        {tab === 'people' && <PeoplePage onOpenChat={openChat} />}
+        {tab === 'people' && <PeoplePage onOpenChat={openChat} initialInterest={peopleInterest} />}
         {tab === 'chats' && (
           <ChatsPage
             initialUserId={chatWith}
