@@ -20,6 +20,15 @@ test('signed match-media URLs are isolated to the active user session', () => {
   assert.match(source, /MATCH_IMAGE_SIGNED_TTL_SECONDS = 120/);
 });
 
+test('failed or delayed photo loads can force-refresh a signed URL once', () => {
+  assert.match(source, /options: \{ forceRefresh\?: boolean \} = \{\}/);
+  assert.match(source, /if \(options\.forceRefresh\) matchImageUrlCache\.delete\(cacheKey\)/);
+  assert.match(imageComponent, /request\.retried/);
+  assert.match(imageComponent, /resolveMatchMediaUrl\(request\.path, \{ forceRefresh: true \}\)/);
+  assert.match(imageComponent, /requestRef\.current !== request/);
+  assert.match(imageComponent, /onError=\{refreshExpiredUrl\}/);
+});
+
 test('match-media deletion invalidates cached signed URLs across user namespaces', () => {
   const start = source.indexOf('export async function deleteMatchMediaObject');
   const end = source.indexOf('\n}', start) + 2;
