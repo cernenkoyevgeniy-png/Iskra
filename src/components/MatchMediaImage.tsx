@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { resolveMatchMediaUrl } from '@/lib/matches';
 
@@ -16,6 +16,13 @@ type ImageState = {
   failed: boolean;
 };
 
+type ImageRequest = {
+  path: string;
+  userId: string;
+  active: boolean;
+  retried: boolean;
+};
+
 export default function MatchMediaImage({
   path,
   alt = '',
@@ -30,29 +37,65 @@ export default function MatchMediaImage({
     url: null,
     failed: false,
   });
+  const requestRef = useRef<ImageRequest | null>(null);
 
   useEffect(() => {
-    let active = true;
+    const request: ImageRequest | null = path && userId
+      ? { path, userId, active: true, retried: false }
+      : null;
+    requestRef.current = request;
     setImageState({ path, userId, url: null, failed: false });
-    if (!path || !userId) {
+
+    if (!request) {
       setImageState({ path, userId, url: null, failed: true });
-      return () => { active = false; };
+      return () => {
+        if (requestRef.current === request) requestRef.current = null;
+      };
     }
 
-    void resolveMatchMediaUrl(path).then((value) => {
-      if (!active) return;
+    void resolveMatchMediaUrl(request.path).then((value) => {
+      if (!request.active || requestRef.current !== request) return;
       setImageState({
-        path,
-        userId,
+        path: request.path,
+        userId: request.userId,
         url: value,
         failed: !value,
       });
     }).catch(() => {
-      if (active) setImageState({ path, userId, url: null, failed: true });
+      if (request.active && requestRef.current === request) {
+        setImageState({ path: request.path, userId: request.userId, url: null, failed: true });
+      }
     });
 
-    return () => { active = false; };
+    return () => {
+      request.active = false;
+    };
   }, [path, userId]);
+
+  const refreshExpiredUrl = () => {
+    const request = requestRef.current;
+    if (!request || !request.active || request.path !== path || request.userId !== userId) return;
+    if (request.retried) {
+      setImageState({ path: request.path, userId: request.userId, url: null, failed: true });
+      return;
+    }
+
+    request.retried = true;
+    setImageState({ path: request.path, userId: request.userId, url: null, failed: false });
+    void resolveMatchMediaUrl(request.path, { forceRefresh: true }).then((value) => {
+      if (!request.active || requestRef.current !== request) return;
+      setImageState({
+        path: request.path,
+        userId: request.userId,
+        url: value,
+        failed: !value,
+      });
+    }).catch(() => {
+      if (request.active && requestRef.current === request) {
+        setImageState({ path: request.path, userId: request.userId, url: null, failed: true });
+      }
+    });
+  };
 
   if (!path) return null;
 
@@ -73,7 +116,7 @@ export default function MatchMediaImage({
         loading="lazy"
         referrerPolicy="no-referrer"
         className={imageClassName}
-        onError={() => setImageState({ path, userId, url: null, failed: true })}
+        onError={refreshExpiredUrl}
       />
     </div>
   );
