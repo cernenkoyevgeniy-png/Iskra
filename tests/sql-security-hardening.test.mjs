@@ -65,7 +65,7 @@ function escapeRegex(value) {
 
 test('private SECURITY DEFINER functions revoke default client execution', () => {
   const privileged = functions.filter(({ name, body }) =>
-    name.startsWith('private.') && /SECURITY\\s+DEFINER/i.test(body),
+    name.startsWith('private.') && /SECURITY\s+DEFINER/i.test(body),
   );
   assert.ok(privileged.length >= 50, 'expected the private privileged function inventory');
 
@@ -100,7 +100,7 @@ test('public RPC wrappers revoke public defaults and grant only authenticated ex
 
 test('every newly created sports table enables RLS and denies direct client table privileges', () => {
   const tableNames = [...allMigrationSql.matchAll(
-    /CREATE TABLE(?: IF NOT EXISTS)?\\s+((?:public|private)\\.[a-z0-9_."]+)/gi,
+    /CREATE TABLE(?: IF NOT EXISTS)?\s+((?:public|private)\\.[a-z0-9_."]+)/gi,
   )].map((match) => match[1].replace(/"/g, '').toLowerCase());
   const uniqueTables = [...new Set(tableNames)];
   assert.ok(uniqueTables.length >= 8, 'expected the sports and moderation table inventory');
@@ -120,7 +120,7 @@ test('every newly created sports table enables RLS and denies direct client tabl
   assert.deepEqual(unprotected, []);
 
   const directClientGrants = [...allMigrationSql.matchAll(
-    /GRANT\\s+[^;]+?\\s+ON\\s+TABLE\\s+((?:public|private)\\.[a-z0-9_."]+)[^;]+?\\s+TO\\s+(?:PUBLIC|anon|authenticated)\\b/gi,
+    /GRANT\s+[^;]+?\\s+ON\\s+TABLE\\s+((?:public|private)\\.[a-z0-9_."]+)[^;]+?\\s+TO\\s+(?:PUBLIC|anon|authenticated)\\b/gi,
   )].map((match) => match[1]);
   assert.deepEqual(directClientGrants, []);
 });
@@ -130,8 +130,8 @@ test('event publication defaults closed until a verified adult operator is enabl
     name.includes('create_supervised_events'),
   );
   assert.ok(eventMigration, 'supervised event schema migration must be present');
-  assert.match(eventMigration.sql, /operator_verified\\s+boolean\\s+NOT\\s+NULL\\s+DEFAULT\\s+false/i);
-  assert.match(eventMigration.sql, /publishing_enabled\\s+boolean\\s+NOT\\s+NULL\\s+DEFAULT\\s+false/i);
-  assert.match(eventMigration.sql, /NOT\\s+publishing_enabled\\s+OR\\s*\\(operator_user_id\\s+IS\\s+NOT\\s+NULL\\s+AND\\s+operator_verified\\)/i);
-  assert.match(eventMigration.sql, /IF\\s+NOT\\s+EXISTS\\s*\\([\\s\\S]{0,500}?operator_verified\\s*=\\s*true[\\s\\S]{0,180}?publishing_enabled\\s*=\\s*true/i);
+  assert.match(eventMigration.sql, /operator_verified\s+boolean\s+NOT\s+NULL\s+DEFAULT\s+false/i);
+  assert.match(eventMigration.sql, /publishing_enabled\s+boolean\s+NOT\s+NULL\s+DEFAULT\s+false/i);
+  assert.match(eventMigration.sql, /NOT\s+publishing_enabled\s+OR\s*\(operator_user_id\s+IS\s+NOT\s+NULL\s+AND\s+operator_verified\)/i);
+  assert.match(eventMigration.sql, /IF\s+NOT\s+EXISTS\s*\([\s\S]{0,500}?operator_verified\s*=\s*true[\s\S]{0,180}?publishing_enabled\s*=\s*true/i);
 });
