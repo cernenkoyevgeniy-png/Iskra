@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
-  Flag, ImagePlus, MessageCircle, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users, X,
+  Flag, ImagePlus, MessageCircle, Plus, RefreshCw, Search, Send, ShieldCheck, Trash2, Users, X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { SPORT_CATEGORIES } from '@/lib/types';
+import { filterPublicMatches } from '@/lib/matchSearch';
 import { normalizeImageFile } from '@/lib/avatar';
 import MatchMediaImage from '@/components/MatchMediaImage';
 import type { EventSubmissionInput, EventStatus } from '@/lib/events';
@@ -643,6 +644,7 @@ export default function MatchesPage() {
   const { user } = useAuth();
   const [view, setView] = useState<View>('browse');
   const [filter, setFilter] = useState('');
+  const [search, setSearch] = useState('');
   const [matches, setMatches] = useState<PublicMatch[]>([]);
   const [mine, setMine] = useState<MatchSubmission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -654,6 +656,15 @@ export default function MatchesPage() {
   const [orphanedPhotoError, setOrphanedPhotoError] = useState<string | null>(null);
   const refreshRequestId = useRef(0);
   const orphanedPhotoRequestId = useRef(0);
+
+  const sportLabels = useMemo(
+    () => Object.fromEntries(SPORT_CATEGORIES.map((sport) => [sport.key, sport.label])),
+    [],
+  );
+  const visibleMatches = useMemo(
+    () => filterPublicMatches(matches, search, sportLabels),
+    [matches, search, sportLabels],
+  );
 
   const refresh = useCallback(async () => {
     const requestId = ++refreshRequestId.current;
@@ -823,14 +834,28 @@ export default function MatchesPage() {
 
       {view === 'browse' && (
         <>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-end gap-3">
             <label className="text-xs font-semibold text-white/55">Вид спорта
-              <select value={filter} onChange={(e) => setFilter(e.target.value)} className="ml-2 rounded-full border border-white/10 bg-ink-900 px-3 py-2 text-xs text-white">
+              <select value={filter} onChange={(e) => setFilter(e.target.value)} className="mt-1.5 block rounded-full border border-white/10 bg-ink-900 px-3 py-2.5 text-xs text-white">
                 <option value="">Все виды спорта</option>
                 {SPORT_CATEGORIES.map((sport) => <option key={sport.key} value={sport.key}>{sport.label}</option>)}
               </select>
             </label>
-            <span className="text-xs text-white/40">{matches.length} матчей</span>
+            <label className="min-w-[220px] flex-1 text-xs font-semibold text-white/55">
+              Поиск по матчу, секции, площадке или району
+              <span className="relative mt-1.5 block">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  aria-label="Поиск матчей по названию, секции, площадке и району"
+                  placeholder="Например, волейбол или Сокол"
+                  className="w-full rounded-full border border-white/10 bg-ink-900 py-2.5 pl-9 pr-4 text-xs text-white placeholder:text-white/30 outline-none focus:border-spark-500/60"
+                />
+              </span>
+            </label>
+            <span className="pb-2 text-xs text-white/40">{visibleMatches.length} матчей</span>
           </div>
           {loading && <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>}
           {!loading && matches.length === 0 && !error && (
@@ -841,7 +866,15 @@ export default function MatchesPage() {
               <button type="button" onClick={() => setView('create')} className="mt-4 inline-flex items-center gap-2 rounded-full bg-spark-500 px-4 py-2.5 text-xs font-bold text-white"><Plus className="h-4 w-4" /> Создать матч</button>
             </div>
           )}
-          {!loading && matches.length > 0 && <div className="mt-5 grid gap-4 lg:grid-cols-2">{matches.map((match) => (
+          {!loading && matches.length > 0 && visibleMatches.length === 0 && (
+            <div className="mt-6 rounded-3xl border border-dashed border-white/15 p-10 text-center">
+              <Search className="mx-auto h-8 w-8 text-white/30" />
+              <p className="mt-3 font-semibold text-white/70">Ничего не найдено</p>
+              <p className="mt-1 text-sm text-white/40">Измени запрос или выбери другой вид спорта.</p>
+              <button type="button" onClick={() => { setSearch(''); setFilter(''); }} className="mt-4 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-white/70 hover:bg-white/5">Сбросить фильтры</button>
+            </div>
+          )}
+          {!loading && visibleMatches.length > 0 && <div className="mt-5 grid gap-4 lg:grid-cols-2">{visibleMatches.map((match) => (
             <MatchCard key={match.id} match={match} busy={busyMatch === match.id} onToggle={toggleRegistration} onCommentCountChange={updateCommentCount} onOrphanedPhotoAdded={addOrphanedPhotoPath} />
           ))}</div>}
           <p className="mt-8 border-t border-white/10 pt-4 text-xs leading-5 text-white/35">Площадка: Москва. Запись и комментарии доступны только для опубликованных проверенных матчей. Личные контакты и точные адреса не публикуются.</p>
