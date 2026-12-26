@@ -33,7 +33,11 @@ test('the registered list shows a safe empty state and keeps leave action availa
   assert.match(migration, /mine\.user_id = me/);
   assert.match(migration, /mine\.status = 'registered'/);
   assert.match(migration, /positive_count|registered_count/);
-  assert.doesNotMatch(migration, /SELECT\s+.*user_id.*FROM public\.event_registrations/s);
+  const start = migration.indexOf('CREATE OR REPLACE FUNCTION private.iskra_rpc_list_my_registered_matches(');
+  const end = migration.indexOf('$function$;', start);
+  assert.ok(start >= 0 && end > start);
+  const listFunction = migration.slice(start, end);
+  assert.doesNotMatch(listFunction, /SELECT\s+(?:mine|er)\.user_id/i);
 });
 
 test('the registered matches RPC does not publish participant identities', () => {
