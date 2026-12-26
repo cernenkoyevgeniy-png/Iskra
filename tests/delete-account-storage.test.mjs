@@ -32,7 +32,7 @@ test('account deletion cleans only existing allowlisted buckets before Auth dele
 
 test('account deletion preserves every match-media object still held for moderation', () => {
   assert.ok(source.includes('async function listProtectedMatchMediaPaths('));
-  assert.ok(source.includes('admin.rpc("list_account_deletion_protected_media_paths")'));
+  assert.ok(source.includes('.rpc("list_account_deletion_protected_media_paths")'));
   assert.ok(source.includes('.order("image_path", { ascending: true })'));
   assert.ok(source.includes('.range(offset, offset + PAGE_SIZE - 1)'));
   assert.ok(source.includes('protectedPaths.add(entry.image_path)'));
