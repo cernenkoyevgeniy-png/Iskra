@@ -7,6 +7,7 @@ const allowedOrigins = parseAllowedOrigins(
   [
     "https://iskra-audit-preview.vercel.app",
     "https://iskra-audit-preview-git-iskra-visual-polish-2026-12-24-iskra15.vercel.app",
+    "https://iskra-audit-preview-git-iskra-local-supabase-ci-f47f60-iskra15.vercel.app",
   ],
 );
 
