@@ -12,13 +12,13 @@ import type { EventSubmissionInput, EventStatus } from '@/lib/events';
 import { joinEvent, leaveEvent } from '@/lib/events';
 import {
   addMatchComment, cancelMyMatchSubmission, deleteMatchComment, listMatchComments, listMatchInterestVotes,
-  listMatches, reportMatchComment, setMatchInterestVote, listMyMatchSubmissions, listMyOrphanedMatchMedia,
+  listMatches, listMyRegisteredMatches, reportMatchComment, setMatchInterestVote, listMyMatchSubmissions, listMyOrphanedMatchMedia,
   submitMatch, uploadMatchCoverImage, uploadMatchCommentImage, deleteMatchMediaObject, MatchMediaCleanupError,
   type MatchComment, type MatchCommentReportReason, type MatchInterestSummary, type MatchInterestVote,
   type MatchSubmission, type PublicMatch,
 } from '@/lib/matches';
 
-type View = 'browse' | 'create' | 'mine';
+type View = 'browse' | 'create' | 'mine' | 'registered';
 
 const statusText: Record<EventStatus, string> = {
   pending: 'На проверке',
@@ -733,8 +733,10 @@ export default function MatchesPage() {
     setLoading(true);
     setError(null);
     try {
-      if (view === 'browse') {
-        const rows = await listMatches(filter);
+      if (view === 'browse' || view === 'registered') {
+        const rows = view === 'registered'
+          ? await listMyRegisteredMatches(filter)
+          : await listMatches(filter);
         const summaries = await listMatchInterestVotes(rows.map((match) => match.id));
         if (requestId === refreshRequestId.current) {
           const nextInterest: Record<string, MatchInterestSummary> = {};
@@ -848,8 +850,7 @@ export default function MatchesPage() {
     try {
       if (match.is_registered) await leaveEvent(match.id);
       else await joinEvent(match.id);
-      const rows = await listMatches(filter);
-      setMatches(rows);
+      await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось изменить запись на матч.');
     } finally {
@@ -918,6 +919,7 @@ export default function MatchesPage() {
 
       <div className="mt-5 flex flex-wrap gap-2">
         <button type="button" onClick={() => { setView('browse'); setNotice(null); }} className={tabClass(view === 'browse')}>Матчи</button>
+        <button type="button" onClick={() => { setView('registered'); setNotice(null); setError(null); }} className={tabClass(view === 'registered')}>Мои записи</button>
         <button type="button" onClick={() => { setView('create'); setError(null); }} className={tabClass(view === 'create')}>Создать матч</button>
         <button type="button" onClick={() => { setView('mine'); setNotice(null); }} className={tabClass(view === 'mine')}>Мои заявки</button>
       </div>
@@ -939,7 +941,7 @@ export default function MatchesPage() {
         <p className="text-xs leading-5 text-white/55">Заявки на матчи проходят независимую проверку. Публикация, запись и комментарии включаются только после назначения и проверки взрослого оператора администратором базы.</p>
       </div>
 
-      {view === 'browse' && (
+      {(view === 'browse' || view === 'registered') && (
         <>
           <div className="mt-5 flex flex-wrap items-end gap-3">
             <label className="text-xs font-semibold text-white/55">Вид спорта
@@ -968,9 +970,13 @@ export default function MatchesPage() {
           {!loading && matches.length === 0 && !error && (
             <div className="mt-6 rounded-3xl border border-dashed border-white/15 p-10 text-center">
               <CalendarDays className="mx-auto h-8 w-8 text-white/30" />
-              <p className="mt-3 font-semibold text-white/70">Пока нет опубликованных матчей</p>
-              <p className="mt-1 text-sm leading-6 text-white/40">Можешь предложить матч. Он появится здесь после независимой проверки и включения публикации взрослым оператором.</p>
-              <button type="button" onClick={() => setView('create')} className="mt-4 inline-flex items-center gap-2 rounded-full bg-spark-500 px-4 py-2.5 text-xs font-bold text-white"><Plus className="h-4 w-4" /> Создать матч</button>
+              <p className="mt-3 font-semibold text-white/70">{view === 'registered' ? 'Пока нет предстоящих записей' : 'Пока нет опубликованных матчей'}</p>
+              <p className="mt-1 text-sm leading-6 text-white/40">{view === 'registered' ? 'Запишись на матч в общей афише — он появится здесь. Список виден только тебе.' : 'Можешь предложить матч. Он появится здесь после независимой проверки и включения публикации взрослым оператором.'}</p>
+              {view === 'registered' ? (
+                <button type="button" onClick={() => setView('browse')} className="mt-4 inline-flex items-center gap-2 rounded-full bg-spark-500 px-4 py-2.5 text-xs font-bold text-white"><Search className="h-4 w-4" /> Найти матч</button>
+              ) : (
+                <button type="button" onClick={() => setView('create')} className="mt-4 inline-flex items-center gap-2 rounded-full bg-spark-500 px-4 py-2.5 text-xs font-bold text-white"><Plus className="h-4 w-4" /> Создать матч</button>
+              )}
             </div>
           )}
           {!loading && matches.length > 0 && visibleMatches.length === 0 && (
@@ -987,7 +993,7 @@ export default function MatchesPage() {
               match={match}
               busy={busyMatch === match.id}
               interest={interestByMatchId[match.id] ?? { match_id: match.id, positive_count: 0, negative_count: 0, my_vote: null }}
-              interestBusy={busyInterestMatchId === match.id}
+              interestBusy={Boolean(busyInterestMatchId)}
               onToggle={toggleRegistration}
               onInterestChange={changeMatchInterest}
               onCommentCountChange={updateCommentCount}
