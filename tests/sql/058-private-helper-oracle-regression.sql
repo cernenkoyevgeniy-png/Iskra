@@ -2,6 +2,44 @@
 -- Run against an isolated Supabase test project. Changes are rolled back.
 BEGIN;
 
+-- Create two disposable, consented accounts so this regression works on an empty database.
+DO $fixtures$
+DECLARE
+  v_actor uuid := gen_random_uuid();
+  v_other uuid := gen_random_uuid();
+  v_nickname_a text := 'helper_a_' || substr(gen_random_uuid()::text, 1, 8);
+  v_nickname_b text := 'helper_b_' || substr(gen_random_uuid()::text, 1, 8);
+BEGIN
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES
+  (
+    v_actor, 'authenticated', 'authenticated',
+    'helper-' || v_actor::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', v_nickname_a,
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(), now()
+  ),
+  (
+    v_other, 'authenticated', 'authenticated',
+    'helper-' || v_other::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', v_nickname_b,
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(), now()
+  );
+END;
+$fixtures$;
+
 DO $$
 DECLARE
   v_actor uuid;
