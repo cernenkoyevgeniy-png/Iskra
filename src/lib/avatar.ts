@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { getAvatarStoragePath } from '@/lib/avatarRules.js';
+import { getAvatarCacheKey, shouldResetAvatarUrlCache } from '@/lib/avatarCache.js';
 
 export { getAvatarStoragePath };
 
@@ -10,6 +11,18 @@ export const AVATAR_SIGNED_URL_TTL_SECONDS = 300;
 
 const signedUrlCache = new Map<string, { url: string; expiresAt: number }>();
 const signedUrlRequests = new Map<string, Promise<string | null>>();
+let authCacheGeneration = 0;
+let authUserId: string | null | undefined;
+
+supabase.auth.onAuthStateChange((event, session) => {
+  const nextUserId = session?.user?.id ?? null;
+  if (authUserId !== undefined && shouldResetAvatarUrlCache(event, authUserId, nextUserId)) {
+    authCacheGeneration += 1;
+    signedUrlCache.clear();
+    signedUrlRequests.clear();
+  }
+  authUserId = nextUserId;
+});
 
 function isHeic(file: File): boolean {
   const t = file.type.toLowerCase();
@@ -80,10 +93,12 @@ export async function resolveAvatarImageUrl(value: string | null | undefined): P
   const path = getAvatarStoragePath(value);
   if (!path) return null;
 
-  const cached = signedUrlCache.get(value);
+  const requestGeneration = authCacheGeneration;
+  const cacheKey = getAvatarCacheKey(requestGeneration, value);
+  const cached = signedUrlCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now() + 30_000) return cached.url;
 
-  const existing = signedUrlRequests.get(value);
+  const existing = signedUrlRequests.get(cacheKey);
   if (existing) return existing;
 
   const request = (async () => {
@@ -91,9 +106,9 @@ export async function resolveAvatarImageUrl(value: string | null | undefined): P
       const { data, error } = await supabase.storage
         .from('avatars')
         .createSignedUrl(path, AVATAR_SIGNED_URL_TTL_SECONDS);
-      if (error || !data?.signedUrl) return null;
+      if (error || !data?.signedUrl || requestGeneration !== authCacheGeneration) return null;
 
-      signedUrlCache.set(value, {
+      signedUrlCache.set(cacheKey, {
         url: data.signedUrl,
         expiresAt: Date.now() + (AVATAR_SIGNED_URL_TTL_SECONDS - 30) * 1000,
       });
@@ -103,20 +118,21 @@ export async function resolveAvatarImageUrl(value: string | null | undefined): P
     }
   })();
 
-  signedUrlRequests.set(value, request);
+  signedUrlRequests.set(cacheKey, request);
   try {
     return await request;
   } finally {
-    if (signedUrlRequests.get(value) === request) {
-      signedUrlRequests.delete(value);
+    if (signedUrlRequests.get(cacheKey) === request) {
+      signedUrlRequests.delete(cacheKey);
     }
   }
 }
 
 export function invalidateAvatarImageUrl(value: string | null | undefined): void {
   if (!value) return;
-  signedUrlCache.delete(value);
-  signedUrlRequests.delete(value);
+  const cacheKey = getAvatarCacheKey(authCacheGeneration, value);
+  signedUrlCache.delete(cacheKey);
+  signedUrlRequests.delete(cacheKey);
 }
 
 /**
