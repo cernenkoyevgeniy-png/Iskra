@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reportClientError } from '@/lib/errorTelemetry';
 
 type Props = { children: ReactNode };
 type State = { failed: boolean };
@@ -11,8 +12,9 @@ export default class AppErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // Keep diagnostics in the browser console without exposing internals to users.
-    console.error('Iskra UI rendering error', error, info.componentStack);
+    // Do not upload error text or component stacks: they can contain user data.
+    reportClientError('render', error.name || 'Error', 'AppErrorBoundary');
+    console.error('Iskra UI rendering error', error.name || 'Error', info.componentStack ? 'component stack captured locally' : '');
   }
 
   private retry = () => {
