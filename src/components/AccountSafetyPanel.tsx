@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Check, Clock3, Flag, Loader2, Search, ShieldAlert, ShieldCheck, Siren, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, Clock3, Loader2, RefreshCw, Search, ShieldAlert, ShieldCheck, Siren, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 type AccountRow = {
@@ -85,6 +85,7 @@ export default function AccountSafetyPanel() {
   const [duration, setDuration] = useState('24');
   const [appeals, setAppeals] = useState<AppealRow[]>([]);
   const [flags, setFlags] = useState<SafetyFlagRow[]>([]);
+  const [chatStatus, setChatStatus] = useState<'new' | 'reviewing'>('new');
   const [errors, setErrors] = useState<ErrorSummaryRow[]>([]);
   const [alertSummary, setAlertSummary] = useState<AlertSummary | null>(null);
   const [appealNotes, setAppealNotes] = useState<Record<string, string>>({});
@@ -100,10 +101,10 @@ export default function AccountSafetyPanel() {
   }, []);
 
   const loadFlags = useCallback(async () => {
-    const { data, error: rpcError } = await supabase.rpc('list_chat_safety_flags', { p_status: 'new' });
+    const { data, error: rpcError } = await supabase.rpc('list_chat_safety_flags', { p_status: chatStatus });
     if (rpcError) throw rpcError;
     setFlags((data ?? []) as SafetyFlagRow[]);
-  }, []);
+  }, [chatStatus]);
 
   const loadMonitoring = useCallback(async () => {
     const [errorResult, alertResult] = await Promise.all([
@@ -115,6 +116,20 @@ export default function AccountSafetyPanel() {
     setErrors((errorResult.data ?? []) as ErrorSummaryRow[]);
     setAlertSummary(alertResult.data as AlertSummary);
   }, []);
+
+  const refreshActiveTab = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      if (tab === 'appeals') await loadAppeals();
+      else if (tab === 'chat') await loadFlags();
+      else if (tab === 'monitoring') await loadMonitoring();
+    } catch (cause) {
+      setError(errorText(cause, 'Не удалось обновить данные безопасности.'));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -234,6 +249,9 @@ export default function AccountSafetyPanel() {
             Все меры применяются только уполномоченными взрослыми сотрудниками. Автоматические сигналы требуют человеческой проверки.
           </p>
         </div>
+        <button type="button" onClick={() => void refreshActiveTab()} disabled={loading || tab === 'accounts'} className="ml-auto inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-2 text-xs text-white/70 disabled:opacity-40">
+          <RefreshCw className="h-3.5 w-3.5" /> Обновить
+        </button>
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Инструменты безопасности">
@@ -379,6 +397,13 @@ export default function AccountSafetyPanel() {
           <p className="text-xs leading-5 text-white/45">
             Правила проверяют признаки запроса личных данных, угроз, давления с требованием скрывать общение и обмена контактами/ссылками. Это только подсказки для проверки: автоматических наказаний нет.
           </p>
+          <label className="mt-3 block max-w-xs text-xs text-white/55">
+            Очередь
+            <select value={chatStatus} onChange={(event) => setChatStatus(event.target.value as 'new' | 'reviewing')} className="mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2.5 text-sm text-white">
+              <option value="new">Новые сигналы</option>
+              <option value="reviewing">На проверке</option>
+            </select>
+          </label>
           {loading && <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-white/50" /></div>}
           {!loading && flags.length === 0 && !error && <p className="py-8 text-center text-sm text-white/40">Новых сигналов нет.</p>}
           <div className="mt-4 space-y-3">
