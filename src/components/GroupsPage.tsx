@@ -11,9 +11,10 @@ import { LAUNCH_CITY, SPORT_CATEGORIES, type Group, type GroupMessage, type Prof
 import { supabase } from '@/lib/supabase';
 import {
   Send, ArrowLeft, Loader2, AlertCircle, Users, Plus, X, Search, Crown,
-  UserMinus, Shield, LogOut, Check, Globe, Lock, UserPlus, Mail, MapPin,
+  UserMinus, Shield, LogOut, Check, Globe, Lock, UserPlus, Mail, MapPin, Flag,
 } from 'lucide-react';
 import Avatar from './Avatar';
+import MessageReportDialog from './MessageReportDialog';
 
 type GroupMemberLite = { user_id: string; is_admin: boolean };
 
