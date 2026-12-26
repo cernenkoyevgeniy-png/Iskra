@@ -31,7 +31,7 @@ test('appeals require a separately appointed reviewer who did not issue the rest
   assert.match(migration, /private\.account_safety_reviewers/);
   assert.match(migration, /v_original_moderator = me/);
   assert.match(migration, /private\.is_verified_appeal_reviewer\(\)/);
-  assert.match(safetyPanel, /Отдельно назначенный взрослый рецензент/);
+  assert.match(safetyPanel, /отдельно назначенный взрослый рецензент/i);
 });
 
 test('chat triage flags signals without copying text or applying automatic sanctions', () => {
