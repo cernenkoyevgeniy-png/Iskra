@@ -561,14 +561,19 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
 
     const startFallback = () => {
       if (fallbackTimer !== null) return;
-      fallbackTimer = window.setInterval(() => { void refreshVisibleMessages(); }, 5000);
+      fallbackTimer = window.setInterval(() => {
+        if (!document.hidden) void refreshVisibleMessages();
+      }, 30000);
     };
     const stopFallback = () => {
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       fallbackTimer = null;
     };
-    // Keep polling as a delivery fallback even if the realtime socket appears subscribed.
-    startFallback();
+    const handleVisibilityChange = () => {
+      if (!document.hidden && fallbackTimer !== null) void refreshVisibleMessages();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    // Realtime is primary. Poll at a low rate only while the channel is unhealthy.
 
     const channel = supabase
       .channel(`group-${group.id}`)
@@ -588,6 +593,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
+          stopFallback();
           void refreshVisibleMessages();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           startFallback();
@@ -597,6 +603,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       active = false;
       refreshRequestId.current += 1;
       stopFallback();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
   }, [group.id]);
