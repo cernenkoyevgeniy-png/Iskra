@@ -3,6 +3,81 @@
 -- All fixture writes are rolled back.
 BEGIN;
 
+-- Create deterministic disposable users and groups so this test runs on a blank database.
+DO $fixtures$
+DECLARE
+  v_admin uuid := gen_random_uuid();
+  v_invitee uuid := gen_random_uuid();
+  v_creator uuid := gen_random_uuid();
+  v_private_group uuid;
+  v_public_group uuid;
+BEGIN
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES
+  (
+    v_admin, 'authenticated', 'authenticated',
+    'invoker-admin-' || v_admin::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'invoker_admin_' || substr(v_admin::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now() - interval '3 seconds', now()
+  ),
+  (
+    v_invitee, 'authenticated', 'authenticated',
+    'invoker-invitee-' || v_invitee::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'invoker_invitee_' || substr(v_invitee::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now() - interval '2 seconds', now()
+  ),
+  (
+    v_creator, 'authenticated', 'authenticated',
+    'invoker-creator-' || v_creator::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'invoker_creator_' || substr(v_creator::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now() - interval '1 second', now()
+  );
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub',v_admin,'role','authenticated')::text,
+    true
+  );
+
+  SELECT g.id INTO v_private_group
+  FROM public.create_group(
+    'invoker private ' || substr(gen_random_uuid()::text, 1, 8),
+    'Temporary invoker RPC fixture',
+    false
+  ) AS g;
+
+  SELECT g.id INTO v_public_group
+  FROM public.create_group(
+    'invoker public ' || substr(gen_random_uuid()::text, 1, 8),
+    'Temporary invoker RPC fixture',
+    true
+  ) AS g;
+
+  IF v_private_group IS NULL OR v_public_group IS NULL THEN
+    RAISE EXCEPTION 'Failed to create invoker regression groups';
+  END IF;
+END;
+$fixtures$;
+
 DO $test$
 DECLARE
   v_admin uuid;
