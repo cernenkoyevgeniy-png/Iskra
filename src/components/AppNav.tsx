@@ -65,7 +65,7 @@ export default function AppNav({
               key={it.key}
               type="button"
               aria-current={tab === it.key ? 'page' : undefined}
-              aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : undefined}
+              aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : it.key === 'matches' && unreadMatchNotificationsCount > 0 ? `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}` : it.key === 'chats' && unreadMessagesCount > 0 ? `Чаты, непрочитанных сообщений: ${unreadMessagesCount}` : undefined}
               onClick={() => onChange(it.key)}
               className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-2.5 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === it.key ? 'text-spark-500' : 'text-white/55'}`}
             >
