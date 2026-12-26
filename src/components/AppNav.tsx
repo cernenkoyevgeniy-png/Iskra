@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Users, MessageCircle, User, ShieldCheck, Search, CalendarDays, House, Handshake, Trophy, MoreHorizontal } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
 
@@ -23,11 +23,17 @@ export default function AppNav({
   unreadMatchNotificationsCount?: number;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreTriggerRef = useRef<HTMLButtonElement>(null);
+  const firstMoreItemRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!moreOpen) return;
+    firstMoreItemRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMoreOpen(false);
+      if (event.key === 'Escape') {
+        setMoreOpen(false);
+        moreTriggerRef.current?.focus();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -56,8 +62,13 @@ export default function AppNav({
     return undefined;
   };
 
-  const selectTab = (nextTab: Tab) => {
+  const closeMoreMenu = () => {
     setMoreOpen(false);
+    moreTriggerRef.current?.focus();
+  };
+
+  const selectTab = (nextTab: Tab) => {
+    closeMoreMenu();
     onChange(nextTab);
   };
 
@@ -94,36 +105,6 @@ export default function AppNav({
 
   return (
     <>
-      {moreOpen && (
-        <button
-          type="button"
-          aria-label="Закрыть дополнительную навигацию"
-          onClick={() => setMoreOpen(false)}
-          className="fixed inset-0 z-[39] bg-transparent lg:hidden"
-        />
-      )}
-      <nav
-        id="iskra-mobile-more-menu"
-        aria-label="Дополнительные разделы"
-        className={`fixed left-1/2 z-50 w-[min(360px,calc(100vw-24px))] -translate-x-1/2 grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-ink-900 p-3 shadow-2xl backdrop-blur-xl lg:hidden ${moreOpen ? 'grid' : 'hidden'}`}
-        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 5.5rem)' }}
-      >
-            {moreItems.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                aria-current={tab === item.key ? 'page' : undefined}
-                aria-label={accessibleLabel(item.key)}
-                onClick={() => selectTab(item.key)}
-                className={`relative flex min-h-12 items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === item.key ? 'border-spark-500/30 bg-spark-500/15 text-spark-500' : 'border-white/5 bg-white/[0.03] text-white/75 hover:bg-white/[0.08]'}`}
-              >
-                <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {renderBadge(item.key, true)}
-              </button>
-            ))}
-      </nav>
-
       <header className="iskra-desktop-nav sticky top-0 z-40 hidden border-b border-white/10 bg-ink-950/90 backdrop-blur-md lg:block">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <div className="flex items-center gap-2">
@@ -173,6 +154,8 @@ export default function AppNav({
           ))}
           <button
             type="button"
+            ref={moreTriggerRef}
+            id="iskra-mobile-more-trigger"
             aria-label={newReportsCount > 0 ? `Ещё разделы, новых жалоб: ${newReportsCount}` : 'Ещё разделы'}
             aria-expanded={moreOpen}
             aria-controls="iskra-mobile-more-menu"
@@ -191,6 +174,38 @@ export default function AppNav({
             <span>Ещё</span>
           </button>
         </div>
+      </nav>
+
+      {moreOpen && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Закрыть дополнительную навигацию"
+          onClick={closeMoreMenu}
+          className="fixed inset-0 z-[39] bg-transparent"
+        />
+      )}
+      <nav
+        id="iskra-mobile-more-menu"
+        aria-label="Дополнительные разделы"
+        className={`fixed left-1/2 z-50 w-[min(360px,calc(100vw-24px))] -translate-x-1/2 grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-ink-900 p-3 shadow-2xl backdrop-blur-xl lg:hidden ${moreOpen ? 'grid' : 'hidden'}`}
+        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 5.5rem)' }}
+      >
+        {moreItems.map((item, index) => (
+          <button
+            key={item.key}
+            ref={index === 0 ? firstMoreItemRef : undefined}
+            type="button"
+            aria-current={tab === item.key ? 'page' : undefined}
+            aria-label={accessibleLabel(item.key)}
+            onClick={() => selectTab(item.key)}
+            className={`relative flex min-h-12 items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === item.key ? 'border-spark-500/30 bg-spark-500/15 text-spark-500' : 'border-white/5 bg-white/[0.03] text-white/75 hover:bg-white/[0.08]'}`}
+          >
+            <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {renderBadge(item.key, true)}
+          </button>
+        ))}
       </nav>
     </>
   );
