@@ -25,6 +25,8 @@ test('restricted users can still read their own status and submit a single appea
   assert.match(restrictionScreen, /Подать апелляцию/);
   assert.match(gate, /getMyAccountEnforcementStatus/);
   assert.match(gate, /AccountRestrictionScreen/);
+  assert.match(gate, /window\.setInterval[\s\S]*?30000/);
+  assert.match(gate, /if \(restriction\)[\s\S]*?AccountRestrictionScreen/);
 });
 
 test('appeals require a separately appointed reviewer who did not issue the restriction', () => {
