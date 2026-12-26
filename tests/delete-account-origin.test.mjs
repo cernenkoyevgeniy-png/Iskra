@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { isAllowedOrigin, parseAllowedOrigins } from '../supabase/functions/delete-account/origin-allowlist.mjs';
+
+const functionSource = await readFile(new URL('../supabase/functions/delete-account/index.ts', import.meta.url), 'utf8');
 
 test('an unconfigured environment fails closed for browser origins', () => {
   const allowed = parseAllowedOrigins('', []);
@@ -38,4 +41,10 @@ test('non-canonical, malformed and non-local HTTP origins are rejected', () => {
 test('missing Origin remains available to non-browser clients; authentication stays mandatory', () => {
   const allowed = parseAllowedOrigins('', []);
   assert.equal(isAllowedOrigin(null, allowed), true);
+});
+
+test('the Edge Function uses only explicitly configured environment origins', () => {
+  assert.match(functionSource, /Deno\.env\.get\("APP_ALLOWED_ORIGINS"\) \?\? ""/);
+  assert.match(functionSource, /parseAllowedOrigins\([\s\S]*,\s*\[\s*\],\s*\)/);
+  assert.doesNotMatch(functionSource, /iskra-audit-preview/);
 });
