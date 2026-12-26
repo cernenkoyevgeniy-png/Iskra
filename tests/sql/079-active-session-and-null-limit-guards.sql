@@ -140,6 +140,20 @@ BEGIN
   IF position('COALESCE(p_limit, 20)' IN v_definition) = 0 THEN
     RAISE EXCEPTION 'Community search must use a safe default for NULL limits';
   END IF;
+
+  v_definition := pg_get_functiondef(
+    'private.iskra_rpc_search_public_groups(text,integer)'::regprocedure
+  );
+  IF position('COALESCE(p_limit, 20)' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Legacy public group search must use a safe default for NULL limits';
+  END IF;
+
+  v_definition := pg_get_functiondef(
+    'private.iskra_rpc_search_by_school(text,text,integer)'::regprocedure
+  );
+  IF position('COALESCE(limit_count, 20)' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Legacy school search must use a safe default for NULL limits';
+  END IF;
 END;
 $test$;
 
