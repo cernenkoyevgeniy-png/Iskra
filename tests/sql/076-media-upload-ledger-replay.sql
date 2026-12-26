@@ -2,6 +2,31 @@
 -- Run only against an isolated staging database; this script makes no changes.
 BEGIN;
 
+-- Create one consented synthetic Auth user so the ledger test runs on a blank DB.
+DO $fixture$
+DECLARE
+  v_user_id uuid := gen_random_uuid();
+BEGIN
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES (
+    v_user_id,
+    'authenticated',
+    'authenticated',
+    'ledger-' || v_user_id::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'ledger_' || substr(v_user_id::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(),
+    now()
+  );
+END;
+$fixture$;
+
 DO $test$
 DECLARE
   v_trigger text;
