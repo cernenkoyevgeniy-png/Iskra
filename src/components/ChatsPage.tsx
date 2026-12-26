@@ -68,17 +68,24 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
     if (!user?.id) return;
     let fallbackTimer: number | null = null;
 
+    const handleVisibilityChange = () => {
+      if (document.hidden) return;
+      if (fallbackTimer !== null) void refreshConversationsSilently();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     const startFallback = () => {
       if (fallbackTimer !== null) return;
-      fallbackTimer = window.setInterval(() => { void refreshConversationsSilently(); }, 10000);
+      fallbackTimer = window.setInterval(() => {
+        if (!document.hidden) void refreshConversationsSilently();
+      }, 30000);
     };
     const stopFallback = () => {
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       fallbackTimer = null;
     };
-    // Realtime is the fast path; polling remains enabled as a safety net even
-    // while the channel reports SUBSCRIBED (some networks silently drop events).
-    startFallback();
+    // Prefer Realtime. Poll every 30 seconds only while the channel is unhealthy.
+    // Hidden tabs do not issue fallback requests.
 
     const channel = supabase
       .channel(`conversation-list-${user.id}`)
@@ -95,12 +102,17 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
         filter: `sender_id=eq.${user.id}`,
       }, () => { void refreshConversationsSilently(); })
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') void refreshConversationsSilently();
-        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') startFallback();
+        if (status === 'SUBSCRIBED') {
+          stopFallback();
+          void refreshConversationsSilently();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          startFallback();
+        }
       });
 
     return () => {
       stopFallback();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
   }, [user?.id, refreshConversationsSilently]);
@@ -285,16 +297,22 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (!document.hidden && fallbackTimer !== null) void refreshVisibleMessages();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     const startFallback = () => {
       if (fallbackTimer !== null) return;
-      fallbackTimer = window.setInterval(() => { void refreshVisibleMessages(); }, 5000);
+      fallbackTimer = window.setInterval(() => {
+        if (!document.hidden) void refreshVisibleMessages();
+      }, 30000);
     };
     const stopFallback = () => {
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       fallbackTimer = null;
     };
-    // Realtime is the fast path; polling remains active if the socket silently drops events.
-    startFallback();
+    // Realtime is the fast path. Start a 30-second fallback only after channel failure.
 
     const channel = supabase
       .channel(`dm-${user?.id}-${other.id}`)
@@ -360,6 +378,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
+          stopFallback();
           void refreshVisibleMessages();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           startFallback();
@@ -369,6 +388,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       active = false;
       refreshRequestId.current += 1;
       stopFallback();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
   }, [other.id, user?.id]);
