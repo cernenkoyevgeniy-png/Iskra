@@ -17,8 +17,12 @@
 - Путь привязан к auth.uid(), email не фигурирует.
 */
 
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('avatars', 'avatars', true)
+INSERT INTO storage.buckets (
+  id, name, public, file_size_limit, allowed_mime_types
+)
+VALUES (
+  'avatars', 'avatars', false, 2097152, ARRAY['image/jpeg']::text[]
+)
 ON CONFLICT (id) DO NOTHING;
 
 DROP POLICY IF EXISTS "avatars_read_authenticated" ON storage.objects;
