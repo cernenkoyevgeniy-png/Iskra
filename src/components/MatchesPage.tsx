@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
-  Flag, ImagePlus, MessageCircle, Plus, RefreshCw, Search, Send, ShieldCheck, Trash2, Users, X,
+  Flag, ImagePlus, MessageCircle, Plus, RefreshCw, Search, Send, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, Users, X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { SPORT_CATEGORIES } from '@/lib/types';
@@ -11,10 +11,11 @@ import MatchMediaImage from '@/components/MatchMediaImage';
 import type { EventSubmissionInput, EventStatus } from '@/lib/events';
 import { joinEvent, leaveEvent } from '@/lib/events';
 import {
-  addMatchComment, deleteMatchComment, listMatchComments, listMatches, reportMatchComment,
-  listMyMatchSubmissions, listMyOrphanedMatchMedia, submitMatch, uploadMatchCoverImage, uploadMatchCommentImage,
-  deleteMatchMediaObject, MatchMediaCleanupError,
-  type MatchComment, type MatchCommentReportReason, type MatchSubmission, type PublicMatch,
+  addMatchComment, cancelMyMatchSubmission, deleteMatchComment, listMatchComments, listMatchInterestVotes,
+  listMatches, reportMatchComment, setMatchInterestVote, listMyMatchSubmissions, listMyOrphanedMatchMedia,
+  submitMatch, uploadMatchCoverImage, uploadMatchCommentImage, deleteMatchMediaObject, MatchMediaCleanupError,
+  type MatchComment, type MatchCommentReportReason, type MatchInterestSummary, type MatchInterestVote,
+  type MatchSubmission, type PublicMatch,
 } from '@/lib/matches';
 
 type View = 'browse' | 'create' | 'mine';
@@ -68,13 +69,19 @@ function toIso(value: string) {
 function MatchCard({
   match,
   busy,
+  interest,
+  interestBusy,
   onToggle,
+  onInterestChange,
   onCommentCountChange,
   onOrphanedPhotoAdded,
 }: {
   match: PublicMatch;
   busy: boolean;
+  interest: MatchInterestSummary;
+  interestBusy: boolean;
   onToggle: (match: PublicMatch) => void;
+  onInterestChange: (matchId: string, vote: MatchInterestVote) => void;
   onCommentCountChange: (matchId: string, delta: number) => void;
   onOrphanedPhotoAdded: (path: string) => Promise<void>;
 }) {
@@ -260,6 +267,37 @@ function MatchCard({
         >
           {busy ? 'Сохранение…' : match.is_registered ? 'Отменить запись' : full ? 'Мест нет' : 'Записаться'}
         </button>
+      </div>
+
+      <div className="border-t border-white/10 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-white/65">Оценка матча</span>
+          <span className="text-[10px] text-white/35">Голоса анонимны · выбор можно изменить</span>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={interestBusy}
+            aria-label={interest.my_vote === 1 ? 'Убрать голос за матч' : 'Голосовать за матч'}
+            aria-pressed={interest.my_vote === 1}
+            onClick={() => onInterestChange(match.id, interest.my_vote === 1 ? null : 1)}
+            className={'inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-bold transition disabled:opacity-40 ' + (interest.my_vote === 1 ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200' : 'border-white/15 text-white/70 hover:bg-white/5')}
+          >
+            <ThumbsUp className="h-3.5 w-3.5" />
+            За · {interest.positive_count}
+          </button>
+          <button
+            type="button"
+            disabled={interestBusy}
+            aria-label={interest.my_vote === -1 ? 'Убрать голос против матча' : 'Голосовать против матча'}
+            aria-pressed={interest.my_vote === -1}
+            onClick={() => onInterestChange(match.id, interest.my_vote === -1 ? null : -1)}
+            className={'inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-bold transition disabled:opacity-40 ' + (interest.my_vote === -1 ? 'border-rose-400/50 bg-rose-500/15 text-rose-200' : 'border-white/15 text-white/70 hover:bg-white/5')}
+          >
+            <ThumbsDown className="h-3.5 w-3.5" />
+            Против · {interest.negative_count}
+          </button>
+        </div>
       </div>
 
       <div className="border-t border-white/10">
@@ -619,7 +657,15 @@ function MatchSubmissionForm({
   );
 }
 
-function MyMatches({ rows }: { rows: MatchSubmission[] }) {
+function MyMatches({
+  rows,
+  busyId,
+  onCancel,
+}: {
+  rows: MatchSubmission[];
+  busyId: string | null;
+  onCancel: (matchId: string) => void;
+}) {
   if (!rows.length) {
     return <p className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-white/45">Ты ещё не отправлял матчи на проверку.</p>;
   }
@@ -634,6 +680,19 @@ function MyMatches({ rows }: { rows: MatchSubmission[] }) {
           <p className="mt-2 text-xs text-white/50">{formatDate(row.starts_at)}</p>
           {row.image_path && <MatchMediaImage path={row.image_path} alt={row.title} className="mt-3 aspect-[16/9] max-w-md rounded-xl bg-white/[0.03]" />}
           {row.moderator_note && <p className="mt-3 text-sm text-white/65">Комментарий модератора: {row.moderator_note}</p>}
+          {row.status === 'pending' && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+              <p className="text-xs text-white/40">Пока заявка не рассмотрена, её можно отозвать.</p>
+              <button
+                type="button"
+                disabled={Boolean(busyId)}
+                onClick={() => onCancel(row.id)}
+                className="rounded-full border border-rose-400/30 px-3.5 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40"
+              >
+                {busyId === row.id ? 'Отзываем…' : 'Отозвать заявку'}
+              </button>
+            </div>
+          )}
         </article>
       ))}
     </div>
@@ -649,6 +708,9 @@ export default function MatchesPage() {
   const [mine, setMine] = useState<MatchSubmission[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyMatch, setBusyMatch] = useState<string | null>(null);
+  const [interestByMatchId, setInterestByMatchId] = useState<Record<string, MatchInterestSummary>>({});
+  const [busyInterestMatchId, setBusyInterestMatchId] = useState<string | null>(null);
+  const [busySubmissionId, setBusySubmissionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [orphanedPhotoPaths, setOrphanedPhotoPaths] = useState<string[]>([]);
@@ -673,7 +735,21 @@ export default function MatchesPage() {
     try {
       if (view === 'browse') {
         const rows = await listMatches(filter);
-        if (requestId === refreshRequestId.current) setMatches(rows);
+        const summaries = await listMatchInterestVotes(rows.map((match) => match.id));
+        if (requestId === refreshRequestId.current) {
+          const nextInterest: Record<string, MatchInterestSummary> = {};
+          for (const match of rows) {
+            nextInterest[match.id] = {
+              match_id: match.id,
+              positive_count: 0,
+              negative_count: 0,
+              my_vote: null,
+            };
+          }
+          for (const summary of summaries) nextInterest[summary.match_id] = summary;
+          setMatches(rows);
+          setInterestByMatchId(nextInterest);
+        }
       } else if (view === 'mine') {
         const rows = await listMyMatchSubmissions();
         if (requestId === refreshRequestId.current) setMine(rows);
@@ -781,6 +857,37 @@ export default function MatchesPage() {
     }
   };
 
+  const changeMatchInterest = async (matchId: string, vote: MatchInterestVote) => {
+    if (busyInterestMatchId) return;
+    setBusyInterestMatchId(matchId);
+    setError(null);
+    try {
+      const summary = await setMatchInterestVote(matchId, vote);
+      setInterestByMatchId((current) => ({ ...current, [matchId]: summary }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось сохранить голос.');
+    } finally {
+      setBusyInterestMatchId(null);
+    }
+  };
+
+  const withdrawPendingMatch = async (matchId: string) => {
+    if (busySubmissionId) return;
+    if (!window.confirm('Отозвать заявку на матч? После этого её нельзя будет отправить обратно.')) return;
+    setBusySubmissionId(matchId);
+    setError(null);
+    setNotice(null);
+    try {
+      await cancelMyMatchSubmission(matchId);
+      setNotice('Заявка на матч отозвана.');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось отозвать заявку.');
+    } finally {
+      setBusySubmissionId(null);
+    }
+  };
+
   const updateCommentCount = useCallback((matchId: string, delta: number) => {
     setMatches((current) => current.map((match) => match.id === matchId
       ? { ...match, comment_count: Math.max(0, match.comment_count + delta) }
@@ -875,7 +982,17 @@ export default function MatchesPage() {
             </div>
           )}
           {!loading && visibleMatches.length > 0 && <div className="mt-5 grid gap-4 lg:grid-cols-2">{visibleMatches.map((match) => (
-            <MatchCard key={match.id} match={match} busy={busyMatch === match.id} onToggle={toggleRegistration} onCommentCountChange={updateCommentCount} onOrphanedPhotoAdded={addOrphanedPhotoPath} />
+            <MatchCard
+              key={match.id}
+              match={match}
+              busy={busyMatch === match.id}
+              interest={interestByMatchId[match.id] ?? { match_id: match.id, positive_count: 0, negative_count: 0, my_vote: null }}
+              interestBusy={busyInterestMatchId === match.id}
+              onToggle={toggleRegistration}
+              onInterestChange={changeMatchInterest}
+              onCommentCountChange={updateCommentCount}
+              onOrphanedPhotoAdded={addOrphanedPhotoPath}
+            />
           ))}</div>}
           <p className="mt-8 border-t border-white/10 pt-4 text-xs leading-5 text-white/35">Площадка: Москва. Запись и комментарии доступны только для опубликованных проверенных матчей. Личные контакты и точные адреса не публикуются.</p>
         </>
@@ -885,7 +1002,7 @@ export default function MatchesPage() {
 
       {view === 'mine' && (
         <div className="mt-5">
-          {loading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div> : <MyMatches rows={mine} />}
+          {loading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div> : <MyMatches rows={mine} busyId={busySubmissionId} onCancel={withdrawPendingMatch} />}
         </div>
       )}
     </section>
