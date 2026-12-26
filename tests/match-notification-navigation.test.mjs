@@ -26,4 +26,10 @@ test('desktop and mobile navigation show an accessible badge on the Matches tab'
   assert.match(nav, /value > 99 \? '99\+' : String\(value\)/);
   assert.match(nav, /countLabel\(unreadMatchNotificationsCount\)/);
   assert.match(nav, /aria-current=\{tab === item\.key \? 'page' : undefined\}/);
+  assert.match(nav, /const PRIMARY_MOBILE_TABS: Tab\[\] = \['home', 'people', 'matches', 'chats', 'profile'\]/);
+  assert.match(nav, /firstMoreItemRef\.current\?\.focus\(\)/);
+  assert.match(nav, /event\.key === 'Escape'/);
+  assert.match(nav, /moreTriggerRef\.current\?\.focus\(\)/);
+  assert.match(nav, /aria-expanded=\{moreOpen\}/);
+  assert.match(nav, /aria-controls="iskra-mobile-more-menu"/);
 });
