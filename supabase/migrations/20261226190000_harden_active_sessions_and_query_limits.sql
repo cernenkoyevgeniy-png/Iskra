@@ -178,7 +178,9 @@ BEGIN
         'iskra_rpc_search_profiles',
         'iskra_rpc_list_recommended',
         'iskra_rpc_get_match_cards',
-        'iskra_rpc_search_sport_communities'
+        'iskra_rpc_search_sport_communities',
+        'iskra_rpc_search_public_groups',
+        'iskra_rpc_search_by_school'
       )
   LOOP
     v_definition := r.definition;
@@ -207,6 +209,18 @@ BEGIN
           v_definition,
           'LEAST(GREATEST(p_limit, 1), 100)',
           'LEAST(GREATEST(COALESCE(p_limit, 20), 1), 100)'
+        );
+      WHEN 'iskra_rpc_search_public_groups' THEN
+        v_fixed := replace(
+          v_definition,
+          'LEAST(GREATEST(p_limit, 1), 100)',
+          'LEAST(GREATEST(COALESCE(p_limit, 20), 1), 100)'
+        );
+      WHEN 'iskra_rpc_search_by_school' THEN
+        v_fixed := replace(
+          v_definition,
+          'LEAST(GREATEST(limit_count, 1), 100)',
+          'LEAST(GREATEST(COALESCE(limit_count, 20), 1), 100)'
         );
       ELSE
         v_fixed := v_definition;
