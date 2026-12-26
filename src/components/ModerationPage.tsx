@@ -546,13 +546,15 @@ export default function ModerationPage() {
           </div>
           <p className="mt-1 text-sm text-white/50">Очередь жалоб и журнал решений модераторов.</p>
         </div>
-        <button
-          onClick={refreshCurrentView}
-          disabled={view === 'reports' ? loading : view === 'history' ? historyLoading : view === 'match_comment_reports' ? matchCommentReportsLoading : view === 'match_reports' ? matchReportsLoading : matchImagesLoading}
-          className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 disabled:opacity-50"
-        >
-          <RefreshCw className="h-4 w-4" /> Обновить
-        </button>
+        {view !== 'account_safety' && (
+          <button
+            onClick={refreshCurrentView}
+            disabled={view === 'reports' ? loading : view === 'history' ? historyLoading : view === 'match_comment_reports' ? matchCommentReportsLoading : view === 'match_reports' ? matchReportsLoading : matchImagesLoading}
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 disabled:opacity-50"
+          >
+            <RefreshCw className="h-4 w-4" /> Обновить
+          </button>
+        )}
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Раздел модерации">
