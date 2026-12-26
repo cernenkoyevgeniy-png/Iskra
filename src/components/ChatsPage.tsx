@@ -8,10 +8,11 @@ import { getProfile } from '@/lib/profiles';
 import type { DirectMessage, Profile } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import {
-  Send, ArrowLeft, Loader2, AlertCircle, MessageCircle, Users, Trash2,
+  Send, ArrowLeft, Loader2, AlertCircle, MessageCircle, Users, Trash2, Flag,
 } from 'lucide-react';
 import SparkMark from './SparkMark';
 import Avatar from './Avatar';
+import MessageReportDialog from './MessageReportDialog';
 
 type Props = {
   initialUserId: string | null;
@@ -229,6 +230,8 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [reportingMessageId, setReportingMessageId] = useState<string | null>(null);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const refreshRequestId = useRef(0);
@@ -463,6 +466,11 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
           </div>
         )}
         {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
+        {reportNotice && (
+          <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-2 text-xs text-emerald-100">
+            {reportNotice}
+          </p>
+        )}
         {err && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -497,12 +505,23 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
                 </div>
                 {mine && !deleted && (
                   <button
+                    type="button"
                     onClick={() => setConfirmDeleteId(m.id)}
                     className="absolute -top-2 left-0 hidden h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-ink-800 text-white/55 transition-colors hover:text-rose-300 group-hover:flex"
                     title="Удалить сообщение"
                     aria-label="Удалить сообщение"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {!mine && !deleted && (
+                  <button
+                    type="button"
+                    onClick={() => { setReportNotice(null); setReportingMessageId(m.id); }}
+                    className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-white/40 transition-colors hover:bg-white/[0.05] hover:text-amber-200"
+                    aria-label="Пожаловаться на сообщение"
+                  >
+                    <Flag className="h-3 w-3" /> Пожаловаться
                   </button>
                 )}
               </div>
@@ -532,6 +551,15 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             </div>
           </div>
         </div>
+      )}
+
+      {reportingMessageId && (
+        <MessageReportDialog
+          messageType="direct"
+          messageId={reportingMessageId}
+          onClose={() => setReportingMessageId(null)}
+          onSubmitted={() => setReportNotice('Жалоба отправлена. Спасибо, что помогаешь поддерживать безопасность чатов.')}
+        />
       )}
 
       {/* Composer */}
