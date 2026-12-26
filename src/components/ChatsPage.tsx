@@ -379,6 +379,18 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
           }
         },
       )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'direct_messages',
+        },
+        (payload) => {
+          const removedId = (payload.old as { id?: string }).id;
+          if (removedId) setMessages((prev) => prev.filter((message) => message.id !== removedId));
+        },
+      )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           stopFallback();
