@@ -718,46 +718,101 @@ function MatchSubmissionForm({
 
 function MyMatches({
   rows,
+  notifications,
   busyId,
+  notificationBusyId,
   onCancel,
+  onCancelPublished,
+  onMarkNotificationRead,
 }: {
   rows: MatchSubmission[];
+  notifications: MatchNotification[];
   busyId: string | null;
+  notificationBusyId: string | null;
   onCancel: (matchId: string) => void;
+  onCancelPublished: (matchId: string) => void;
+  onMarkNotificationRead: (notificationId: string) => void;
 }) {
-  if (!rows.length) {
-    return <p className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-white/45">Ты ещё не отправлял матчи на проверку.</p>;
-  }
   return (
-    <div className="space-y-3">
-      {rows.map((row) => (
-        <article key={row.id} className="rounded-2xl border border-white/10 bg-ink-900/70 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-bold text-white">{row.title}</h3>
-            <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">{statusText[row.status] ?? row.status}</span>
+    <div className="space-y-4">
+      {notifications.length > 0 && (
+        <section className="rounded-2xl border border-sky-300/20 bg-sky-300/[0.035] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-sky-100">Уведомления по матчам</h3>
+            <span className="text-xs text-white/40">{notifications.filter((item) => !item.read_at).length} новых</span>
           </div>
-          <p className="mt-2 text-xs text-white/50">{formatDate(row.starts_at)}</p>
-          {row.image_path && <MatchMediaImage path={row.image_path} alt={row.title} className="mt-3 aspect-[16/9] max-w-md rounded-xl bg-white/[0.03]" />}
-          {row.moderator_note && <p className="mt-3 text-sm text-white/65">Комментарий модератора: {row.moderator_note}</p>}
-          {row.status === 'pending' && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
-              <p className="text-xs text-white/40">Пока заявка не рассмотрена, её можно отозвать.</p>
-              <button
-                type="button"
-                disabled={Boolean(busyId)}
-                onClick={() => onCancel(row.id)}
-                className="rounded-full border border-rose-400/30 px-3.5 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40"
-              >
-                {busyId === row.id ? 'Отзываем…' : 'Отозвать заявку'}
-              </button>
+          <div className="mt-3 space-y-2">
+            {notifications.map((item) => (
+              <article key={item.notification_id} className="rounded-xl border border-white/10 bg-ink-950/60 p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-white">{item.match_title}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-white/65">{item.message}</p>
+                    <time className="mt-2 block text-[10px] text-white/35">
+                      {new Date(item.created_at).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })}
+                    </time>
+                  </div>
+                  {!item.read_at && (
+                    <button
+                      type="button"
+                      disabled={notificationBusyId === item.notification_id}
+                      onClick={() => onMarkNotificationRead(item.notification_id)}
+                      className="rounded-full border border-sky-300/25 px-3 py-1.5 text-[10px] font-semibold text-sky-100 disabled:opacity-40"
+                    >
+                      {notificationBusyId === item.notification_id ? 'Сохранение…' : 'Прочитано'}
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!rows.length ? (
+        <p className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-white/45">Ты ещё не отправлял матчи на проверку.</p>
+      ) : (
+        rows.map((row) => (
+          <article key={row.id} className="rounded-2xl border border-white/10 bg-ink-900/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-white">{row.title}</h3>
+              <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">{statusText[row.status] ?? row.status}</span>
             </div>
-          )}
-        </article>
-      ))}
+            <p className="mt-2 text-xs text-white/50">{formatDate(row.starts_at)}</p>
+            {row.image_path && <MatchMediaImage path={row.image_path} alt={row.title} className="mt-3 aspect-[16/9] max-w-md rounded-xl bg-white/[0.03]" />}
+            {row.moderator_note && <p className="mt-3 text-sm text-white/65">Комментарий модератора: {row.moderator_note}</p>}
+            {row.status === 'pending' && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+                <p className="text-xs text-white/40">Пока заявка не рассмотрена, её можно отозвать.</p>
+                <button
+                  type="button"
+                  disabled={Boolean(busyId)}
+                  onClick={() => onCancel(row.id)}
+                  className="rounded-full border border-rose-400/30 px-3.5 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40"
+                >
+                  {busyId === row.id ? 'Отзываем…' : 'Отозвать заявку'}
+                </button>
+              </div>
+            )}
+            {row.status === 'approved' && new Date(row.starts_at).getTime() > Date.now() && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+                <p className="text-xs text-white/40">Участники получат уведомление об отмене.</p>
+                <button
+                  type="button"
+                  disabled={Boolean(busyId)}
+                  onClick={() => onCancelPublished(row.id)}
+                  className="rounded-full border border-rose-400/30 px-3.5 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40"
+                >
+                  {busyId === row.id ? 'Отменяем…' : 'Отменить опубликованный матч'}
+                </button>
+              </div>
+            )}
+          </article>
+        ))
+      )}
     </div>
   );
 }
-
 export default function MatchesPage() {
   const { user } = useAuth();
   const [view, setView] = useState<View>('browse');
@@ -765,6 +820,8 @@ export default function MatchesPage() {
   const [search, setSearch] = useState('');
   const [matches, setMatches] = useState<PublicMatch[]>([]);
   const [mine, setMine] = useState<MatchSubmission[]>([]);
+  const [matchNotifications, setMatchNotifications] = useState<MatchNotification[]>([]);
+  const [notificationBusyId, setNotificationBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyMatch, setBusyMatch] = useState<string | null>(null);
   const [interestByMatchId, setInterestByMatchId] = useState<Record<string, MatchInterestSummary>>({});
@@ -812,8 +869,14 @@ export default function MatchesPage() {
           setInterestByMatchId(nextInterest);
         }
       } else if (view === 'mine') {
-        const rows = await listMyMatchSubmissions();
-        if (requestId === refreshRequestId.current) setMine(rows);
+        const [rows, notifications] = await Promise.all([
+          listMyMatchSubmissions(),
+          listMyMatchNotifications(),
+        ]);
+        if (requestId === refreshRequestId.current) {
+          setMine(rows);
+          setMatchNotifications(notifications);
+        }
       }
     } catch (cause) {
       if (requestId === refreshRequestId.current) {
@@ -948,6 +1011,45 @@ export default function MatchesPage() {
     }
   };
 
+  const cancelPublishedMatch = async (matchId: string) => {
+    if (busySubmissionId) return;
+    const reason = window.prompt('Кратко укажи причину отмены. Этот текст получат записанные участники.');
+    if (reason === null) return;
+    if (reason.trim().length < 5 || reason.trim().length > 300) {
+      setError('Причина отмены должна содержать от 5 до 300 символов.');
+      return;
+    }
+    if (!window.confirm('Отменить опубликованный матч? Все записи будут отменены, участники получат уведомление.')) return;
+    setBusySubmissionId(matchId);
+    setError(null);
+    setNotice(null);
+    try {
+      const notified = await cancelMyPublishedMatch(matchId, reason);
+      setNotice(`Матч отменён. Уведомления отправлены участникам: ${notified}.`);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось отменить опубликованный матч.');
+    } finally {
+      setBusySubmissionId(null);
+    }
+  };
+
+  const markNotificationRead = async (notificationId: string) => {
+    if (notificationBusyId) return;
+    setNotificationBusyId(notificationId);
+    setError(null);
+    try {
+      await markMyMatchNotificationRead(notificationId);
+      setMatchNotifications((current) => current.map((item) => item.notification_id === notificationId
+        ? { ...item, read_at: new Date().toISOString() }
+        : item));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось отметить уведомление прочитанным.');
+    } finally {
+      setNotificationBusyId(null);
+    }
+  };
+
   const updateCommentCount = useCallback((matchId: string, delta: number) => {
     setMatches((current) => current.map((match) => match.id === matchId
       ? { ...match, comment_count: Math.max(0, match.comment_count + delta) }
@@ -1067,7 +1169,15 @@ export default function MatchesPage() {
 
       {view === 'mine' && (
         <div className="mt-5">
-          {loading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div> : <MyMatches rows={mine} busyId={busySubmissionId} onCancel={withdrawPendingMatch} />}
+          {loading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div> : <MyMatches
+            rows={mine}
+            notifications={matchNotifications}
+            busyId={busySubmissionId}
+            notificationBusyId={notificationBusyId}
+            onCancel={withdrawPendingMatch}
+            onCancelPublished={cancelPublishedMatch}
+            onMarkNotificationRead={markNotificationRead}
+          />}
         </div>
       )}
     </section>
