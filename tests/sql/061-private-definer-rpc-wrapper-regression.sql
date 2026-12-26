@@ -4,11 +4,32 @@ BEGIN;
 
 DO $test$
 DECLARE
-  v_actor uuid := '00000000-0000-4000-8000-000000000099'::uuid;
+  v_actor uuid := gen_random_uuid();
   v_count int;
   v_cards jsonb;
   v_failed boolean;
 BEGIN
+  -- Create a disposable Auth identity so active-session RPC guards can be
+  -- exercised with this synthetic SQL JWT. The surrounding transaction rolls
+  -- the fixture back after the regression completes.
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES (
+    v_actor,
+    'authenticated',
+    'authenticated',
+    'rpc-wrapper-' || v_actor::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'rpc_wrapper_' || substr(v_actor::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(),
+    now()
+  );
+
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     JOIN pg_namespace n ON n.oid=p.pronamespace
