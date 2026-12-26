@@ -15,7 +15,7 @@ const moderation = await readFile(
   'utf8',
 );
 const migration = await readFile(
-  new URL('../supabase/migrations/20261226203000_match_reporting_and_published_cancellation.sql', import.meta.url),
+  new URL('../supabase/migrations/20261226203613_match_reporting_and_published_cancellation.sql', import.meta.url),
   'utf8',
 );
 
