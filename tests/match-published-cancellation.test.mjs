@@ -51,7 +51,8 @@ test('match notifications are private and each user can only list or mark their 
   assert.match(migration, /WHERE id = p_notification_id\s+AND user_id = me/);
   assert.match(page, /Уведомления по матчам/);
   assert.match(page, /onMarkNotificationRead=\{markNotificationRead\}/);
-  assert.match(page, /Отменён организатором или модератором/);
+  assert.match(migration, /Матч отменён организатором или модератором/);
+  assert.match(page, /item\\.message/);
 });
 
 test('cancel reasons are mandatory and validated on the server', () => {
@@ -61,5 +62,5 @@ test('cancel reasons are mandatory and validated on the server', () => {
   const body = migration.slice(start, end);
   assert.match(body, /char_length\(COALESCE\(v_reason, ''\)\) NOT BETWEEN 5 AND 300/);
   assert.match(body, /https\?:/);
-  assert.match(body, /interval/);
+  assert.match(body, /v_starts_at <= now\\(\\)/);
 });
