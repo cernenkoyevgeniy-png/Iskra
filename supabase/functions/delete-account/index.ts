@@ -2,13 +2,12 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { isAllowedOrigin, parseAllowedOrigins } from "./origin-allowlist.mjs";
 
+// Origins are environment-specific. Never bake ephemeral Preview hosts into
+// the function: configure exact canonical origins in APP_ALLOWED_ORIGINS.
+// An unset value intentionally blocks browser-origin requests (fail closed).
 const allowedOrigins = parseAllowedOrigins(
   Deno.env.get("APP_ALLOWED_ORIGINS") ?? "",
-  [
-    "https://iskra-audit-preview.vercel.app",
-    "https://iskra-audit-preview-git-iskra-visual-polish-2026-12-24-iskra15.vercel.app",
-    "https://iskra-audit-preview-git-iskra-local-supabase-ci-f47f60-iskra15.vercel.app",
-  ],
+  [],
 );
 
 function corsHeadersFor(origin: string | null): HeadersInit {
