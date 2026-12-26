@@ -180,6 +180,16 @@ export async function listMyMatchNotifications(): Promise<MatchNotification[]> {
   return (data ?? []) as MatchNotification[];
 }
 
+export async function countMyUnreadMatchNotifications(): Promise<number> {
+  const { data, error } = await supabase.rpc('count_my_unread_match_notifications');
+  if (error) throw normalizeSportsBackendError(error);
+  const count = Number(data);
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new Error('Сервер вернул некорректное количество непрочитанных уведомлений.');
+  }
+  return count;
+}
+
 export async function markMyMatchNotificationRead(notificationId: string): Promise<void> {
   const { error } = await supabase.rpc('mark_my_match_notification_read', {
     p_notification_id: notificationId,

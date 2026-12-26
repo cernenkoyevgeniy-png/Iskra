@@ -3,7 +3,7 @@ import { AuthProvider } from '@/lib/auth';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { supabase } from '@/lib/supabase';
 import { getUnreadTotal } from '@/lib/messages';
-import { listMyMatchNotifications } from '@/lib/matches';
+import { countMyUnreadMatchNotifications } from '@/lib/matches';
 import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
@@ -107,10 +107,8 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       if (inFlight) return;
       inFlight = true;
       try {
-        const notifications = await listMyMatchNotifications();
-        if (active) {
-          setUnreadMatchNotificationsCount(notifications.filter((item) => !item.read_at).length);
-        }
+        const count = await countMyUnreadMatchNotifications();
+        if (active) setUnreadMatchNotificationsCount(count);
       } catch (error) {
         console.warn('Could not refresh the unread match notification counter', error);
       } finally {
