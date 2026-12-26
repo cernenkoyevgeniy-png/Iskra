@@ -6,18 +6,27 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const supabaseConfigured = Boolean(url && anonKey);
 
 if (!supabaseConfigured) {
-  // Не падаем при сборке; ошибка проявится в рантайме, если env отсутствуют.
   console.warn('Supabase env vars are missing');
 }
 
+// A missing Preview configuration must never silently send Auth requests to
+// localhost or another guessed host. The disabled fetch is also a final
+// safeguard if a future component accidentally invokes the client.
+const unavailableFetch: typeof fetch = async () => {
+  throw new Error('Supabase is not configured for this deployment.');
+};
+
 export const supabase = createClient(
-  url ?? 'http://localhost',
-  anonKey ?? 'placeholder-anon-key',
+  url ?? 'https://supabase-not-configured.invalid',
+  anonKey ?? 'supabase-not-configured',
   {
     auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
+      persistSession: supabaseConfigured,
+      autoRefreshToken: supabaseConfigured,
+      detectSessionInUrl: supabaseConfigured,
+    },
+    global: {
+      fetch: supabaseConfigured ? fetch.bind(globalThis) : unavailableFetch,
     },
   },
 );
