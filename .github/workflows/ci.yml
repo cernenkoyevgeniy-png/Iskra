@@ -81,6 +81,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install Node dependencies for local client integration
+        run: npm ci
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v3
         with:
