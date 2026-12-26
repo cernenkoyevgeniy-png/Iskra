@@ -86,7 +86,7 @@ jobs:
         with:
           version: v2.stable
       - name: Start an isolated local Supabase stack
-        run: supabase start --eager --exclude studio,functions,mail,analytics,pooler
+        run: supabase start --exclude studio,postgres-meta,edge-runtime,mailpit,logflare,vector,supavisor
       - name: Apply the complete migration chain from an empty local database
         run: supabase db reset
       - name: Install PostgreSQL client
@@ -96,7 +96,7 @@ jobs:
       - name: Run every SQL regression suite against the local database
         shell: bash
         run: |
-          supabase status --env --output-format text > "$RUNNER_TEMP/iskra-supabase.env"
+          supabase status --output env > "$RUNNER_TEMP/iskra-supabase.env"
           set -a
           source "$RUNNER_TEMP/iskra-supabase.env"
           set +a
