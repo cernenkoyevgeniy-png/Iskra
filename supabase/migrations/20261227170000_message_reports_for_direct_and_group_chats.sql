@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS public.message_reports (
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT message_reports_conversation_shape CHECK (
     (message_type = 'direct' AND group_id IS NULL)
-    OR (message_type = 'group' AND group_id IS NOT NULL)
+    OR message_type = 'group'
   ),
   CONSTRAINT message_reports_reporter_message_unique
     UNIQUE (reporter_id, message_type, message_id)
