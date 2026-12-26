@@ -5,6 +5,7 @@ import { isAllowedOrigin, parseAllowedOrigins } from '../supabase/functions/dele
 const defaults = [
   'https://iskra-audit-preview.vercel.app',
   'https://iskra-audit-preview-git-iskra-visual-polish-2026-12-24-iskra15.vercel.app',
+  'https://iskra-audit-preview-git-iskra-local-supabase-ci-f47f60-iskra15.vercel.app',
 ];
 
 test('only the exact configured app origin is allowed by default', () => {
@@ -12,6 +13,7 @@ test('only the exact configured app origin is allowed by default', () => {
 
   assert.equal(isAllowedOrigin('https://iskra-audit-preview.vercel.app', allowed), true);
   assert.equal(isAllowedOrigin('https://iskra-audit-preview-git-iskra-visual-polish-2026-12-24-iskra15.vercel.app', allowed), true);
+  assert.equal(isAllowedOrigin('https://iskra-audit-preview-git-iskra-local-supabase-ci-f47f60-iskra15.vercel.app', allowed), true);
   assert.equal(isAllowedOrigin('https://iskra-audit-preview-git-feature-iskra15.vercel.app', allowed), false);
   assert.equal(isAllowedOrigin('https://iskra-audit-preview-git-main-iskra15.vercel.app', allowed), false);
   assert.equal(isAllowedOrigin('https://another-site.example', allowed), false);
