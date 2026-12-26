@@ -73,8 +73,54 @@ jobs:
       - name: Production build
         run: npm run build
 
-  staging-integration:
+
+  local-database:
     needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Start an isolated local Supabase stack
+        run: supabase start --eager --exclude studio,functions,mail,analytics,pooler
+      - name: Apply the complete migration chain from an empty local database
+        run: supabase db reset
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends postgresql-client
+      - name: Run every SQL regression suite against the local database
+        shell: bash
+        run: |
+          supabase status --env --output-format text > "$RUNNER_TEMP/iskra-supabase.env"
+          set -a
+          source "$RUNNER_TEMP/iskra-supabase.env"
+          set +a
+          if [[ -z "${DB_URL:-}" ]]; then
+            echo "Supabase CLI did not expose a local DB_URL."
+            exit 1
+          fi
+          shopt -s nullglob
+          sql_tests=(tests/sql/*.sql)
+          if (( ${#sql_tests[@]} == 0 )); then
+            echo "No SQL regression suites were found."
+            exit 1
+          fi
+          for test_file in "${sql_tests[@]}"; do
+            echo "::group::${test_file}"
+            psql "$DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file "$test_file"
+            echo "::endgroup::"
+          done
+      - name: Stop the local Supabase stack
+        if: always()
+        run: supabase stop || true
+
+  staging-integration:
+    needs: [verify, local-database]
     if: ${{ vars.ISKRA_RUN_INTEGRATION_TESTS == 'true' }}
     runs-on: ubuntu-latest
     steps:
