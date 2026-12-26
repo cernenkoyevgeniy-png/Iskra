@@ -10,7 +10,7 @@ Production, `main` и production-БД не изменялись.
 |---:|---|---|---|
 | 1 | Возрастная и guardian-модель | BLOCKER — внешний | Нет утверждённой возрастной политики, процедуры проверки представителя и юридического заключения. Публичная регистрация остаётся закрытой. Не придумывать возрастные пороги до решения оператора и юриста. |
 | 2 | Подтверждённая взрослая команда безопасности | BLOCKER — внешний | В базе нет назначенного и проверенного ответственного взрослого оператора; публикация матчей закрыта. Нужны реальные назначенные взрослые, график дежурств и эскалация. |
-| 3 | Блокировка/бан аккаунтов из приложения | PARTIAL / NEEDS IMPLEMENTATION | Пользовательская блокировка и просмотр/снятие блокировок существуют. Полный модераторский ban/suspension аккаунта с серверным запретом сессий, уведомлением и апелляцией не подтверждён. |
+| 3 | Блокировка/бан аккаунтов из приложения | IMPLEMENTED IN BRANCH — E2E REQUIRED | Добавлены временное ограничение/постоянная блокировка, общий серверный active-account guard, закрытый журнал и экран ограниченного аккаунта. Нужны независимые operator/reviewer fixtures и hosted two-account E2E; existing JWT остаётся stateless до expiry, но операции с данными блокируются RLS/RPC guard. |
 | 4 | Жалоба на конкретное DM/group-сообщение | IMPLEMENTED IN BRANCH — VERIFY | Есть UI диалога жалобы, RPC `create_message_report`, защищённая таблица снимков сообщений и очередь модерации для direct/group. Миграция `20261227170000_message_reports_for_direct_and_group_chats.sql`; требуется успешный прогон актуальной цепочки и проверка в двух аккаунтах. |
 | 5 | Юридические документы не утверждены | BLOCKER — внешний | Политика, согласие и правила остаются проектами с незаполненными реквизитами. Нужны оператор, сроки хранения, правовые основания и письменное утверждение юриста. |
 | 6 | Production-инфраструктура | BLOCKER — внешний | Текущая ветка/Preview не равны production. Нужны отдельная production-конфигурация, секреты, резервное копирование, мониторинг, восстановление и go-live approval. |
@@ -22,13 +22,13 @@ Production, `main` и production-БД не изменялись.
 | 12 | CORS удаления аккаунта | IMPLEMENTED IN BRANCH — TESTED | Удалены жёстко заданные краткоживущие Preview origins; используется точный `APP_ALLOWED_ORIGINS`, пустая конфигурация закрывает browser-origin запросы. Есть регрессионные тесты allowlist. |
 | 13 | Атомарность Storage/Auth удаления | PARTIAL / NEEDS E2E | Функция удаляет пользовательские файлы до удаления Auth и останавливается при ошибках Storage; сохраняет доказательства модерации. Это fail-closed последовательность, но не одна транзакция между Storage и Auth. Нужен disposable-account E2E и проверка восстановления после частичного сбоя. |
 | 14 | Удалённые двухаккаунтные browser-тесты | PARTIAL | Локальный disposable two-account integration включён в CI и проходил ранее. Hosted Preview/staging browser acceptance двумя независимыми аккаунтами остаётся не выполнен. |
-| 15 | Апелляции | NOT IMPLEMENTED / BLOCKER | Полноценная система подачи, независимого рассмотрения, сроков ответа и журнала апелляций не подтверждена. Нужны политика и отдельная реализация. |
-| 16 | Внешние экстренные уведомления модерации | NOT IMPLEMENTED / BLOCKER | Есть in-app счётчики/очереди, но нет внешнего on-call уведомления и подтверждения доставки P0/P1. Нужны ответственные получатели и утверждённый канал. |
+| 15 | Апелляции | IMPLEMENTED IN BRANCH — REVIEWER SETUP REQUIRED | Добавлены однократная подача апелляции, очередь и аудит. Решение принимает только отдельно назначенный взрослый reviewer из закрытого allow-list, который не принимал исходное решение. Allow-list по умолчанию пуст, поэтому апелляции нельзя завершать до назначения второго взрослого. |
+| 16 | Внешние экстренные уведомления модерации | IMPLEMENTED IN BRANCH — NOT CONFIGURED | Добавлены metadata-only outbox и Edge Function с service-role guard, HMAC и retry. Webhook endpoint, secret, schedule, тестовый получатель и реальный on-call не настроены; фактическая доставка не подтверждена. |
 | 17 | Частые polling-запросы | IMPROVED IN BRANCH — VERIFY | Realtime используется как основной путь; резервный polling чатов выполняется раз в 30 секунд только при проблемах канала и для видимой страницы. Глобальные счётчики также обновляются периодически; после нагрузки требуется проверить частоту и масштабирование. |
 | 18 | Ошибки unread counter показываются как ноль | IMPLEMENTED IN BRANCH — TESTED | Ошибка счётчика пробрасывается, UI сохраняет последнее значение/неизвестное состояние вместо ложного нуля; есть тест на обработку ошибки. |
 | 19 | Перегруженная мобильная навигация | IMPLEMENTED IN BRANCH — TESTED | Основная мобильная панель сокращена до пяти направлений; вторичные разделы перенесены в доступное меню «Ещё» с управлением фокусом и badge. |
-| 20 | Централизованный мониторинг ошибок | NOT IMPLEMENTED | Error boundary показывает ошибку и пишет в console; централизованный сбор, корреляция, retention, alerting и redaction не подтверждены. Нужен выбранный оператором мониторинг и privacy review. |
-| 21 | Автоматическая проверка контента в чатах | NOT IMPLEMENTED | Для DM/group есть пользовательские жалобы и ручная модерация. Автоматическая классификация/очередь риска, rate-limits и человеческая проверка до мер воздействия не реализованы/не подтверждены. |
+| 20 | Централизованный мониторинг ошибок | PARTIAL — FIRST-PARTY SUMMARY IMPLEMENTED | Добавлена privacy-minimized first-party телеметрия имени класса ошибки/категории/компонента с лимитом 20 событий на пользователя в час и закрытой агрегированной сводкой. Нет внешнего APM, алертинга, distributed tracing и утверждённого retention. |
+| 21 | Автоматическая проверка контента в чатах | PARTIAL — RULE-BASED TRIAGE IMPLEMENTED | Добавлены триггеры на DM/group и правила для ограниченного набора сигналов. Сигнал не копирует исходный текст в флаг, не удаляет сообщение и не блокирует аккаунт; каждое решение принимает человек. Классификатор не AI, имеет false positives/negatives и требует тестов на реальных безопасных сценариях. |
 | 22 | Самостоятельный экспорт данных | IMPLEMENTED IN BRANCH — VERIFY | В профиле есть JSON-экспорт собственных данных через RLS-scoped запросы с пагинацией. Нужен тест полноты/границ экспорта на disposable-account и сверка категорий с утверждённой политикой. |
 | 23 | Устаревшие документы/workflow | PARTIAL | Добавлены актуальные release-readiness и CI/SQL security проверки, но старые аудиты и workflow-файлы ещё требуют маркировки архивными/актуализации. |
 | 24 | Google Fonts не отражены в политике | CODE FIX PRESENT / DOC UPDATED | В текущем `index.html` нет ссылок на `fonts.googleapis.com` и `fonts.gstatic.com`; используется системный CSS font stack. Черновик политики приведён в соответствие и требует повторной проверки production-сборки. |
@@ -47,3 +47,18 @@ Production, `main` и production-БД не изменялись.
 - Не включать публичную регистрацию и публикацию офлайн-матчей.
 - Не повышать тарифы и не подключать платные сервисы без отдельного согласия.
 - Не считать наличие UI/SQL миграции доказательством работы функции на hosted backend.
+
+
+## Дополнение 27 декабря 2026 — новая safety-итерация
+
+В текущую ветку добавлены отдельная миграция `20261227190000_account_enforcement_appeals_chat_safety_alerts.sql`, клиентские экраны и Edge Function.
+
+- Account enforcement now blocks protected app access through the shared active-account guard; the restricted user can still view their own restriction and submit one appeal.
+- Appeals require a separately appointed adult reviewer; the allow-list is intentionally empty until a database owner verifies and appoints an independent adult.
+- New DM/group messages receive limited rules-based safety triage; flags are reviewed by an adult and never automatically create a sanction.
+- High-priority flags create an internal outbox row. A signed metadata-only Edge Function is present, but webhook secrets, cron schedule and real delivery have not been configured.
+- First-party client error summaries store only category, sanitized error class and fixed source. They do not store exception text, stack traces, URLs, request bodies, tokens or user-agent.
+
+### Verification status
+
+This branch update is not yet locally CI-verified or hosted-acceptance verified. The SQL migration, SQL regression suite, unit tests, TypeScript, lint and production build must all pass before this branch is considered engineering-ready. Do not apply this migration to production.
