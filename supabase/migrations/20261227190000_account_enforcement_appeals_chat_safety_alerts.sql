@@ -226,7 +226,8 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION private.is_current_user_active() FROM PUBLIC, anon;
-GRANT USAGE ON SCHEMA private TO authenticated;\nGRANT EXECUTE ON FUNCTION private.is_current_user_active() TO authenticated;
+GRANT USAGE ON SCHEMA private TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_current_user_active() TO authenticated;
 
 CREATE OR REPLACE FUNCTION private.is_verified_safety_operator()
 RETURNS boolean
