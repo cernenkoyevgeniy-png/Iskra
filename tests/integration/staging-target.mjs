@@ -29,3 +29,28 @@ export function isAllowedStagingSupabaseTarget(urlValue, projectRef) {
     parsed.hash === ''
   );
 }
+
+/**
+ * The local integration runner may only use the default loopback Supabase API.
+ * A cloud project, custom host, alternate port or URL with extra components
+ * must never be treated as a disposable local environment.
+ */
+export function isAllowedLocalSupabaseTarget(urlValue) {
+  let parsed;
+  try {
+    parsed = new URL(urlValue);
+  } catch {
+    return false;
+  }
+
+  return (
+    parsed.protocol === 'http:' &&
+    (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost') &&
+    parsed.port === '54321' &&
+    parsed.username === '' &&
+    parsed.password === '' &&
+    parsed.pathname === '/' &&
+    parsed.search === '' &&
+    parsed.hash === ''
+  );
+}
