@@ -201,7 +201,7 @@ function Gate() {
       .catch(() => { if (active) setRestriction(null); })
       .finally(() => { if (active) setRestrictionChecking(false); });
     return () => { active = false; };
-  }, [session?.user.id, profile, loading]);
+  }, [session, profile, loading]);
 
   if (loading) {
     return (
