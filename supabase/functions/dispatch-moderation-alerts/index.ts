@@ -1,4 +1,5 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 type AlertRow = {
   alert_id: string;
@@ -63,7 +64,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return new Response("Unauthorized", { status: 401 });
   }
 
-  if (!supabaseUrl || !webhookUrl || !webhookSecret || !isSafeWebhookUrl(webhookUrl)) {
+  if (!supabaseUrl || !webhookUrl || webhookSecret.length < 32 || !isSafeWebhookUrl(webhookUrl)) {
     return Response.json(
       { error: "Alert delivery is not configured. No alert was dispatched." },
       { status: 503 },
