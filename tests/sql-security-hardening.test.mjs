@@ -4,7 +4,7 @@ import { readdir, readFile } from 'node:fs/promises';
 
 const migrationRoot = new URL('../supabase/migrations/', import.meta.url);
 const migrationFiles = (await readdir(migrationRoot))
-  .filter((name) => /^20261224\d+.*\.sql$/.test(name))
+  .filter((name) => /^202612(?:24|26)\d+.*\.sql$/.test(name))
   .sort();
 const migrations = await Promise.all(migrationFiles.map(async (name) => ({
   name,
