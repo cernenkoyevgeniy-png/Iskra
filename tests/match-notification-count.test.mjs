@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 const service = await readFile(new URL('../src/lib/matches.ts', import.meta.url), 'utf8');
 const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const migration = await readFile(
-  new URL('../supabase/migrations/20261227090000_notification_unread_count_and_match_fk_indexes.sql', import.meta.url),
+  new URL('../supabase/migrations/20261226211929_notification_unread_count_and_match_fk_indexes.sql', import.meta.url),
   'utf8',
 );
 const sqlRegression = await readFile(

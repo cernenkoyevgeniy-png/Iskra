@@ -64,7 +64,7 @@ const laterReleaseMigrations = [
   '20261226201555_match_votes_and_submission_withdrawal.sql',
   '20261226202000_my_registered_matches_and_organizer_votes.sql',
   '20261226203613_match_reporting_and_published_cancellation.sql',
-  '20261227090000_notification_unread_count_and_match_fk_indexes.sql',
+  '20261226211929_notification_unread_count_and_match_fk_indexes.sql',
 ];
 
 test('the release branch includes all later security and Iskra Sport migrations', () => {
