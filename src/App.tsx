@@ -3,6 +3,7 @@ import { AuthProvider } from '@/lib/auth';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { supabase } from '@/lib/supabase';
 import { getUnreadTotal } from '@/lib/messages';
+import { listMyMatchNotifications } from '@/lib/matches';
 import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
@@ -28,6 +29,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState(0);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
   // A lightweight in-app reminder for signed-in moderators. This is not a
@@ -93,6 +95,37 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
     };
   }, [user?.id]);
 
+  useEffect(() => {
+    if (!user?.id) {
+      setUnreadMatchNotificationsCount(0);
+      return;
+    }
+
+    let active = true;
+    let inFlight = false;
+    const refreshMatchNotificationCount = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const notifications = await listMyMatchNotifications();
+        if (active) {
+          setUnreadMatchNotificationsCount(notifications.filter((item) => !item.read_at).length);
+        }
+      } catch (error) {
+        console.warn('Could not refresh the unread match notification counter', error);
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void refreshMatchNotificationCount();
+    const timer = window.setInterval(() => { void refreshMatchNotificationCount(); }, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [user?.id]);
+
   const navigateTo = (nextTab: Tab) => {
     setTab(nextTab);
     if (nextTab !== 'people') setPeopleInitialSport(null);
@@ -115,7 +148,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
-      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} />
+      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} unreadMatchNotificationsCount={unreadMatchNotificationsCount} />
       <main className="app-shell-main">
         <Suspense fallback={
           <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
