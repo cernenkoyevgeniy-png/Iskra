@@ -92,6 +92,32 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
+      - name: Select a free local database port
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import net from 'node:net';
+
+          const server = net.createServer();
+          server.listen(0, '0.0.0.0', () => {
+            const address = server.address();
+            if (!address || typeof address === 'string') {
+              console.error('Could not allocate a local Postgres port.');
+              process.exit(1);
+            }
+
+            const port = address.port;
+            server.close((error) => {
+              if (error) {
+                console.error('Could not release the reserved local Postgres port.');
+                process.exit(1);
+              }
+              fs.appendFileSync(process.env.GITHUB_ENV, `SUPABASE_DB_PORT=${port}\\n`);
+              console.log(`Selected a free local Postgres port: ${port}`);
+            });
+          });
+          NODE
       - name: Start an isolated local Supabase stack
         run: supabase start --exclude studio,postgres-meta,edge-runtime,mailpit,logflare,vector,supavisor
       - name: Apply the complete migration chain from an empty local database
