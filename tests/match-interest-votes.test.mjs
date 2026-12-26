@@ -18,7 +18,7 @@ const migration = await readFile(
 test('match interest votes are loaded in one bounded batch for visible cards', () => {
   assert.match(service, /export async function listMatchInterestVotes\(matchIds: string\[\]\)/);
   assert.match(service, /supabase\.rpc\('list_match_interest_votes'/);
-  assert.match(service, /p_match_ids: matchIds/);
+  assert.match(service, /p_match_ids: Array\.from\(new Set\(matchIds\)\)/);
   assert.match(page, /await listMatchInterestVotes\(rows\.map\(\(match\) => match\.id\)\)/);
   assert.match(page, /interestByMatchId/);
 });
