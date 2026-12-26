@@ -43,7 +43,7 @@ BEGIN
      OR position('e.event_type = ''match''' IN v_definition) = 0
      OR position('e.status = ''approved''' IN v_definition) = 0
      OR position('public.blocks' IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'List must be restricted to the current user's own upcoming approved matches and respect the safety gate/blocks';
+    RAISE EXCEPTION 'List must be restricted to registrations owned by the active user and respect the safety gate/blocks';
   END IF;
 
   v_result := lower(pg_get_function_result(v_public));
