@@ -1,6 +1,30 @@
 -- Verify that only moderator sessions can retrieve the aggregate report count.
 BEGIN;
 
+-- This test exercises the active-account guard as well as moderator app_metadata.
+-- Create the fixed synthetic identity referenced below; the transaction rolls it back.
+DO $fixture$
+BEGIN
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES (
+    '00000000-0000-4000-8000-000000000099'::uuid,
+    'authenticated',
+    'authenticated',
+    'moderator-count-fixture@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'moderator_count_fixture',
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(),
+    now()
+  );
+END;
+$fixture$;
+
 DO $test$
 DECLARE
   v_private oid := to_regprocedure('private.iskra_rpc_count_new_reports()');
