@@ -1,63 +1,86 @@
 # ISKRA SPORT — release readiness snapshot
+
 **Date:** 26 December 2026  
 **Repository:** `cernenkoyevgeniy-png/Iskra`  
 **Working branch:** `iskra/local-supabase-ci-2026-12-26`  
-**Pull request:** [#11 — Add local Supabase migration and SQL regression CI](https://github.com/cernenkoyevgeniy-png/Iskra/pull/11)  
+**Pull request:** [#11 — Iskra Sport release hardening](https://github.com/cernenkoyevgeniy-png/Iskra/pull/11)  
+**Verified commit:** `8b0d5f4b9d3df2fc2e4036e407efcf375e4ccf34`  
 **Release decision:** **NO-GO for public users. Preview / engineering QA only.**
 
-This is a current evidence snapshot, not a legal opinion, certification, or claim that all user journeys have passed.
+This is an evidence-based technical snapshot, not legal advice, certification, or proof that all real-user journeys have passed.
 
 ## Verified technical work
 
-- CI run [#51968221087](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/51968221087) passed on commit `02f68a3e70687137037dda9d92dec3dee88381b2`.
-- `verify` passed: unit tests, TypeScript, lint with zero warnings, dependency advisory inventory, production dependency audit, and production build.
-- `local-database` passed: a fresh local Supabase stack was started; all repository migrations were applied from an empty database; every `tests/sql/*.sql` regression suite passed; the two-account client-session API smoke test passed.
-- The two-account smoke test exercised group membership/invitations, group messages, DMs/read receipts, message immutability, blocking and conversation filtering. Temporary Auth accounts were deleted by the test cleanup.
-- The remote `staging-integration` job was **skipped**. It is not covered by the local smoke test.
-- The repository contains **97 migration files**. The currently connected Supabase project has **58 migrations recorded**. The local CI reset proves the repository's full migration chain works locally; it does not prove that the connected cloud database has the same schema.
-- The connected Supabase project is `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `eu-west-1` (Ireland). No cloud migrations were applied as part of this readiness pass.
-- The `delete-account` Edge Function is active (version 7) with JWT verification enabled. This does not substitute for the still-required disposable-account end-to-end deletion test.
-- Supabase checks currently report no critical finding. They report the leaked-password protection warning, three informational deny-by-default private-table findings, and eight unused-index suggestions. The unused indexes have not been removed without workload evidence.
-- Vercel deployment for commit `02f68a3e70687137037dda9d92dec3dee88381b2` reached `READY`. It is a Preview deployment, not Production, and Vercel SSO protection is enabled.
-- Vercel has no Supabase environment variables scoped to the current working branch. Existing keys found in the project are tied to other historical branches; they were not copied. This branch must be connected only to a separately prepared staging database whose schema matches the code.
-- The Auth provider now fails closed when Supabase environment variables are missing: it does not initialize a session against a guessed localhost host or placeholder key. This change is on the working branch and requires a fresh CI run before it can be considered verified.
+- CI run [#853](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52005890832) passed on the verified commit above.
+- The `verify` job passed: unit tests, TypeScript, lint with zero warnings, dependency advisory inventory, production dependency audit, and production build.
+- The `local-database` job passed: a fresh local Supabase stack was started; all repository migrations were applied from an empty database; every SQL regression suite passed; and the local integration cleanup completed.
+- The optional remote `staging-integration` job was **skipped** because a separate staging project and disposable two-account credentials are not configured. This CI run is not evidence of hosted two-account/browser acceptance.
+- The repository contains **103 SQL migration files**. The connected Supabase project records **103 applied migrations**, with latest version `20261226203613`. The branch migration filename matches the hosted version. This is a checked schema/migration alignment, not a reason to run unreviewed migrations against another project.
+- The connected Supabase project is `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `eu-west-1` (Ireland). Treat it as the connected test project, not as an approved Production database.
+- The `delete-account` Edge Function is active at **version 8** with `verify_jwt=true`. It cleans user-owned `avatars` and `match-media` objects and preserves images retained for active reports or pending adult moderation cleanup. A disposable-account end-to-end deletion test is still required.
+- Supabase Security Advisor reports the warning **Leaked Password Protection Disabled**. No plan upgrade or paid service was initiated.
+- Vercel Preview for commit `8b0d5f4b9d3df2fc2e4036e407efcf375e4ccf34` reached **READY**. Preview URL: [iskra-audit-preview-9n2o64a9q-iskra15.vercel.app](https://iskra-audit-preview-9n2o64a9q-iskra15.vercel.app/). It is a Preview deployment, not Production, and SSO protection is enabled.
+- Branch-specific Preview values `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured for `iskra/local-supabase-ci-2026-12-26` only. They are not added to Production. They point to the connected test project noted above; they do not represent a separately provisioned staging database.
+- The Preview HTML and the lazy-loaded match and moderation JavaScript bundles were fetched successfully. Static bundle checks confirmed the match-report form, organizer-cancellation control, match-notification UI, moderation report queue and unpublish control are present. This is deployment verification, not full interactive/browser acceptance.
+
+## Iskra Sport functions added in this release
+
+| Function | Current implementation | Important boundary |
+|---|---|---|
+| Report a match listing | Reason categories, optional details, duplicate protection, a 10-report rolling 24-hour limit, self-report/block checks | A user cannot report their own match; report records are not directly readable by browser roles. |
+| Match-report review | Separate queue, status changes, moderator notes and audit log | Queue and decisions require the designated verified adult operator. |
+| Remove a reported match | Operator can resolve a report and remove the listing from public results | Uses the same server-side cancellation/notification path; the publication safety gate remains closed for new listings. |
+| Organizer cancellation | Owner can cancel their own upcoming approved match with a required reason | The server checks ownership, status and start time; one user cannot cancel someone else's match. |
+| Participant notices | A cancellation writes private in-app notices and cancels all current registrations in the same transaction | Each user can list or mark read only their own notices. |
+| Unread notice counter | Accessible badge on desktop and mobile Matches navigation | Counter refreshes for the signed-in user; it is not an external emergency alert. |
+| Account deletion media cleanup | Deletes user-owned media while retaining moderation evidence and pending rejected-image cleanup | Storage cleanup errors fail closed and prevent premature Auth deletion. |
+
+## Hosted database and access checks
+
+- The new `match_reports`, `match_report_logs` and `match_notifications` tables have RLS enabled, with direct browser-role table privileges revoked.
+- The organizer cancellation and match-report submission RPCs are executable by `authenticated`, not `anon`.
+- Users cannot directly select report, audit or notification tables. User notifications are returned through a scoped RPC filtered by `auth.uid()`.
+- Match-report queue/review functions independently require the designated moderator, verified adult operator identity.
+- The account-deletion evidence-path helper is a `SECURITY DEFINER` function with an empty `search_path`; execution is granted only to `service_role`.
+- Event safety configuration remains closed: no operator assigned, `operator_verified=false`, `publishing_enabled=false`, and zero approved public matches/events.
+- PostgREST's actual **Exposed Schemas** allow-list has not been independently confirmed in the Supabase Dashboard. Do not claim that `private` is absent from the exposed-schema list until that dashboard setting and negative REST tests are recorded.
 
 ## Functional release blockers
 
 | Area | Evidence / current state | Required closure evidence |
 |---|---|---|
 | New user registration | The current Auth screen explicitly says registration is temporarily closed. | Approved operator/legal/age model, final consent texts, a controlled signup flow, and real disposable-account signup test. |
-| Email delivery | Resend currently returns no registered sender domains. Password recovery and OTP delivery have not been proven. | An operator-owned sender domain, DNS verification, SMTP configuration, and successful signup/resend/password-recovery delivery tests. |
-| Cloud schema parity | 58 migrations recorded in the connected project vs 97 migration files in the repository. | A dedicated staging environment with a reconciled migration history and successful remote reset/integration checks. Do not blindly apply the missing migrations to the current connected project. |
+| Email delivery | Resend has no verified sender domain configured; password recovery and OTP delivery have not been proven. | An operator-owned sender domain, DNS verification, SMTP configuration, and successful signup/resend/password-recovery delivery tests. |
+| Hosted account acceptance | CI's remote `staging-integration` job was skipped; no hosted two-account/browser acceptance has been run for this release. | A separate staging project, two disposable accounts, branch-scoped staging secrets, and recorded two-account API/browser results. Do not use personal accounts. |
 | PostgREST schema exposure | The actual Exposed Schemas allow-list has not been verified through the Supabase Dashboard. | Confirm `private` is absent from Data API → Exposed Schemas, then run authenticated and anonymous REST negative-access tests. |
-| Account deletion | Edge Function is active with JWT verification. | Disposable-account E2E covering re-authentication, exact confirmation, avatar/object cleanup, session invalidation, cascades, retries, and moderation-evidence retention policy. |
-| Browser acceptance | Visual browser QA and full user journeys have not been completed. The Preview is protected by SSO; the connected browser-QA service did not start. | Signed-out landing/auth review plus two-account UI acceptance against a dedicated staging Preview. Record browser, viewport, build commit, and outcomes. |
-| Moderator operations | An in-app moderator counter is not a staffed duty rota. | Named and trained adult operators, at least two trained moderators plus a safeguarding lead, coverage hours, P0/P1 escalation, appeals, conflict-of-interest rules, and audit review. |
-| In-person sports events | Server-side event publication safety gate is designed closed by default. | Verify an adult operator outside the app, formally assign the trusted role, verify venues/supervision, and only then have the database owner deliberately enable publication. Keep the gate closed meanwhile. |
+| Account deletion | Edge Function v8 is active with JWT verification and evidence-preserving media cleanup. | Disposable-account E2E covering re-authentication, exact confirmation, avatar/match-media cleanup, session invalidation, cascades, retries, and retained moderation evidence. |
+| Moderator operations | An in-app moderator counter and queue are not a staffed duty rota. | Named and trained adult operators, at least two trained moderators plus a safeguarding lead, coverage hours, P0/P1 escalation, appeals, conflict-of-interest rules, and audit review. |
+| In-person sports events | Server-side event publication safety gate is closed by default. | Verify an adult operator outside the app, formally assign the trusted role, verify venues/supervision, and only then have the database owner deliberately enable publication. Keep the gate closed meanwhile. |
 | Privacy and retention | Privacy, personal-data consent, and retention documents remain drafts/placeholders. | Operator details, purposes/legal grounds, processors, regions, contacts, retention/deletion schedule, final approved documents, and a process for data-subject requests. |
 | Data region / messaging obligations | The connected project is in Ireland, while the initial target market is Moscow. Data residency and messaging-service classification have not been legally resolved. | Written review by a qualified local privacy/technology lawyer before production processing or choosing the production data region. |
+| Leaked-password checks | Supabase Security Advisor reports leaked-password protection disabled. | Decide on the appropriate Supabase plan/configuration and explicitly approve any cost before enabling; then test the Auth setting. |
 
 ## Safety and privacy release rules
 
-1. Do not use the current connected project as Production or treat its current schema as reconciled with the repository.
-2. Do not enable public registration while the age/guardian, privacy, moderation, and data-region requirements remain unresolved.
-3. Keep public in-person event publishing disabled until a real adult operator is independently verified and formally assigned.
+1. Do not use the connected test project as Production or treat the Preview as a public service.
+2. Do not enable public registration while age/guardian, privacy, moderation, and data-region requirements remain unresolved.
+3. Keep public in-person event publishing and registrations disabled until a real adult operator is independently verified and formally assigned.
 4. Do not publish private locations, school information, phone numbers, or participant rosters. Keep only the minimum venue information required by the approved safety model.
-5. Do not claim that a green CI run certifies the website, mobile behavior, accessibility, load handling, legal compliance, or real-world safeguarding.
+5. A green CI run does not certify the website, mobile behavior, accessibility, load handling, legal compliance, email delivery, or real-world safeguarding.
 6. Do not merge this draft PR into `main` or switch Production until all applicable gates above have evidence and the operator explicitly approves the release.
 
 ## Recommended release sequence
 
 - [ ] Appoint the responsible operator and safeguarding/moderation team.
 - [ ] Obtain written legal review for data residency, personal-data processing, age/guardian requirements, and messaging obligations.
-- [ ] Choose and configure the approved Production/staging data region; reconcile the complete 97-migration chain on a dedicated staging environment.
+- [ ] Choose and configure the approved Production/staging data region; keep the connected test project separate from Production.
 - [ ] Verify PostgREST Exposed Schemas and negative REST access tests.
 - [ ] Configure and verify operator-owned SMTP; run disposable-account email flows.
-- [ ] Configure branch-scoped Preview environment variables from the dedicated staging project only.
-- [ ] Run remote two-account API tests and browser acceptance for signup, sign-in, matches, comments, images, block/report, groups, DMs, moderation, and account deletion.
-- [ ] Test responsive layouts at supported mobile and desktop viewports; separately run accessibility, performance, backup/restore, and incident-response checks.
+- [ ] Provision a separate staging project and disposable two-account credentials; run remote integration tests.
+- [ ] Complete two-account browser acceptance for signup, sign-in, matches, reports, cancellation notices, comments, images, blocks, groups, DMs, moderation and account deletion.
+- [ ] Test responsive layouts at supported mobile and desktop viewports; separately run accessibility, performance, backup/restore and incident-response checks.
 - [ ] Obtain documented release approval; then merge through the reviewed PR and deploy to Production in a controlled rollout.
 
-## Current code change in this release-preparation branch
+## Current release-preparation decision
 
-The Supabase client no longer uses `http://localhost` and a placeholder key as a silent fallback. When its public environment variables are missing, automatic session persistence/refresh/URL detection are disabled and the provider shows the existing configuration warning instead of attempting authentication against an invented host. This change must pass the fresh CI run attached to the PR before it is treated as verified.
+**Engineering Preview: ready for controlled QA. Public launch: NO-GO.** The current code and migration chain pass CI; the remaining gates are operational, hosted end-to-end, safeguarding, email, configuration and legal checks. Keep registration and public in-person match/event publishing closed until those gates are independently evidenced.
