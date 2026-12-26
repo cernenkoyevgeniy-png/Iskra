@@ -1,12 +1,30 @@
-import { Users, MessageCircle, User, ShieldCheck, Search, CalendarDays, House, Handshake, Trophy } from 'lucide-react';
+import { useState } from 'react';
+import { Users, MessageCircle, User, ShieldCheck, Search, CalendarDays, House, Handshake, Trophy, MoreHorizontal } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
 
 export type Tab = 'home' | 'match' | 'matches' | 'people' | 'communities' | 'events' | 'chats' | 'profile' | 'moderation';
 
+type NavItem = { key: Tab; label: string; icon: typeof Users };
+
+const PRIMARY_MOBILE_TABS: Tab[] = ['home', 'people', 'matches', 'chats', 'profile'];
+
+function countLabel(value: number): string {
+  return value > 99 ? '99+' : String(value);
+}
+
 export default function AppNav({
   tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0, unreadMatchNotificationsCount = 0,
-}: { tab: Tab; onChange: (t: Tab) => void; isModerator?: boolean; newReportsCount?: number; unreadMessagesCount?: number; unreadMatchNotificationsCount?: number }) {
-  const items: { key: Tab; label: string; icon: typeof Users }[] = [
+}: {
+  tab: Tab;
+  onChange: (t: Tab) => void;
+  isModerator?: boolean;
+  newReportsCount?: number;
+  unreadMessagesCount?: number;
+  unreadMatchNotificationsCount?: number;
+}) {
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const items: NavItem[] = [
     { key: 'home', label: 'Главная', icon: House },
     { key: 'people', label: 'Найти', icon: Search },
     { key: 'match', label: 'Партнёр', icon: Handshake },
@@ -18,8 +36,87 @@ export default function AppNav({
     ...(isModerator ? [{ key: 'moderation' as Tab, label: 'Модерация', icon: ShieldCheck }] : []),
   ];
 
+  const primaryItems = items.filter((item) => PRIMARY_MOBILE_TABS.includes(item.key));
+  const moreItems = items.filter((item) => !PRIMARY_MOBILE_TABS.includes(item.key));
+  const moreIsActive = moreItems.some((item) => item.key === tab);
+
+  const accessibleLabel = (key: Tab): string | undefined => {
+    if (key === 'moderation' && newReportsCount > 0) return `Модерация, новых жалоб: ${newReportsCount}`;
+    if (key === 'chats' && unreadMessagesCount > 0) return `Чаты, непрочитанных сообщений: ${unreadMessagesCount}`;
+    if (key === 'matches' && unreadMatchNotificationsCount > 0) return `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}`;
+    return undefined;
+  };
+
+  const selectTab = (nextTab: Tab) => {
+    setMoreOpen(false);
+    onChange(nextTab);
+  };
+
+  const renderBadge = (key: Tab, mobile = false) => {
+    if (key === 'moderation' && newReportsCount > 0) {
+      return (
+        <span className={mobile
+          ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white'
+          : 'rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white'}>
+          {countLabel(newReportsCount)}
+        </span>
+      );
+    }
+    if (key === 'chats' && unreadMessagesCount > 0) {
+      return (
+        <span className={mobile
+          ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-spark-500 px-1 text-[9px] font-bold leading-none text-white'
+          : 'rounded-full bg-spark-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white'}>
+          {countLabel(unreadMessagesCount)}
+        </span>
+      );
+    }
+    if (key === 'matches' && unreadMatchNotificationsCount > 0) {
+      return (
+        <span className={mobile
+          ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-sky-500 px-1 text-[9px] font-bold leading-none text-white'
+          : 'rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white'}>
+          {countLabel(unreadMatchNotificationsCount)}
+        </span>
+      );
+    }
+    return null;
+  };
+
   return (
     <>
+      {moreOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Закрыть дополнительную навигацию"
+            onClick={() => setMoreOpen(false)}
+            className="fixed inset-0 z-[39] bg-transparent lg:hidden"
+          />
+          <nav
+            id="iskra-mobile-more-menu"
+            aria-label="Дополнительные разделы"
+            className="fixed left-1/2 z-50 grid w-[min(360px,calc(100vw-24px))] -translate-x-1/2 grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-ink-900/98 p-3 shadow-2xl backdrop-blur-xl lg:hidden"
+            style={{ bottom: 'calc(env(safe-area-inset-bottom) + 5.5rem)' }}
+          >
+            {moreItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                aria-current={tab === item.key ? 'page' : undefined}
+                aria-label={accessibleLabel(item.key)}
+                onClick={() => selectTab(item.key)}
+                className={`relative flex min-h-12 items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === item.key ? 'border-spark-500/30 bg-spark-500/15 text-spark-300' : 'border-white/5 bg-white/[0.03] text-white/75 hover:bg-white/[0.08]'}`}
+              >
+                <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {renderBadge(item.key, true)}
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
+
       <header className="iskra-desktop-nav sticky top-0 z-40 hidden border-b border-white/10 bg-ink-950/90 backdrop-blur-md lg:block">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <div className="flex items-center gap-2">
@@ -27,69 +124,65 @@ export default function AppNav({
             <span className="font-display text-lg font-extrabold tracking-tight">ISKRA <span className="text-spark-500">SPORT</span></span>
           </div>
           <nav aria-label="Основная навигация" className="flex items-center gap-1">
-            {items.map((it) => (
+            {items.map((item) => (
               <button
-                key={it.key}
+                key={item.key}
                 type="button"
-                aria-current={tab === it.key ? 'page' : undefined}
-                aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : it.key === 'chats' && unreadMessagesCount > 0 ? `Чаты, непрочитанных сообщений: ${unreadMessagesCount}` : it.key === 'matches' && unreadMatchNotificationsCount > 0 ? `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}` : undefined}
-                onClick={() => onChange(it.key)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === it.key ? 'bg-spark-500 text-white shadow-lg shadow-spark-500/20' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}
+                aria-current={tab === item.key ? 'page' : undefined}
+                aria-label={accessibleLabel(item.key)}
+                onClick={() => onChange(item.key)}
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === item.key ? 'bg-spark-500 text-white shadow-lg shadow-spark-500/20' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}
               >
-                <it.icon className="h-4 w-4" aria-hidden="true" />
-                {it.label}
-                {it.key === 'moderation' && newReportsCount > 0 && (
-                  <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white">
-                    {newReportsCount > 99 ? '99+' : newReportsCount}
-                  </span>
-                )}
-                {it.key === 'chats' && unreadMessagesCount > 0 && (
-                  <span className="rounded-full bg-spark-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white">
-                    {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
-                  </span>
-                )}
-                {it.key === 'matches' && unreadMatchNotificationsCount > 0 && (
-                  <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white">
-                    {unreadMatchNotificationsCount > 99 ? '99+' : unreadMatchNotificationsCount}
-                  </span>
-                )}
+                <item.icon className="h-4 w-4" aria-hidden="true" />
+                {item.label}
+                {renderBadge(item.key)}
               </button>
             ))}
           </nav>
         </div>
       </header>
-      <nav aria-label="Основная навигация" className="iskra-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-950/96 backdrop-blur-md lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+
+      <nav
+        aria-label="Основная навигация"
+        className="iskra-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-950/96 backdrop-blur-md lg:hidden"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
         <div className="mx-auto flex max-w-2xl items-center justify-around gap-1 px-2 py-2">
-          {items.map((it) => (
+          {primaryItems.map((item) => (
             <button
-              key={it.key}
+              key={item.key}
               type="button"
-              aria-current={tab === it.key ? 'page' : undefined}
-              aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : it.key === 'matches' && unreadMatchNotificationsCount > 0 ? `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}` : it.key === 'chats' && unreadMessagesCount > 0 ? `Чаты, непрочитанных сообщений: ${unreadMessagesCount}` : undefined}
-              onClick={() => onChange(it.key)}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-2.5 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === it.key ? 'text-spark-500' : 'text-white/55'}`}
+              aria-current={tab === item.key ? 'page' : undefined}
+              aria-label={accessibleLabel(item.key)}
+              onClick={() => selectTab(item.key)}
+              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-2.5 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === item.key ? 'text-spark-500' : 'text-white/55'}`}
             >
               <span className="relative">
-                <it.icon className={`h-5 w-5 ${tab === it.key ? 'scale-110' : ''} transition-transform`} aria-hidden="true" />
-                {it.key === 'moderation' && newReportsCount > 0 && (
-                  <span className="absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">
-                    {newReportsCount > 99 ? '99+' : newReportsCount}
-                  </span>
-                )}
-                {it.key === 'chats' && unreadMessagesCount > 0 && (
-                  <span className="absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-spark-500 px-1 text-[9px] font-bold leading-none text-white">
-                    {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
-                  </span>
-                )}
-                {it.key === 'matches' && unreadMatchNotificationsCount > 0 && (
-                  <span className="absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-sky-500 px-1 text-[9px] font-bold leading-none text-white">
-                    {unreadMatchNotificationsCount > 99 ? '99+' : unreadMatchNotificationsCount}
-                  </span>
-                )}
+                <item.icon className={`h-5 w-5 transition-transform ${tab === item.key ? 'scale-110' : ''}`} aria-hidden="true" />
+                {renderBadge(item.key, true)}
               </span>
-              <span className="truncate">{it.label}</span>
+              <span className="truncate">{item.label}</span>
             </button>
           ))}
+          <button
+            type="button"
+            aria-label={newReportsCount > 0 ? `Ещё разделы, новых жалоб: ${newReportsCount}` : 'Ещё разделы'}
+            aria-expanded={moreOpen}
+            aria-controls="iskra-mobile-more-menu"
+            aria-current={moreIsActive ? 'page' : undefined}
+            onClick={() => setMoreOpen((open) => !open)}
+            className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-2.5 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${moreIsActive || moreOpen ? 'text-spark-500' : 'text-white/55'}`}
+          >
+            <span className="relative">
+              <MoreHorizontal className={`h-5 w-5 transition-transform ${moreOpen ? 'scale-110' : ''}`} aria-hidden="true" />
+              {isModerator && newReportsCount > 0 && (
+                <span className="absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">
+                  {countLabel(newReportsCount)}
+                </span>
+              )}
+            </span>
+            <span>Ещё</span>
+          </button>
         </div>
       </nav>
     </>
