@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2, ShieldCheck, RefreshCw, History, Flag, ImagePlus, Check, XCircle } from 'lucide-react';
 import MatchMediaImage from '@/components/MatchMediaImage';
+import AccountSafetyPanel from '@/components/AccountSafetyPanel';
 import { supabase } from '@/lib/supabase';
 
 type ReportRow = {
@@ -124,7 +125,7 @@ const statusLabel = (value: string | null) =>
     : statuses.find((status) => status.value === value)?.label ?? value ?? '—';
 
 export default function ModerationPage() {
-  const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports' | 'match_reports' | 'message_reports'>('reports');
+  const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports' | 'match_reports' | 'message_reports' | 'account_safety'>('reports');
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [history, setHistory] = useState<ModerationLogRow[]>([]);
   const [matchImages, setMatchImages] = useState<MatchImageReviewRow[]>([]);
@@ -609,6 +610,15 @@ export default function ModerationPage() {
         >
           <Flag className="h-4 w-4" /> Жалобы на сообщения
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'account_safety'}
+          onClick={() => setView('account_safety')}
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'account_safety' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
+        >
+          <ShieldCheck className="h-4 w-4" /> Безопасность аккаунтов
+        </button>
       </div>
 
       {view === 'reports' && (
@@ -878,6 +888,7 @@ export default function ModerationPage() {
           )}
         </div>
       )}
+      {view === 'account_safety' && <AccountSafetyPanel />}
     </section>
   );
 }
