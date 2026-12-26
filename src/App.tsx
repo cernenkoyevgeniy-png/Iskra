@@ -28,7 +28,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   const [peopleInitialSport, setPeopleInitialSport] = useState<string | null>(null);
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
-  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState<number | null>(null);
   const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState(0);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
@@ -74,6 +74,9 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
 
     let active = true;
     let inFlight = false;
+    // null means the initial count for this signed-in account is not known yet.
+    // Never carry another account's count across a session switch.
+    setUnreadMessagesCount(null);
     const refreshUnreadCount = async () => {
       if (inFlight) return;
       inFlight = true;
