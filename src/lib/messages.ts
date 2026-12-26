@@ -98,6 +98,8 @@ export async function getUnreadTotal(): Promise<number> {
     .eq('recipient_id', me.id)
     .is('read_at', null)
     .is('deleted_at', null);
-  if (error) return 0;
+  // A failed count is not the same as an empty inbox. Preserve the last
+  // known badge value in the caller and surface the query failure for logs.
+  if (error) throw error;
   return count ?? 0;
 }
