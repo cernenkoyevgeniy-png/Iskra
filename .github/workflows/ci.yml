@@ -113,7 +113,7 @@ jobs:
                 console.error('Could not release the reserved local Postgres port.');
                 process.exit(1);
               }
-              fs.appendFileSync(process.env.GITHUB_ENV, `SUPABASE_DB_PORT=${port}\\n`);
+              fs.appendFileSync(process.env.GITHUB_ENV, 'SUPABASE_DB_PORT=' + port + String.fromCharCode(10));
               console.log(`Selected a free local Postgres port: ${port}`);
             });
           });
