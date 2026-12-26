@@ -4,11 +4,31 @@ BEGIN;
 
 DO $test$
 DECLARE
-  v_actor uuid := '00000000-0000-4000-8000-000000000099'::uuid;
+  v_actor uuid := gen_random_uuid();
   v_failed boolean;
   v_message text;
   v_function record;
 BEGIN
+  -- Supply a real Auth identity for the synthetic moderator JWT. The test
+  -- transaction rolls this account and its profile/consent rows back.
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES (
+    v_actor,
+    'authenticated',
+    'authenticated',
+    'moderator-audit-' || v_actor::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'moderator_audit_' || substr(v_actor::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(),
+    now()
+  );
+
   IF EXISTS (
     SELECT 1
     FROM pg_class c
