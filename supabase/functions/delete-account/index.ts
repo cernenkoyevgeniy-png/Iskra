@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isAllowedOrigin, parseAllowedOrigins } from "../_shared/origin-allowlist.mjs";
+import { isAllowedOrigin, parseAllowedOrigins } from "./origin-allowlist.mjs";
 
 const allowedOrigins = parseAllowedOrigins(
   Deno.env.get("APP_ALLOWED_ORIGINS") ?? "",
@@ -65,40 +65,35 @@ async function listUserFiles(
   return files;
 }
 
-async function listProtectedReportedMatchMediaPaths(
+async function listProtectedMatchMediaPaths(
   admin: ReturnType<typeof createClient>,
 ): Promise<Set<string>> {
   const protectedPaths = new Set<string>();
   let offset = 0;
 
-  // Report snapshots survive comment/account deletion. Keep their images until
-  // an assigned operator dismisses the report or confirms evidence cleanup.
+  // This service-role-only RPC unions active report evidence with rejected
+  // images awaiting adult-operator cleanup. Keep pagination stable and bounded.
   while (true) {
     const { data, error } = await admin
-      .from("match_comment_reports")
-      .select("id, created_at, comment_image_path")
-      .not("comment_image_path", "is", null)
-      .is("comment_image_cleaned_at", null)
-      .neq("status", "dismissed")
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true })
+      .rpc("list_account_deletion_protected_media_paths")
+      .order("image_path", { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
 
     if (error) {
       // Fail closed: never delete account media if evidence retention cannot
       // be checked reliably.
-      throw new Error("Не удалось проверить фото, сохранённые в жалобах.");
+      throw new Error("Не удалось проверить фото, сохранённые для модерации.");
     }
 
-    const reports = data ?? [];
-    for (const report of reports) {
-      if (typeof report.comment_image_path === "string") {
-        protectedPaths.add(report.comment_image_path);
+    const entries = data ?? [];
+    for (const entry of entries) {
+      if (typeof entry.image_path === "string") {
+        protectedPaths.add(entry.image_path);
       }
     }
 
-    if (reports.length < PAGE_SIZE) break;
-    offset += reports.length;
+    if (entries.length < PAGE_SIZE) break;
+    offset += entries.length;
   }
 
   return protectedPaths;
@@ -141,7 +136,7 @@ async function removeUserFilesFromExistingBuckets(
   if (availableBuckets.has("match-media")) {
     // Secret/service keys bypass Storage RLS. Re-apply the evidence-retention
     // rule explicitly so account deletion cannot erase an open report snapshot.
-    const protectedPaths = await listProtectedReportedMatchMediaPaths(admin);
+    const protectedPaths = await listProtectedMatchMediaPaths(admin);
     await removeUserFiles(admin, userId, "match-media", protectedPaths);
   }
 }
