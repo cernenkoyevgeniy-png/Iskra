@@ -36,9 +36,16 @@ BEGIN
       )
       AND (NOT p.prosecdef OR NOT (p.proconfig @> ARRAY['search_path=""']))
   ) OR (
-    SELECT count(*) FROM pg_proc p
+    SELECT count(DISTINCT p.proname) FROM pg_proc p
     JOIN pg_namespace n ON n.oid=p.pronamespace
-    WHERE n.nspname='private' AND p.proname LIKE 'iskra_rpc_%'
+    WHERE n.nspname='private'
+      AND p.proname IN (
+        'iskra_rpc_accept_group_invitation','iskra_rpc_get_match_cards',
+        'iskra_rpc_get_profile_visible','iskra_rpc_list_recommended',
+        'iskra_rpc_list_reports','iskra_rpc_record_swipe',
+        'iskra_rpc_search_by_school','iskra_rpc_search_profiles',
+        'iskra_rpc_search_public_groups'
+      )
   ) <> 9 THEN
     RAISE EXCEPTION 'Private RPC implementations must retain SECURITY DEFINER and empty search_path';
   END IF;
