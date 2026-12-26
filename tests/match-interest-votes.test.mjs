@@ -11,7 +11,7 @@ const page = await readFile(
   'utf8',
 );
 const migration = await readFile(
-  new URL('../supabase/migrations/20261226210000_match_votes_and_submission_withdrawal.sql', import.meta.url),
+  new URL('../supabase/migrations/20261226201555_match_votes_and_submission_withdrawal.sql', import.meta.url),
   'utf8',
 );
 
