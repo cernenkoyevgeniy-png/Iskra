@@ -1,25 +1,26 @@
 # ISKRA SPORT — release readiness snapshot
 
-**Date:** 26 December 2026  
+**Date:** 27 December 2026  
 **Repository:** `cernenkoyevgeniy-png/Iskra`  
 **Working branch:** `iskra/local-supabase-ci-2026-12-26`  
 **Pull request:** [#11 — Iskra Sport release hardening](https://github.com/cernenkoyevgeniy-png/Iskra/pull/11)  
-**Verified commit:** `8b0d5f4b9d3df2fc2e4036e407efcf375e4ccf34`  
+**Verified commit:** `f0bec02a2686962542470356610720f4e31749e5`  
 **Release decision:** **NO-GO for public users. Preview / engineering QA only.**
 
 This is an evidence-based technical snapshot, not legal advice, certification, or proof that all real-user journeys have passed.
 
 ## Verified technical work
 
-- CI run [#853](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52005890832) passed on the verified commit above.
+- CI run [#858](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52010751554) passed on the current branch commit above.
 - The `verify` job passed: unit tests, TypeScript, lint with zero warnings, dependency advisory inventory, production dependency audit, and production build.
-- The `local-database` job passed: a fresh local Supabase stack was started; all repository migrations were applied from an empty database; every SQL regression suite passed; and the local integration cleanup completed.
+- The `local-database` job passed: a free database port was selected on the runner; a fresh local Supabase stack started; all 104 repository migrations applied from an empty database; every SQL regression suite passed; the two-account client-session integration test passed; and cleanup completed.
+- Earlier CI attempts exposed a runner port collision and then a newline-escaping issue in the DB port override. The current workflow allocates a free port and writes a real newline to `GITHUB_ENV`; run #858 confirms the end-to-end fix.
 - The optional remote `staging-integration` job was **skipped** because a separate staging project and disposable two-account credentials are not configured. This CI run is not evidence of hosted two-account/browser acceptance.
-- The repository contains **103 SQL migration files**. The connected Supabase project records **103 applied migrations**, with latest version `20261226203613`. The branch migration filename matches the hosted version. This is a checked schema/migration alignment, not a reason to run unreviewed migrations against another project.
+- The repository contains **104 SQL migration files**. The connected Supabase project records **104 applied migrations**, with latest version `20261226211929`. The branch migration filename exactly matches the hosted version. This is a checked schema/migration alignment, not a reason to run unreviewed migrations against another project.
 - The connected Supabase project is `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `eu-west-1` (Ireland). Treat it as the connected test project, not as an approved Production database.
 - The `delete-account` Edge Function is active at **version 8** with `verify_jwt=true`. It cleans user-owned `avatars` and `match-media` objects and preserves images retained for active reports or pending adult moderation cleanup. A disposable-account end-to-end deletion test is still required.
 - Supabase Security Advisor reports the warning **Leaked Password Protection Disabled**. No plan upgrade or paid service was initiated.
-- Vercel Preview for commit `8b0d5f4b9d3df2fc2e4036e407efcf375e4ccf34` reached **READY**. Preview URL: [iskra-audit-preview-9n2o64a9q-iskra15.vercel.app](https://iskra-audit-preview-9n2o64a9q-iskra15.vercel.app/). It is a Preview deployment, not Production, and SSO protection is enabled.
+- Vercel Preview for current branch commit `f0bec02a2686962542470356610720f4e31749e5` reached **READY**. Preview URL: [iskra-audit-preview-808qlgpab-iskra15.vercel.app](https://iskra-audit-preview-808qlgpab-iskra15.vercel.app/). It is a Preview deployment, not Production, and SSO protection is enabled.
 - Branch-specific Preview values `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured for `iskra/local-supabase-ci-2026-12-26` only. They are not added to Production. They point to the connected test project noted above; they do not represent a separately provisioned staging database.
 - The Preview HTML and the lazy-loaded match and moderation JavaScript bundles were fetched successfully. Static bundle checks confirmed the match-report form, organizer-cancellation control, match-notification UI, moderation report queue and unpublish control are present. This is deployment verification, not full interactive/browser acceptance.
 
@@ -34,6 +35,16 @@ This is an evidence-based technical snapshot, not legal advice, certification, o
 | Participant notices | A cancellation writes private in-app notices and cancels all current registrations in the same transaction | Each user can list or mark read only their own notices. |
 | Unread notice counter | Accessible badge on desktop and mobile Matches navigation | Counter refreshes for the signed-in user; it is not an external emergency alert. |
 | Account deletion media cleanup | Deletes user-owned media while retaining moderation evidence and pending rejected-image cleanup | Storage cleanup errors fail closed and prevent premature Auth deletion. |
+
+## Audit remediation applied on 27 December 2026
+
+- Added the seven foreign-key indexes previously identified by Supabase Advisor. The connected test database now has all seven indexes; Advisor no longer reports `unindexed_foreign_keys`.
+- Added a server-side exact unread-match-notification counter scoped to the current active user. The public RPC is `SECURITY INVOKER`, its private implementation is `SECURITY DEFINER` with an empty `search_path`, and `anon` cannot execute either function.
+- Updated the desktop/mobile navigation counter to use the exact server count rather than deriving a count from only the latest 30 notification rows.
+- Added unit and SQL regression coverage for function grants, active-user scoping, unread filtering, and index presence.
+- Aligned the migration filename to the hosted applied version `20261226211929`.
+- Fixed a CI runner collision at the default Postgres port by selecting an available local database port. The final CI run #858 passed `verify`, fresh database startup, the complete migration chain, all SQL regressions, and the disposable two-account integration scenario.
+- Supabase Advisor still reports **Leaked Password Protection Disabled**, informational RLS-without-policies items on tables with direct browser grants revoked, and unused indexes on the small test dataset. Do not remove indexes solely due to low traffic.
 
 ## Hosted database and access checks
 
