@@ -10,6 +10,8 @@ import SparkMark from '@/components/SparkMark';
 
 import AuthScreen from '@/components/AuthScreen';
 import ResetPasswordScreen from '@/components/ResetPasswordScreen';
+import AccountRestrictionScreen from '@/components/AccountRestrictionScreen';
+import { getMyAccountEnforcementStatus, type AccountRestriction } from '@/lib/accountSafety';
 import AppNav, { type Tab } from '@/components/AppNav';
 const PeoplePage = lazy(() => import('@/components/PeoplePage'));
 const HomePage = lazy(() => import('@/components/HomePage'));
@@ -179,6 +181,27 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
 
 function Gate() {
   const { session, user, profile, loading, profileError, recovery, refreshProfile, signOut } = useAuth();
+  const [restriction, setRestriction] = useState<AccountRestriction | null>(null);
+  const [restrictionChecking, setRestrictionChecking] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!session || profile || loading) {
+      if (!session || profile) {
+        setRestriction(null);
+        setRestrictionChecking(false);
+      }
+      return () => { active = false; };
+    }
+
+    setRestriction(null);
+    setRestrictionChecking(true);
+    void getMyAccountEnforcementStatus()
+      .then((value) => { if (active) setRestriction(value); })
+      .catch(() => { if (active) setRestriction(null); })
+      .finally(() => { if (active) setRestrictionChecking(false); });
+    return () => { active = false; };
+  }, [session?.user.id, profile, loading]);
 
   if (loading) {
     return (
@@ -196,8 +219,15 @@ function Gate() {
   // Восстановление пароля: сессия есть, но показываем форму нового пароля.
   if (recovery) return <ResetPasswordScreen />;
 
-  // Не оставляем пользователя на бесконечном спиннере при ошибке профиля.
+  // A restricted user gets a minimal appeal-only screen even though ordinary
+  // profile RPCs and RLS policies are correctly blocked by the active-account guard.
   if (!profile) {
+    if (restrictionChecking) {
+      return <div className="flex min-h-screen items-center justify-center bg-ink-950"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>;
+    }
+    if (restriction) {
+      return <AccountRestrictionScreen restriction={restriction} onRefresh={refreshProfile} onSignOut={signOut} />;
+    }
     return (
       <div className="flex min-h-screen items-center justify-center bg-ink-950 px-5 text-white">
         <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center">
