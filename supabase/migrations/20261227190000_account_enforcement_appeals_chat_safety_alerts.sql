@@ -226,7 +226,7 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION private.is_current_user_active() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.is_current_user_active() TO authenticated;
+GRANT USAGE ON SCHEMA private TO authenticated;\nGRANT EXECUTE ON FUNCTION private.is_current_user_active() TO authenticated;
 
 CREATE OR REPLACE FUNCTION private.is_verified_safety_operator()
 RETURNS boolean
@@ -338,14 +338,26 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_target_user_id AND u.deleted_at IS NULL) THEN
     RAISE EXCEPTION 'Аккаунт не найден';
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM auth.users u
+    WHERE u.id = p_target_user_id
+      AND COALESCE(u.raw_app_meta_data ->> 'role', '') = 'moderator'
+  ) OR EXISTS (
+    SELECT 1 FROM private.account_safety_reviewers r
+    WHERE r.user_id = p_target_user_id AND r.enabled = true
+  ) THEN
+    RAISE EXCEPTION 'Нельзя применять ограничение к назначенным сотрудникам безопасности';
+  END IF;
   IF v_type NOT IN ('suspension', 'ban') THEN
     RAISE EXCEPTION 'Выбери корректный тип ограничения';
   END IF;
   IF v_reason NOT IN ('harassment', 'threats', 'personal_data', 'spam', 'safety', 'other') THEN
     RAISE EXCEPTION 'Выбери корректную причину';
   END IF;
-  IF char_length(v_public_message) NOT BETWEEN 5 AND 240 THEN
-    RAISE EXCEPTION 'Публичное объяснение должно содержать от 5 до 240 символов';
+  IF char_length(v_public_message) NOT BETWEEN 5 AND 240
+     OR v_public_message ~* '(https?://|www[.]|t[.]me|telegram|instagram|vk[.]com)'
+     OR v_public_message ~ '([+]?[0-9]([[:space:]()-]*[0-9]){8,})' THEN
+    RAISE EXCEPTION 'Публичное объяснение слишком длинное или содержит ссылки/телефоны';
   END IF;
   IF v_type = 'suspension' THEN
     IF p_duration_hours IS NULL OR p_duration_hours NOT BETWEEN 1 AND 720 THEN
@@ -992,7 +1004,7 @@ BEGIN
     'processing', COALESCE(v_processing, 0),
     'failed', COALESCE(v_failed, 0),
     'delivered', COALESCE(v_delivered, 0),
-    'dispatch_configured', false
+    'configuration_state', 'requires_webhook_secrets_and_schedule'
   );
 END;
 $function$;
