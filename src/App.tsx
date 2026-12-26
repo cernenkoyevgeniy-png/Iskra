@@ -222,7 +222,7 @@ function Gate() {
       active = false;
       if (timer !== null) window.clearInterval(timer);
     };
-  }, [session?.user.id, loading, recovery]);
+  }, [session, loading, recovery]);
 
   const refreshAccountAccess = async () => {
     const currentRestriction = await getMyAccountEnforcementStatus();
