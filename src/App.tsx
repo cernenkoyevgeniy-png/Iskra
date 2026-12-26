@@ -186,22 +186,49 @@ function Gate() {
 
   useEffect(() => {
     let active = true;
-    if (!session || profile || loading) {
-      if (!session || profile) {
-        setRestriction(null);
-        setRestrictionChecking(false);
-      }
+    let firstCheck = true;
+    let timer: number | null = null;
+
+    if (!session || loading || recovery) {
+      setRestriction(null);
+      setRestrictionChecking(false);
       return () => { active = false; };
     }
 
     setRestriction(null);
     setRestrictionChecking(true);
-    void getMyAccountEnforcementStatus()
-      .then((value) => { if (active) setRestriction(value); })
-      .catch(() => { if (active) setRestriction(null); })
-      .finally(() => { if (active) setRestrictionChecking(false); });
-    return () => { active = false; };
-  }, [session, profile, loading]);
+
+    const checkRestriction = async () => {
+      try {
+        const value = await getMyAccountEnforcementStatus();
+        if (active) setRestriction(value);
+      } catch {
+        // Keep the last known restriction state. Protected data operations are
+        // independently denied by the server-side active-account guard.
+      } finally {
+        if (active && firstCheck) setRestrictionChecking(false);
+        firstCheck = false;
+      }
+    };
+
+    void checkRestriction();
+    // A user may be restricted while already signed in. Re-check periodically
+    // only while this tab is visible; database RPCs remain authoritative.
+    timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void checkRestriction();
+    }, 30000);
+
+    return () => {
+      active = false;
+      if (timer !== null) window.clearInterval(timer);
+    };
+  }, [session?.user.id, loading, recovery]);
+
+  const refreshAccountAccess = async () => {
+    const currentRestriction = await getMyAccountEnforcementStatus();
+    setRestriction(currentRestriction);
+    if (!currentRestriction) await refreshProfile();
+  };
 
   if (loading) {
     return (
@@ -219,14 +246,15 @@ function Gate() {
   // Восстановление пароля: сессия есть, но показываем форму нового пароля.
   if (recovery) return <ResetPasswordScreen />;
 
-  // A restricted user gets a minimal appeal-only screen even though ordinary
-  // profile RPCs and RLS policies are correctly blocked by the active-account guard.
+  // A restricted user gets a minimal appeal-only screen even if their profile
+  // was already loaded before the operator applied the restriction.
+  if (restriction) {
+    return <AccountRestrictionScreen restriction={restriction} onRefresh={refreshAccountAccess} onSignOut={signOut} />;
+  }
+
   if (!profile) {
     if (restrictionChecking) {
       return <div className="flex min-h-screen items-center justify-center bg-ink-950"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>;
-    }
-    if (restriction) {
-      return <AccountRestrictionScreen restriction={restriction} onRefresh={refreshProfile} onSignOut={signOut} />;
     }
     return (
       <div className="flex min-h-screen items-center justify-center bg-ink-950 px-5 text-white">
