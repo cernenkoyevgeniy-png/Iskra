@@ -18,6 +18,7 @@ test('desktop and mobile navigation show an accessible badge on the Matches tab'
   assert.match(app, /unreadMatchNotificationsCount=\{unreadMatchNotificationsCount\}/);
   assert.match(nav, /unreadMatchNotificationsCount\?: number/);
   assert.match(nav, /Матчи, новых уведомлений:/);
+  assert.match(nav, /it.key === 'matches' && unreadMatchNotificationsCount > 0/);
   assert.match(nav, /it\.key === 'matches' && unreadMatchNotificationsCount > 0/g);
   assert.match(nav, /unreadMatchNotificationsCount > 99 \? '99\+' : unreadMatchNotificationsCount/g);
 });
