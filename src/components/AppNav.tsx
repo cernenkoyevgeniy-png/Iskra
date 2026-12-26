@@ -4,8 +4,8 @@ import SparkMark from '@/components/SparkMark';
 export type Tab = 'home' | 'match' | 'matches' | 'people' | 'communities' | 'events' | 'chats' | 'profile' | 'moderation';
 
 export default function AppNav({
-  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0,
-}: { tab: Tab; onChange: (t: Tab) => void; isModerator?: boolean; newReportsCount?: number; unreadMessagesCount?: number }) {
+  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0, unreadMatchNotificationsCount = 0,
+}: { tab: Tab; onChange: (t: Tab) => void; isModerator?: boolean; newReportsCount?: number; unreadMessagesCount?: number; unreadMatchNotificationsCount?: number }) {
   const items: { key: Tab; label: string; icon: typeof Users }[] = [
     { key: 'home', label: 'Главная', icon: House },
     { key: 'people', label: 'Найти', icon: Search },
@@ -32,7 +32,7 @@ export default function AppNav({
                 key={it.key}
                 type="button"
                 aria-current={tab === it.key ? 'page' : undefined}
-                aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : it.key === 'chats' && unreadMessagesCount > 0 ? `Чаты, непрочитанных сообщений: ${unreadMessagesCount}` : undefined}
+                aria-label={it.key === 'moderation' && newReportsCount > 0 ? `Модерация, новых жалоб: ${newReportsCount}` : it.key === 'chats' && unreadMessagesCount > 0 ? `Чаты, непрочитанных сообщений: ${unreadMessagesCount}` : it.key === 'matches' && unreadMatchNotificationsCount > 0 ? `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}` : undefined}
                 onClick={() => onChange(it.key)}
                 className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === it.key ? 'bg-spark-500 text-white shadow-lg shadow-spark-500/20' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}
               >
@@ -46,6 +46,11 @@ export default function AppNav({
                 {it.key === 'chats' && unreadMessagesCount > 0 && (
                   <span className="rounded-full bg-spark-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white">
                     {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                  </span>
+                )}
+                {it.key === 'matches' && unreadMatchNotificationsCount > 0 && (
+                  <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {unreadMatchNotificationsCount > 99 ? '99+' : unreadMatchNotificationsCount}
                   </span>
                 )}
               </button>
@@ -74,6 +79,11 @@ export default function AppNav({
                 {it.key === 'chats' && unreadMessagesCount > 0 && (
                   <span className="absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-spark-500 px-1 text-[9px] font-bold leading-none text-white">
                     {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
+                  </span>
+                )}
+                {it.key === 'matches' && unreadMatchNotificationsCount > 0 && (
+                  <span className="absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-sky-500 px-1 text-[9px] font-bold leading-none text-white">
+                    {unreadMatchNotificationsCount > 99 ? '99+' : unreadMatchNotificationsCount}
                   </span>
                 )}
               </span>
