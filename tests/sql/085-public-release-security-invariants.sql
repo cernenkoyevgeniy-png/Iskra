@@ -53,7 +53,7 @@ BEGIN
   WHERE n.nspname = 'public'
     AND p.prosecdef
     AND (
-      NOT (p.proconfig @> ARRAY['search_path=""'])
+      NOT (COALESCE(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""'])
       OR has_function_privilege('anon', p.oid, 'EXECUTE')
     );
 
