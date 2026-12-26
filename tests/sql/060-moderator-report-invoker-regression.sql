@@ -2,6 +2,56 @@
 -- Requires three disposable auth users. All fixtures are rolled back.
 BEGIN;
 
+-- Create three disposable users on an empty database. Moderator authority is
+-- supplied only by the explicit test JWT below, never by user-editable metadata.
+DO $fixtures$
+DECLARE
+  v_reporter uuid := gen_random_uuid();
+  v_target uuid := gen_random_uuid();
+  v_moderator uuid := gen_random_uuid();
+BEGIN
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES
+  (
+    v_reporter, 'authenticated', 'authenticated',
+    'reporter-' || v_reporter::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'reporter_' || substr(v_reporter::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now() - interval '3 seconds', now()
+  ),
+  (
+    v_target, 'authenticated', 'authenticated',
+    'target-' || v_target::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'target_' || substr(v_target::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now() - interval '2 seconds', now()
+  ),
+  (
+    v_moderator, 'authenticated', 'authenticated',
+    'moderator-' || v_moderator::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'moderator_' || substr(v_moderator::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now() - interval '1 second', now()
+  );
+END;
+$fixtures$;
+
 DO $test$
 DECLARE
   v_reporter uuid;
@@ -32,9 +82,14 @@ BEGIN
     RAISE EXCEPTION 'update_report_status must be SECURITY INVOKER with an empty search_path';
   END IF;
 
-  IF NOT has_column_privilege('authenticated', 'public.reports', 'status', 'UPDATE')
-     OR NOT has_column_privilege('authenticated', 'public.report_logs', 'report_id', 'INSERT') THEN
-    RAISE EXCEPTION 'Restricted report write grants are missing';
+  -- Report mutations and audit-log inserts must not be directly available
+  -- to browser roles: the public invoker wrapper delegates to a narrowly scoped
+  -- private SECURITY DEFINER implementation after checking app_metadata.role.
+  IF has_column_privilege('authenticated', 'public.reports', 'status', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.reports', 'moderator_id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.reports', 'moderator_note', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.report_logs', 'report_id', 'INSERT') THEN
+    RAISE EXCEPTION 'Client roles must not have direct report moderation or audit-log write privileges';
   END IF;
 
   -- Create a report fixture with a matching actor claim for the DB-side rate limit.

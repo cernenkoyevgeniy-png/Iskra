@@ -98,6 +98,33 @@ export async function getUnreadTotal(): Promise<number> {
     .eq('recipient_id', me.id)
     .is('read_at', null)
     .is('deleted_at', null);
-  if (error) return 0;
+  // A failed count is not the same as an empty inbox. Preserve the last
+  // known badge value in the caller and surface the query failure for logs.
+  if (error) throw error;
   return count ?? 0;
+}
+
+
+export type ChatMessageType = 'direct' | 'group';
+export type ChatMessageReportReason =
+  | 'spam'
+  | 'harassment'
+  | 'personal_data'
+  | 'threat'
+  | 'inappropriate'
+  | 'other';
+
+export async function reportChatMessage(
+  messageType: ChatMessageType,
+  messageId: string,
+  reason: ChatMessageReportReason,
+  details?: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('create_message_report', {
+    p_message_type: messageType,
+    p_message_id: messageId,
+    p_reason: reason,
+    p_details: details?.trim() || null,
+  });
+  if (error) throw error;
 }

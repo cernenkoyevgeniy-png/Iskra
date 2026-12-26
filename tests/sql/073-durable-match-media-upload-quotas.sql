@@ -48,8 +48,9 @@ BEGIN
   );
   IF position('storage.objects' IN v_trigger) > 0
      OR position('match-media' IN v_trigger) = 0
-     OR position('ON CONFLICT' IN v_trigger) = 0 THEN
-    RAISE EXCEPTION 'Upload trigger must idempotently log match-media object inserts';
+     OR position('INSERT INTO private.iskra_match_media_upload_log' IN v_trigger) = 0
+     OR position('ON CONFLICT' IN v_trigger) > 0 THEN
+    RAISE EXCEPTION 'Upload trigger must record every match-media object insertion without conflict updates';
   END IF;
 END;
 $test$;

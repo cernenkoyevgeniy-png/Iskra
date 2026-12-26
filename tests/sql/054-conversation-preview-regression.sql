@@ -3,26 +3,48 @@
 BEGIN;
 DO $test$
 DECLARE
-  v_sender uuid;
-  v_recipient uuid;
+  v_sender uuid := gen_random_uuid();
+  v_recipient uuid := gen_random_uuid();
+  v_nickname_a text := 'preview_a_' || substr(gen_random_uuid()::text, 1, 8);
+  v_nickname_b text := 'preview_b_' || substr(gen_random_uuid()::text, 1, 8);
   v_older_id uuid;
   v_deleted_id uuid;
   v_conversation record;
 BEGIN
-  SELECT a.id, b.id
-    INTO v_sender, v_recipient
-  FROM public.profiles a
-  JOIN public.profiles b ON a.id <> b.id
-  WHERE NOT EXISTS (
-    SELECT 1 FROM public.blocks x
-    WHERE (x.blocker_id = a.id AND x.blocked_id = b.id)
-       OR (x.blocker_id = b.id AND x.blocked_id = a.id)
-  )
-  ORDER BY a.created_at, b.created_at
-  LIMIT 1;
+  -- The local CI database is intentionally empty. Create disposable users with
+  -- the current versioned consent metadata; the surrounding transaction rolls
+  -- back auth.users, profiles, consent records and messages after this test.
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES
+  (
+    v_sender, 'authenticated', 'authenticated',
+    'preview-' || v_sender::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', v_nickname_a,
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(), now()
+  ),
+  (
+    v_recipient, 'authenticated', 'authenticated',
+    'preview-' || v_recipient::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', v_nickname_b,
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(), now()
+  );
 
-  IF v_sender IS NULL OR v_recipient IS NULL THEN
-    RAISE EXCEPTION 'No suitable test profile pair available';
+  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = v_sender)
+     OR NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = v_recipient) THEN
+    RAISE EXCEPTION 'Test auth users did not create their profiles';
   END IF;
 
   PERFORM set_config('request.jwt.claim.sub', v_sender::text, true);

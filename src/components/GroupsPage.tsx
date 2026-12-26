@@ -451,6 +451,8 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [reportingMessageId, setReportingMessageId] = useState<string | null>(null);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
   const [showMembers, setShowMembers] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -561,14 +563,19 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
 
     const startFallback = () => {
       if (fallbackTimer !== null) return;
-      fallbackTimer = window.setInterval(() => { void refreshVisibleMessages(); }, 5000);
+      fallbackTimer = window.setInterval(() => {
+        if (!document.hidden) void refreshVisibleMessages();
+      }, 30000);
     };
     const stopFallback = () => {
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       fallbackTimer = null;
     };
-    // Keep polling as a delivery fallback even if the realtime socket appears subscribed.
-    startFallback();
+    const handleVisibilityChange = () => {
+      if (!document.hidden && fallbackTimer !== null) void refreshVisibleMessages();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    // Realtime is primary. Poll at a low rate only while the channel is unhealthy.
 
     const channel = supabase
       .channel(`group-${group.id}`)
@@ -586,8 +593,17 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           });
         },
       )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'group_messages', filter: `group_id=eq.${group.id}` },
+        (payload) => {
+          const removedId = (payload.old as { id?: string }).id;
+          if (removedId) setMessages((prev) => prev.filter((message) => message.id !== removedId));
+        },
+      )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
+          stopFallback();
           void refreshVisibleMessages();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           startFallback();
@@ -597,6 +613,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       active = false;
       refreshRequestId.current += 1;
       stopFallback();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
   }, [group.id]);
@@ -671,6 +688,11 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             </div>
           )}
           {!loading && !err && messages.length === 0 && <p className="py-10 text-center text-sm text-white/45">Напиши первым в сообществе</p>}
+          {reportNotice && (
+            <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-2 text-xs text-emerald-100">
+              {reportNotice}
+            </p>
+          )}
           {messages.map((m) => {
             if (m.message_type === 'system') {
               return (
@@ -684,12 +706,24 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             const mine = m.sender_id === user?.id;
             return (
               <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                <div className={`iskra-chat-bubble max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-tr-sm bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
-                  {!mine && <p className="mb-0.5 text-[11px] font-semibold text-spark-300">{m.sender_nickname}</p>}
-                  <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                  <p className={`mt-1 text-[10px] ${mine ? 'text-white/70' : 'text-white/45'}`}>
-                    {new Date(m.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
-                  </p>
+                <div className="max-w-[80%]">
+                  <div className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-tr-sm bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
+                    {!mine && <p className="mb-0.5 text-[11px] font-semibold text-spark-300">{m.sender_nickname}</p>}
+                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    <p className={`mt-1 text-[10px] ${mine ? 'text-white/70' : 'text-white/45'}`}>
+                      {new Date(m.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                  {!mine && (
+                    <button
+                      type="button"
+                      onClick={() => { setReportNotice(null); setReportingMessageId(m.id); }}
+                      className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-white/40 transition-colors hover:bg-white/[0.05] hover:text-amber-200"
+                      aria-label="Пожаловаться на сообщение"
+                    >
+                      <Flag className="h-3 w-3" /> Пожаловаться
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -719,6 +753,15 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           </button>
         </div>
       </div>
+
+      {reportingMessageId && (
+        <MessageReportDialog
+          messageType="group"
+          messageId={reportingMessageId}
+          onClose={() => setReportingMessageId(null)}
+          onSubmitted={() => setReportNotice('Жалоба отправлена. Спасибо, что помогаешь поддерживать безопасность сообществ.')}
+        />
+      )}
 
       {showMembers && (
         <MembersPanel

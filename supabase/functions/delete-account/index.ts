@@ -1,13 +1,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isAllowedOrigin, parseAllowedOrigins } from "../_shared/origin-allowlist.mjs";
+import { isAllowedOrigin, parseAllowedOrigins } from "./origin-allowlist.mjs";
 
+// Origins are environment-specific. Never bake ephemeral Preview hosts into
+// the function: configure exact canonical origins in APP_ALLOWED_ORIGINS.
+// An unset value intentionally blocks browser-origin requests (fail closed).
 const allowedOrigins = parseAllowedOrigins(
   Deno.env.get("APP_ALLOWED_ORIGINS") ?? "",
-  [
-    "https://iskra-audit-preview.vercel.app",
-    "https://iskra-audit-preview-git-iskra-visual-polish-2026-12-24-iskra15.vercel.app",
-  ],
+  [],
 );
 
 function corsHeadersFor(origin: string | null): HeadersInit {
@@ -65,15 +65,51 @@ async function listUserFiles(
   return files;
 }
 
+async function listProtectedMatchMediaPaths(
+  admin: ReturnType<typeof createClient>,
+): Promise<Set<string>> {
+  const protectedPaths = new Set<string>();
+  let offset = 0;
+
+  // This service-role-only RPC unions active report evidence with rejected
+  // images awaiting adult-operator cleanup. Keep pagination stable and bounded.
+  while (true) {
+    const { data, error } = await admin
+      .rpc("list_account_deletion_protected_media_paths")
+      .order("image_path", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+
+    if (error) {
+      // Fail closed: never delete account media if evidence retention cannot
+      // be checked reliably.
+      throw new Error("Не удалось проверить фото, сохранённые для модерации.");
+    }
+
+    const entries = data ?? [];
+    for (const entry of entries) {
+      if (typeof entry.image_path === "string") {
+        protectedPaths.add(entry.image_path);
+      }
+    }
+
+    if (entries.length < PAGE_SIZE) break;
+    offset += entries.length;
+  }
+
+  return protectedPaths;
+}
+
 async function removeUserFiles(
   admin: ReturnType<typeof createClient>,
   userId: string,
   bucket: "avatars" | "match-media",
+  protectedPaths: ReadonlySet<string> = new Set<string>(),
 ): Promise<void> {
   const paths = await listUserFiles(admin, userId, bucket);
+  const deletablePaths = paths.filter((path) => !protectedPaths.has(path));
 
-  for (let index = 0; index < paths.length; index += 100) {
-    const batch = paths.slice(index, index + 100);
+  for (let index = 0; index < deletablePaths.length; index += 100) {
+    const batch = deletablePaths.slice(index, index + 100);
     const { error } = await admin.storage.from(bucket).remove(batch);
     if (error) throw new Error(`Не удалось очистить файлы аккаунта из хранилища ${bucket}.`);
   }
@@ -93,10 +129,15 @@ async function removeUserFilesFromExistingBuckets(
   // The account-deletion function can be deployed before an optional feature
   // bucket exists. Skip only absent allowlisted buckets; never ignore Storage
   // errors for a bucket that is present.
-  for (const bucket of ["avatars", "match-media"] as const) {
-    if (availableBuckets.has(bucket)) {
-      await removeUserFiles(admin, userId, bucket);
-    }
+  if (availableBuckets.has("avatars")) {
+    await removeUserFiles(admin, userId, "avatars");
+  }
+
+  if (availableBuckets.has("match-media")) {
+    // Secret/service keys bypass Storage RLS. Re-apply the evidence-retention
+    // rule explicitly so account deletion cannot erase an open report snapshot.
+    const protectedPaths = await listProtectedMatchMediaPaths(admin);
+    await removeUserFiles(admin, userId, "match-media", protectedPaths);
   }
 }
 

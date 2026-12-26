@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseConfigured } from '@/lib/supabase';
 import { AuthContext, type AuthContextValue } from '@/lib/authContext';
 import type { Profile } from '@/lib/types';
 
@@ -43,6 +43,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user?.id, loadProfile]);
 
   useEffect(() => {
+    if (!supabaseConfigured) {
+      // Keep the sign-in screen usable in an unconfigured Preview, without
+      // initializing a session against a guessed URL or placeholder key.
+      setSession(null);
+      setUser(null);
+      setProfile(null);
+      setProfileError(null);
+      setLoading(false);
+      return;
+    }
+
     let mounted = true;
     let authStateChanged = false;
 
@@ -147,4 +158,3 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-

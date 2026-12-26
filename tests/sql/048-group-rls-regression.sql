@@ -326,9 +326,17 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
+  -- A creator cannot bypass ownership transfer with a direct membership DELETE.
   DELETE FROM public.group_members
   WHERE group_id = v_public_group_id
     AND user_id = v_user_a;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'TEST_FAIL: direct deletion removed the current group creator';
+  END IF;
+
+  -- The supported leave RPC transfers creator and admin rights atomically.
+  PERFORM public.leave_group(v_public_group_id);
 
   v_claims := jsonb_build_object(
     'sub', v_user_b, 'role', 'authenticated',
@@ -337,11 +345,15 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
-  IF NOT private.is_group_admin(v_public_group_id) THEN
-    RAISE EXCEPTION 'TEST_FAIL: remaining member was not promoted after admin exit';
+  IF NOT private.is_group_admin(v_public_group_id)
+     OR NOT EXISTS (
+       SELECT 1 FROM public.groups
+       WHERE id = v_public_group_id AND created_by = v_user_b
+     ) THEN
+    RAISE EXCEPTION 'TEST_FAIL: remaining member was not promoted after creator exit';
   END IF;
 
-  -- If the final member leaves, the now-empty group must be removed.
+  -- If the final member leaves through the supported RPC, the group is removed.
   SELECT g.id INTO v_private_group_id
   FROM public.create_group(
     'Audit empty ' || substr(gen_random_uuid()::text, 1, 8),
@@ -349,9 +361,7 @@ BEGIN
     false
   ) AS g;
 
-  DELETE FROM public.group_members
-  WHERE group_id = v_private_group_id
-    AND user_id = v_user_b;
+  PERFORM public.leave_group(v_private_group_id);
 
   IF EXISTS (SELECT 1 FROM public.groups WHERE id = v_private_group_id) THEN
     RAISE EXCEPTION 'TEST_FAIL: empty group remains after its final member leaves';

@@ -5,17 +5,25 @@ BEGIN;
 DO $$
 DECLARE
   v_bucket_public boolean;
+  v_bucket_file_size_limit bigint;
+  v_bucket_allowed_mime_types text[];
   v_read_policy text;
   v_insert_policy text;
   v_update_policy text;
   v_delete_policy text;
 BEGIN
-  SELECT public INTO v_bucket_public
+  SELECT public, file_size_limit, allowed_mime_types
+    INTO v_bucket_public, v_bucket_file_size_limit, v_bucket_allowed_mime_types
   FROM storage.buckets
   WHERE id = 'avatars';
 
   IF v_bucket_public IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'avatars bucket must be private';
+  END IF;
+
+  IF v_bucket_file_size_limit IS DISTINCT FROM 2097152
+     OR v_bucket_allowed_mime_types IS DISTINCT FROM ARRAY['image/jpeg']::text[] THEN
+    RAISE EXCEPTION 'avatars bucket must enforce JPEG-only uploads up to 2 MiB';
   END IF;
 
   IF NOT EXISTS (
@@ -59,9 +67,8 @@ BEGIN
     AND policyname = 'avatars_insert_own';
   IF v_insert_policy IS NULL
      OR position('/avatar.jpg' in v_insert_policy) = 0
-     OR position('image/jpeg' in v_insert_policy) = 0
-     OR position('2097152' in v_insert_policy) = 0 THEN
-    RAISE EXCEPTION 'avatar insert policy is not sufficiently restricted';
+     OR position('private.is_current_user_active' in v_insert_policy) = 0 THEN
+    RAISE EXCEPTION 'avatar insert policy is not sufficiently restricted to the active owner';
   END IF;
 
   SELECT qual INTO v_update_policy

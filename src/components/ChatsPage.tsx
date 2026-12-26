@@ -8,10 +8,11 @@ import { getProfile } from '@/lib/profiles';
 import type { DirectMessage, Profile } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import {
-  Send, ArrowLeft, Loader2, AlertCircle, MessageCircle, Users, Trash2,
+  Send, ArrowLeft, Loader2, AlertCircle, MessageCircle, Users, Trash2, Flag,
 } from 'lucide-react';
 import SparkMark from './SparkMark';
 import Avatar from './Avatar';
+import MessageReportDialog from './MessageReportDialog';
 
 type Props = {
   initialUserId: string | null;
@@ -68,17 +69,24 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
     if (!user?.id) return;
     let fallbackTimer: number | null = null;
 
+    const handleVisibilityChange = () => {
+      if (document.hidden) return;
+      if (fallbackTimer !== null) void refreshConversationsSilently();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     const startFallback = () => {
       if (fallbackTimer !== null) return;
-      fallbackTimer = window.setInterval(() => { void refreshConversationsSilently(); }, 10000);
+      fallbackTimer = window.setInterval(() => {
+        if (!document.hidden) void refreshConversationsSilently();
+      }, 30000);
     };
     const stopFallback = () => {
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       fallbackTimer = null;
     };
-    // Realtime is the fast path; polling remains enabled as a safety net even
-    // while the channel reports SUBSCRIBED (some networks silently drop events).
-    startFallback();
+    // Prefer Realtime. Poll every 30 seconds only while the channel is unhealthy.
+    // Hidden tabs do not issue fallback requests.
 
     const channel = supabase
       .channel(`conversation-list-${user.id}`)
@@ -95,12 +103,17 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
         filter: `sender_id=eq.${user.id}`,
       }, () => { void refreshConversationsSilently(); })
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') void refreshConversationsSilently();
-        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') startFallback();
+        if (status === 'SUBSCRIBED') {
+          stopFallback();
+          void refreshConversationsSilently();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          startFallback();
+        }
       });
 
     return () => {
       stopFallback();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
   }, [user?.id, refreshConversationsSilently]);
@@ -217,6 +230,8 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [reportingMessageId, setReportingMessageId] = useState<string | null>(null);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const refreshRequestId = useRef(0);
@@ -285,16 +300,22 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (!document.hidden && fallbackTimer !== null) void refreshVisibleMessages();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     const startFallback = () => {
       if (fallbackTimer !== null) return;
-      fallbackTimer = window.setInterval(() => { void refreshVisibleMessages(); }, 5000);
+      fallbackTimer = window.setInterval(() => {
+        if (!document.hidden) void refreshVisibleMessages();
+      }, 30000);
     };
     const stopFallback = () => {
       if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       fallbackTimer = null;
     };
-    // Realtime is the fast path; polling remains active if the socket silently drops events.
-    startFallback();
+    // Realtime is the fast path. Start a 30-second fallback only after channel failure.
 
     const channel = supabase
       .channel(`dm-${user?.id}-${other.id}`)
@@ -358,8 +379,21 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
           }
         },
       )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'direct_messages',
+        },
+        (payload) => {
+          const removedId = (payload.old as { id?: string }).id;
+          if (removedId) setMessages((prev) => prev.filter((message) => message.id !== removedId));
+        },
+      )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
+          stopFallback();
           void refreshVisibleMessages();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           startFallback();
@@ -369,6 +403,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       active = false;
       refreshRequestId.current += 1;
       stopFallback();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
   }, [other.id, user?.id]);
@@ -443,6 +478,11 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
           </div>
         )}
         {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
+        {reportNotice && (
+          <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-2 text-xs text-emerald-100">
+            {reportNotice}
+          </p>
+        )}
         {err && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -477,12 +517,23 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
                 </div>
                 {mine && !deleted && (
                   <button
+                    type="button"
                     onClick={() => setConfirmDeleteId(m.id)}
                     className="absolute -top-2 left-0 hidden h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-ink-800 text-white/55 transition-colors hover:text-rose-300 group-hover:flex"
                     title="Удалить сообщение"
                     aria-label="Удалить сообщение"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {!mine && !deleted && (
+                  <button
+                    type="button"
+                    onClick={() => { setReportNotice(null); setReportingMessageId(m.id); }}
+                    className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-white/40 transition-colors hover:bg-white/[0.05] hover:text-amber-200"
+                    aria-label="Пожаловаться на сообщение"
+                  >
+                    <Flag className="h-3 w-3" /> Пожаловаться
                   </button>
                 )}
               </div>
@@ -512,6 +563,15 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             </div>
           </div>
         </div>
+      )}
+
+      {reportingMessageId && (
+        <MessageReportDialog
+          messageType="direct"
+          messageId={reportingMessageId}
+          onClose={() => setReportingMessageId(null)}
+          onSubmitted={() => setReportNotice('Жалоба отправлена. Спасибо, что помогаешь поддерживать безопасность чатов.')}
+        />
       )}
 
       {/* Composer */}

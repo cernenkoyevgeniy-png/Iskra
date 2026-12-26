@@ -3,6 +3,7 @@ import { AuthProvider } from '@/lib/auth';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { supabase } from '@/lib/supabase';
 import { getUnreadTotal } from '@/lib/messages';
+import { countMyUnreadMatchNotifications } from '@/lib/matches';
 import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
@@ -27,7 +28,8 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   const [peopleInitialSport, setPeopleInitialSport] = useState<string | null>(null);
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
-  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState<number | null>(null);
+  const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState(0);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
   // A lightweight in-app reminder for signed-in moderators. This is not a
@@ -72,6 +74,9 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
 
     let active = true;
     let inFlight = false;
+    // null means the initial count for this signed-in account is not known yet.
+    // Never carry another account's count across a session switch.
+    setUnreadMessagesCount(null);
     const refreshUnreadCount = async () => {
       if (inFlight) return;
       inFlight = true;
@@ -87,6 +92,35 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
 
     void refreshUnreadCount();
     const timer = window.setInterval(() => { void refreshUnreadCount(); }, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setUnreadMatchNotificationsCount(0);
+      return;
+    }
+
+    let active = true;
+    let inFlight = false;
+    const refreshMatchNotificationCount = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const count = await countMyUnreadMatchNotifications();
+        if (active) setUnreadMatchNotificationsCount(count);
+      } catch (error) {
+        console.warn('Could not refresh the unread match notification counter', error);
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void refreshMatchNotificationCount();
+    const timer = window.setInterval(() => { void refreshMatchNotificationCount(); }, 30000);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -115,7 +149,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
-      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} />
+      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} unreadMatchNotificationsCount={unreadMatchNotificationsCount} />
       <main className="app-shell-main">
         <Suspense fallback={
           <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">

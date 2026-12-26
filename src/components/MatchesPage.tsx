@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
-  Flag, ImagePlus, MessageCircle, Plus, RefreshCw, Search, Send, ShieldCheck, Trash2, Users, X,
+  Flag, ImagePlus, MessageCircle, Plus, RefreshCw, Search, Send, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, Users, X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { SPORT_CATEGORIES } from '@/lib/types';
@@ -11,13 +11,15 @@ import MatchMediaImage from '@/components/MatchMediaImage';
 import type { EventSubmissionInput, EventStatus } from '@/lib/events';
 import { joinEvent, leaveEvent } from '@/lib/events';
 import {
-  addMatchComment, deleteMatchComment, listMatchComments, listMatches, reportMatchComment,
-  listMyMatchSubmissions, listMyOrphanedMatchMedia, submitMatch, uploadMatchCoverImage, uploadMatchCommentImage,
-  deleteMatchMediaObject, MatchMediaCleanupError,
-  type MatchComment, type MatchCommentReportReason, type MatchSubmission, type PublicMatch,
+  addMatchComment, cancelMyMatchSubmission, cancelMyPublishedMatch, deleteMatchComment, listMatchComments,
+  listMatchInterestVotes, listMyMatchNotifications, markMyMatchNotificationRead, submitMatchReport,
+  listMatches, listMyRegisteredMatches, reportMatchComment, setMatchInterestVote, listMyMatchSubmissions, listMyOrphanedMatchMedia,
+  submitMatch, uploadMatchCoverImage, uploadMatchCommentImage, deleteMatchMediaObject, MatchMediaCleanupError,
+  type MatchComment, type MatchCommentReportReason, type MatchInterestSummary, type MatchInterestVote,
+  type MatchNotification, type MatchReportReason, type MatchSubmission, type PublicMatch,
 } from '@/lib/matches';
 
-type View = 'browse' | 'create' | 'mine';
+type View = 'browse' | 'create' | 'mine' | 'registered';
 
 const statusText: Record<EventStatus, string> = {
   pending: 'На проверке',
@@ -68,13 +70,19 @@ function toIso(value: string) {
 function MatchCard({
   match,
   busy,
+  interest,
+  interestBusy,
   onToggle,
+  onInterestChange,
   onCommentCountChange,
   onOrphanedPhotoAdded,
 }: {
   match: PublicMatch;
   busy: boolean;
+  interest: MatchInterestSummary;
+  interestBusy: boolean;
   onToggle: (match: PublicMatch) => void;
+  onInterestChange: (matchId: string, vote: MatchInterestVote) => void;
   onCommentCountChange: (matchId: string, delta: number) => void;
   onOrphanedPhotoAdded: (path: string) => Promise<void>;
 }) {
@@ -99,6 +107,12 @@ function MatchCard({
   const [reportSaving, setReportSaving] = useState<string | null>(null);
   const [reportedCommentIds, setReportedCommentIds] = useState<string[]>([]);
   const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const [matchReportOpen, setMatchReportOpen] = useState(false);
+  const [matchReportReason, setMatchReportReason] = useState<MatchReportReason>('unsafe_location');
+  const [matchReportDetails, setMatchReportDetails] = useState('');
+  const [matchReportSaving, setMatchReportSaving] = useState(false);
+  const [matchReported, setMatchReported] = useState(false);
+  const [matchReportError, setMatchReportError] = useState<string | null>(null);
 
   const refreshComments = useCallback(async () => {
     setCommentsLoading(true);
@@ -212,6 +226,25 @@ function MatchCard({
     }
   };
 
+  const submitMatchListingReport = async (event: FormEvent) => {
+    event.preventDefault();
+    if (matchReportSaving || matchReported) return;
+    setMatchReportSaving(true);
+    setMatchReportError(null);
+    setReportNotice(null);
+    try {
+      await submitMatchReport(match.id, matchReportReason, matchReportDetails);
+      setMatchReported(true);
+      setMatchReportOpen(false);
+      setMatchReportDetails('');
+      setReportNotice('Жалоба на матч отправлена назначенному модератору.');
+    } catch (cause) {
+      setMatchReportError(cause instanceof Error ? cause.message : 'Не удалось отправить жалобу на матч.');
+    } finally {
+      setMatchReportSaving(false);
+    }
+  };
+
   const submitCommentReport = async (event: FormEvent, commentId: string) => {
     event.preventDefault();
     if (reportSaving) return;
@@ -260,6 +293,70 @@ function MatchCard({
         >
           {busy ? 'Сохранение…' : match.is_registered ? 'Отменить запись' : full ? 'Мест нет' : 'Записаться'}
         </button>
+      </div>
+
+      <div className="border-t border-white/10 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-white/40">Проблема с объявлением?</span>
+          {matchReported ? (
+            <span className="text-xs text-emerald-200/75">Жалоба отправлена</span>
+          ) : (
+            <button type="button" onClick={() => setMatchReportOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-white/55 transition hover:border-amber-300/30 hover:text-amber-100">
+              <Flag className="h-3.5 w-3.5" /> Пожаловаться на матч
+            </button>
+          )}
+        </div>
+        {matchReportError && <p role="alert" className="mt-2 text-xs text-rose-200">{matchReportError}</p>}
+        {matchReportOpen && !matchReported && (
+          <form onSubmit={(event) => void submitMatchListingReport(event)} className="mt-3 space-y-2 rounded-xl border border-white/10 bg-ink-950/60 p-3">
+            <label className="block text-xs font-semibold text-white/65">Причина жалобы
+              <select value={matchReportReason} onChange={(event) => setMatchReportReason(event.target.value as MatchReportReason)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-ink-900 px-3 py-2 text-xs text-white">
+                <option value="unsafe_location">Небезопасная площадка или обстоятельства</option>
+                <option value="misleading">Недостоверная информация</option>
+                <option value="personal_data">Личные данные или контакты</option>
+                <option value="spam">Спам</option>
+                <option value="inappropriate">Неподходящий контент</option>
+                <option value="other">Другая причина</option>
+              </select>
+            </label>
+            <textarea value={matchReportDetails} onChange={(event) => setMatchReportDetails(event.target.value)} maxLength={500} rows={2} placeholder="Пояснение (необязательно)" className="w-full resize-y rounded-lg border border-white/10 bg-ink-900 px-3 py-2 text-xs text-white outline-none focus:border-spark-500/60" />
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={matchReportSaving} className="rounded-full bg-spark-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{matchReportSaving ? 'Отправка…' : 'Отправить жалобу'}</button>
+              <button type="button" disabled={matchReportSaving} onClick={() => setMatchReportOpen(false)} className="rounded-full border border-white/15 px-3 py-2 text-xs text-white/65 disabled:opacity-40">Отмена</button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      <div className="border-t border-white/10 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-white/65">Оценка матча</span>
+          <span className="text-[10px] text-white/35">Голоса анонимны · выбор можно изменить</span>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={interestBusy}
+            aria-label={interest.my_vote === 1 ? 'Убрать голос за матч' : 'Голосовать за матч'}
+            aria-pressed={interest.my_vote === 1}
+            onClick={() => onInterestChange(match.id, interest.my_vote === 1 ? null : 1)}
+            className={'inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-bold transition disabled:opacity-40 ' + (interest.my_vote === 1 ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200' : 'border-white/15 text-white/70 hover:bg-white/5')}
+          >
+            <ThumbsUp className="h-3.5 w-3.5" />
+            За · {interest.positive_count}
+          </button>
+          <button
+            type="button"
+            disabled={interestBusy}
+            aria-label={interest.my_vote === -1 ? 'Убрать голос против матча' : 'Голосовать против матча'}
+            aria-pressed={interest.my_vote === -1}
+            onClick={() => onInterestChange(match.id, interest.my_vote === -1 ? null : -1)}
+            className={'inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-bold transition disabled:opacity-40 ' + (interest.my_vote === -1 ? 'border-rose-400/50 bg-rose-500/15 text-rose-200' : 'border-white/15 text-white/70 hover:bg-white/5')}
+          >
+            <ThumbsDown className="h-3.5 w-3.5" />
+            Против · {interest.negative_count}
+          </button>
+        </div>
       </div>
 
       <div className="border-t border-white/10">
@@ -619,27 +716,103 @@ function MatchSubmissionForm({
   );
 }
 
-function MyMatches({ rows }: { rows: MatchSubmission[] }) {
-  if (!rows.length) {
-    return <p className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-white/45">Ты ещё не отправлял матчи на проверку.</p>;
-  }
+function MyMatches({
+  rows,
+  notifications,
+  busyId,
+  notificationBusyId,
+  onCancel,
+  onCancelPublished,
+  onMarkNotificationRead,
+}: {
+  rows: MatchSubmission[];
+  notifications: MatchNotification[];
+  busyId: string | null;
+  notificationBusyId: string | null;
+  onCancel: (matchId: string) => void;
+  onCancelPublished: (matchId: string) => void;
+  onMarkNotificationRead: (notificationId: string) => void;
+}) {
   return (
-    <div className="space-y-3">
-      {rows.map((row) => (
-        <article key={row.id} className="rounded-2xl border border-white/10 bg-ink-900/70 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-bold text-white">{row.title}</h3>
-            <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">{statusText[row.status] ?? row.status}</span>
+    <div className="space-y-4">
+      {notifications.length > 0 && (
+        <section className="rounded-2xl border border-sky-300/20 bg-sky-300/[0.035] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-sky-100">Уведомления по матчам</h3>
+            <span className="text-xs text-white/40">{notifications.filter((item) => !item.read_at).length} новых</span>
           </div>
-          <p className="mt-2 text-xs text-white/50">{formatDate(row.starts_at)}</p>
-          {row.image_path && <MatchMediaImage path={row.image_path} alt={row.title} className="mt-3 aspect-[16/9] max-w-md rounded-xl bg-white/[0.03]" />}
-          {row.moderator_note && <p className="mt-3 text-sm text-white/65">Комментарий модератора: {row.moderator_note}</p>}
-        </article>
-      ))}
+          <div className="mt-3 space-y-2">
+            {notifications.map((item) => (
+              <article key={item.notification_id} className="rounded-xl border border-white/10 bg-ink-950/60 p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-white">{item.match_title}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-white/65">{item.message}</p>
+                    <time className="mt-2 block text-[10px] text-white/35">
+                      {new Date(item.created_at).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })}
+                    </time>
+                  </div>
+                  {!item.read_at && (
+                    <button
+                      type="button"
+                      disabled={notificationBusyId === item.notification_id}
+                      onClick={() => onMarkNotificationRead(item.notification_id)}
+                      className="rounded-full border border-sky-300/25 px-3 py-1.5 text-[10px] font-semibold text-sky-100 disabled:opacity-40"
+                    >
+                      {notificationBusyId === item.notification_id ? 'Сохранение…' : 'Прочитано'}
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!rows.length ? (
+        <p className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-white/45">Ты ещё не отправлял матчи на проверку.</p>
+      ) : (
+        rows.map((row) => (
+          <article key={row.id} className="rounded-2xl border border-white/10 bg-ink-900/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-white">{row.title}</h3>
+              <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">{statusText[row.status] ?? row.status}</span>
+            </div>
+            <p className="mt-2 text-xs text-white/50">{formatDate(row.starts_at)}</p>
+            {row.image_path && <MatchMediaImage path={row.image_path} alt={row.title} className="mt-3 aspect-[16/9] max-w-md rounded-xl bg-white/[0.03]" />}
+            {row.moderator_note && <p className="mt-3 text-sm text-white/65">Комментарий модератора: {row.moderator_note}</p>}
+            {row.status === 'pending' && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+                <p className="text-xs text-white/40">Пока заявка не рассмотрена, её можно отозвать.</p>
+                <button
+                  type="button"
+                  disabled={Boolean(busyId)}
+                  onClick={() => onCancel(row.id)}
+                  className="rounded-full border border-rose-400/30 px-3.5 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40"
+                >
+                  {busyId === row.id ? 'Отзываем…' : 'Отозвать заявку'}
+                </button>
+              </div>
+            )}
+            {row.status === 'approved' && new Date(row.starts_at).getTime() > Date.now() && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+                <p className="text-xs text-white/40">Участники получат уведомление об отмене.</p>
+                <button
+                  type="button"
+                  disabled={Boolean(busyId)}
+                  onClick={() => onCancelPublished(row.id)}
+                  className="rounded-full border border-rose-400/30 px-3.5 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40"
+                >
+                  {busyId === row.id ? 'Отменяем…' : 'Отменить опубликованный матч'}
+                </button>
+              </div>
+            )}
+          </article>
+        ))
+      )}
     </div>
   );
 }
-
 export default function MatchesPage() {
   const { user } = useAuth();
   const [view, setView] = useState<View>('browse');
@@ -647,8 +820,13 @@ export default function MatchesPage() {
   const [search, setSearch] = useState('');
   const [matches, setMatches] = useState<PublicMatch[]>([]);
   const [mine, setMine] = useState<MatchSubmission[]>([]);
+  const [matchNotifications, setMatchNotifications] = useState<MatchNotification[]>([]);
+  const [notificationBusyId, setNotificationBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyMatch, setBusyMatch] = useState<string | null>(null);
+  const [interestByMatchId, setInterestByMatchId] = useState<Record<string, MatchInterestSummary>>({});
+  const [busyInterestMatchId, setBusyInterestMatchId] = useState<string | null>(null);
+  const [busySubmissionId, setBusySubmissionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [orphanedPhotoPaths, setOrphanedPhotoPaths] = useState<string[]>([]);
@@ -671,12 +849,34 @@ export default function MatchesPage() {
     setLoading(true);
     setError(null);
     try {
-      if (view === 'browse') {
-        const rows = await listMatches(filter);
-        if (requestId === refreshRequestId.current) setMatches(rows);
+      if (view === 'browse' || view === 'registered') {
+        const rows = view === 'registered'
+          ? await listMyRegisteredMatches(filter)
+          : await listMatches(filter);
+        const summaries = await listMatchInterestVotes(rows.map((match) => match.id));
+        if (requestId === refreshRequestId.current) {
+          const nextInterest: Record<string, MatchInterestSummary> = {};
+          for (const match of rows) {
+            nextInterest[match.id] = {
+              match_id: match.id,
+              positive_count: 0,
+              negative_count: 0,
+              my_vote: null,
+            };
+          }
+          for (const summary of summaries) nextInterest[summary.match_id] = summary;
+          setMatches(rows);
+          setInterestByMatchId(nextInterest);
+        }
       } else if (view === 'mine') {
-        const rows = await listMyMatchSubmissions();
-        if (requestId === refreshRequestId.current) setMine(rows);
+        const [rows, notifications] = await Promise.all([
+          listMyMatchSubmissions(),
+          listMyMatchNotifications(),
+        ]);
+        if (requestId === refreshRequestId.current) {
+          setMine(rows);
+          setMatchNotifications(notifications);
+        }
       }
     } catch (cause) {
       if (requestId === refreshRequestId.current) {
@@ -772,12 +972,81 @@ export default function MatchesPage() {
     try {
       if (match.is_registered) await leaveEvent(match.id);
       else await joinEvent(match.id);
-      const rows = await listMatches(filter);
-      setMatches(rows);
+      await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Не удалось изменить запись на матч.');
     } finally {
       setBusyMatch(null);
+    }
+  };
+
+  const changeMatchInterest = async (matchId: string, vote: MatchInterestVote) => {
+    if (busyInterestMatchId) return;
+    setBusyInterestMatchId(matchId);
+    setError(null);
+    try {
+      const summary = await setMatchInterestVote(matchId, vote);
+      setInterestByMatchId((current) => ({ ...current, [matchId]: summary }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось сохранить голос.');
+    } finally {
+      setBusyInterestMatchId(null);
+    }
+  };
+
+  const withdrawPendingMatch = async (matchId: string) => {
+    if (busySubmissionId) return;
+    if (!window.confirm('Отозвать заявку на матч? После этого её нельзя будет отправить обратно.')) return;
+    setBusySubmissionId(matchId);
+    setError(null);
+    setNotice(null);
+    try {
+      await cancelMyMatchSubmission(matchId);
+      setNotice('Заявка на матч отозвана.');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось отозвать заявку.');
+    } finally {
+      setBusySubmissionId(null);
+    }
+  };
+
+  const cancelPublishedMatch = async (matchId: string) => {
+    if (busySubmissionId) return;
+    const reason = window.prompt('Кратко укажи причину отмены. Этот текст получат записанные участники.');
+    if (reason === null) return;
+    if (reason.trim().length < 5 || reason.trim().length > 300) {
+      setError('Причина отмены должна содержать от 5 до 300 символов.');
+      return;
+    }
+    if (!window.confirm('Отменить опубликованный матч? Все записи будут отменены, участники получат уведомление.')) return;
+    setBusySubmissionId(matchId);
+    setError(null);
+    setNotice(null);
+    try {
+      const notified = await cancelMyPublishedMatch(matchId, reason);
+      setNotice(`Матч отменён. Уведомления отправлены участникам: ${notified}.`);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось отменить опубликованный матч.');
+    } finally {
+      setBusySubmissionId(null);
+    }
+  };
+
+  const markNotificationRead = async (notificationId: string) => {
+    if (notificationBusyId) return;
+    setNotificationBusyId(notificationId);
+    setError(null);
+    try {
+      await markMyMatchNotificationRead(notificationId);
+      setMatchNotifications((current) => current.map((item) => item.notification_id === notificationId
+        ? { ...item, read_at: new Date().toISOString() }
+        : item));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Не удалось отметить уведомление прочитанным.');
+    } finally {
+      setNotificationBusyId(null);
     }
   };
 
@@ -811,6 +1080,7 @@ export default function MatchesPage() {
 
       <div className="mt-5 flex flex-wrap gap-2">
         <button type="button" onClick={() => { setView('browse'); setNotice(null); }} className={tabClass(view === 'browse')}>Матчи</button>
+        <button type="button" onClick={() => { setView('registered'); setNotice(null); setError(null); }} className={tabClass(view === 'registered')}>Мои записи</button>
         <button type="button" onClick={() => { setView('create'); setError(null); }} className={tabClass(view === 'create')}>Создать матч</button>
         <button type="button" onClick={() => { setView('mine'); setNotice(null); }} className={tabClass(view === 'mine')}>Мои заявки</button>
       </div>
@@ -832,7 +1102,7 @@ export default function MatchesPage() {
         <p className="text-xs leading-5 text-white/55">Заявки на матчи проходят независимую проверку. Публикация, запись и комментарии включаются только после назначения и проверки взрослого оператора администратором базы.</p>
       </div>
 
-      {view === 'browse' && (
+      {(view === 'browse' || view === 'registered') && (
         <>
           <div className="mt-5 flex flex-wrap items-end gap-3">
             <label className="text-xs font-semibold text-white/55">Вид спорта
@@ -861,9 +1131,13 @@ export default function MatchesPage() {
           {!loading && matches.length === 0 && !error && (
             <div className="mt-6 rounded-3xl border border-dashed border-white/15 p-10 text-center">
               <CalendarDays className="mx-auto h-8 w-8 text-white/30" />
-              <p className="mt-3 font-semibold text-white/70">Пока нет опубликованных матчей</p>
-              <p className="mt-1 text-sm leading-6 text-white/40">Можешь предложить матч. Он появится здесь после независимой проверки и включения публикации взрослым оператором.</p>
-              <button type="button" onClick={() => setView('create')} className="mt-4 inline-flex items-center gap-2 rounded-full bg-spark-500 px-4 py-2.5 text-xs font-bold text-white"><Plus className="h-4 w-4" /> Создать матч</button>
+              <p className="mt-3 font-semibold text-white/70">{view === 'registered' ? 'Пока нет предстоящих записей' : 'Пока нет опубликованных матчей'}</p>
+              <p className="mt-1 text-sm leading-6 text-white/40">{view === 'registered' ? 'Запишись на матч в общей афише — он появится здесь. Список виден только тебе.' : 'Можешь предложить матч. Он появится здесь после независимой проверки и включения публикации взрослым оператором.'}</p>
+              {view === 'registered' ? (
+                <button type="button" onClick={() => setView('browse')} className="mt-4 inline-flex items-center gap-2 rounded-full bg-spark-500 px-4 py-2.5 text-xs font-bold text-white"><Search className="h-4 w-4" /> Найти матч</button>
+              ) : (
+                <button type="button" onClick={() => setView('create')} className="mt-4 inline-flex items-center gap-2 rounded-full bg-spark-500 px-4 py-2.5 text-xs font-bold text-white"><Plus className="h-4 w-4" /> Создать матч</button>
+              )}
             </div>
           )}
           {!loading && matches.length > 0 && visibleMatches.length === 0 && (
@@ -875,7 +1149,17 @@ export default function MatchesPage() {
             </div>
           )}
           {!loading && visibleMatches.length > 0 && <div className="mt-5 grid gap-4 lg:grid-cols-2">{visibleMatches.map((match) => (
-            <MatchCard key={match.id} match={match} busy={busyMatch === match.id} onToggle={toggleRegistration} onCommentCountChange={updateCommentCount} onOrphanedPhotoAdded={addOrphanedPhotoPath} />
+            <MatchCard
+              key={match.id}
+              match={match}
+              busy={busyMatch === match.id}
+              interest={interestByMatchId[match.id] ?? { match_id: match.id, positive_count: 0, negative_count: 0, my_vote: null }}
+              interestBusy={Boolean(busyInterestMatchId)}
+              onToggle={toggleRegistration}
+              onInterestChange={changeMatchInterest}
+              onCommentCountChange={updateCommentCount}
+              onOrphanedPhotoAdded={addOrphanedPhotoPath}
+            />
           ))}</div>}
           <p className="mt-8 border-t border-white/10 pt-4 text-xs leading-5 text-white/35">Площадка: Москва. Запись и комментарии доступны только для опубликованных проверенных матчей. Личные контакты и точные адреса не публикуются.</p>
         </>
@@ -885,7 +1169,15 @@ export default function MatchesPage() {
 
       {view === 'mine' && (
         <div className="mt-5">
-          {loading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div> : <MyMatches rows={mine} />}
+          {loading ? <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div> : <MyMatches
+            rows={mine}
+            notifications={matchNotifications}
+            busyId={busySubmissionId}
+            notificationBusyId={notificationBusyId}
+            onCancel={withdrawPendingMatch}
+            onCancelPublished={cancelPublishedMatch}
+            onMarkNotificationRead={markNotificationRead}
+          />}
         </div>
       )}
     </section>

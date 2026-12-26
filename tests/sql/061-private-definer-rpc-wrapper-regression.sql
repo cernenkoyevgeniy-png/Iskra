@@ -4,11 +4,32 @@ BEGIN;
 
 DO $test$
 DECLARE
-  v_actor uuid := '00000000-0000-4000-8000-000000000099'::uuid;
+  v_actor uuid := gen_random_uuid();
   v_count int;
   v_cards jsonb;
   v_failed boolean;
 BEGIN
+  -- Create a disposable Auth identity so active-session RPC guards can be
+  -- exercised with this synthetic SQL JWT. The surrounding transaction rolls
+  -- the fixture back after the regression completes.
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES (
+    v_actor,
+    'authenticated',
+    'authenticated',
+    'rpc-wrapper-' || v_actor::text || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'rpc_wrapper_' || substr(v_actor::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(),
+    now()
+  );
+
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -36,9 +57,16 @@ BEGIN
       )
       AND (NOT p.prosecdef OR NOT (p.proconfig @> ARRAY['search_path=""']))
   ) OR (
-    SELECT count(*) FROM pg_proc p
+    SELECT count(DISTINCT p.proname) FROM pg_proc p
     JOIN pg_namespace n ON n.oid=p.pronamespace
-    WHERE n.nspname='private' AND p.proname LIKE 'iskra_rpc_%'
+    WHERE n.nspname='private'
+      AND p.proname IN (
+        'iskra_rpc_accept_group_invitation','iskra_rpc_get_match_cards',
+        'iskra_rpc_get_profile_visible','iskra_rpc_list_recommended',
+        'iskra_rpc_list_reports','iskra_rpc_record_swipe',
+        'iskra_rpc_search_by_school','iskra_rpc_search_profiles',
+        'iskra_rpc_search_public_groups'
+      )
   ) <> 9 THEN
     RAISE EXCEPTION 'Private RPC implementations must retain SECURITY DEFINER and empty search_path';
   END IF;
@@ -78,8 +106,12 @@ BEGIN
     RAISE EXCEPTION 'list_recommended should return an empty array without a caller profile';
   END IF;
 
-  IF public.search_by_school('__iskra_no_such_school__','__iskra_no_such_grade__',1) <> '[]'::jsonb THEN
-    RAISE EXCEPTION 'search_by_school returned an unexpected fixture';
+  IF has_function_privilege(
+    'authenticated',
+    'public.search_by_school(text,text,integer)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'school/class discovery must be disabled for authenticated browser clients';
   END IF;
 
   IF public.search_profiles('__iskra_no_such_nickname__',ARRAY['__iskra_no_such_interest__'],1) <> '[]'::jsonb THEN

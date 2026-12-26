@@ -16,6 +16,26 @@ DECLARE
   v_is_definer boolean;
   v_failed boolean := false;
 BEGIN
+  -- A signed-in synthetic JWT must always correspond to a real disposable
+  -- Auth identity. The surrounding transaction removes the fixture.
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES (
+    '00000000-0000-4000-8000-000000000099'::uuid,
+    'authenticated',
+    'authenticated',
+    'event-privacy-' || '00000000-0000-4000-8000-000000000099' || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'event_privacy_' || substr('00000000-0000-4000-8000-000000000099', 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(),
+    now()
+  );
+
   IF v_public_list IS NULL OR v_private_list IS NULL
      OR v_public_create IS NULL OR v_private_create IS NULL
      OR v_public_review IS NULL OR v_private_review IS NULL THEN

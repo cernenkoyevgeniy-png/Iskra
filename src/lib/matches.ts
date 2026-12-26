@@ -33,7 +33,26 @@ export type MatchSubmission = {
   image_path: string | null;
 };
 
+export type MatchInterestVote = -1 | 1 | null;
+
+export type MatchInterestSummary = {
+  match_id: string;
+  positive_count: number;
+  negative_count: number;
+  my_vote: -1 | 1 | null;
+};
+
 export type MatchCommentReportReason = 'spam' | 'harassment' | 'personal_data' | 'inappropriate' | 'other';
+export type MatchReportReason = 'unsafe_location' | 'misleading' | 'personal_data' | 'spam' | 'inappropriate' | 'other';
+
+export type MatchNotification = {
+  notification_id: string;
+  match_id: string | null;
+  match_title: string;
+  message: string;
+  read_at: string | null;
+  created_at: string;
+};
 
 export type MatchComment = {
   id: string;
@@ -45,6 +64,16 @@ export type MatchComment = {
   image_status: 'pending' | 'approved' | 'rejected' | null;
 };
 
+export async function listMyRegisteredMatches(sportKey?: string): Promise<PublicMatch[]> {
+  const { data, error } = await supabase.rpc('list_my_registered_matches', {
+    p_city: LAUNCH_CITY,
+    p_sport_key: sportKey || null,
+    p_limit: 50,
+  });
+  if (error) throw normalizeSportsBackendError(error);
+  return (data ?? []) as PublicMatch[];
+}
+
 export async function listMatches(sportKey?: string): Promise<PublicMatch[]> {
   const { data, error } = await supabase.rpc('list_matches', {
     p_city: LAUNCH_CITY,
@@ -53,6 +82,33 @@ export async function listMatches(sportKey?: string): Promise<PublicMatch[]> {
   });
   if (error) throw normalizeSportsBackendError(error);
   return (data ?? []) as PublicMatch[];
+}
+
+export async function listMatchInterestVotes(matchIds: string[]): Promise<MatchInterestSummary[]> {
+  if (matchIds.length === 0) return [];
+  if (matchIds.length > 50) throw new Error('За один запрос можно загрузить не более 50 матчей.');
+
+  const { data, error } = await supabase.rpc('list_match_interest_votes', {
+    p_match_ids: Array.from(new Set(matchIds)),
+  });
+  if (error) throw normalizeSportsBackendError(error);
+  return (data ?? []) as MatchInterestSummary[];
+}
+
+export async function setMatchInterestVote(
+  matchId: string,
+  vote: MatchInterestVote,
+): Promise<MatchInterestSummary> {
+  const { data, error } = await supabase.rpc('set_match_interest_vote', {
+    p_match_id: matchId,
+    p_vote: vote,
+  });
+  if (error) throw normalizeSportsBackendError(error);
+  const row = Array.isArray(data) ? data[0] : null;
+  if (!row || typeof row.match_id !== 'string') {
+    throw new Error('Сервер не вернул результат голосования.');
+  }
+  return row as MatchInterestSummary;
 }
 
 export async function submitMatch(input: EventSubmissionInput): Promise<string> {
@@ -81,6 +137,64 @@ export async function listMyMatchSubmissions(): Promise<MatchSubmission[]> {
   const { data, error } = await supabase.rpc('list_my_match_submissions');
   if (error) throw normalizeSportsBackendError(error);
   return (data ?? []) as MatchSubmission[];
+}
+
+export async function cancelMyMatchSubmission(matchId: string): Promise<void> {
+  const { error } = await supabase.rpc('cancel_my_match_submission', {
+    p_match_id: matchId,
+  });
+  if (error) throw normalizeSportsBackendError(error);
+}
+
+export async function cancelMyPublishedMatch(matchId: string, reason: string): Promise<number> {
+  const { data, error } = await supabase.rpc('cancel_my_published_match', {
+    p_match_id: matchId,
+    p_reason: reason.trim(),
+  });
+  if (error) throw normalizeSportsBackendError(error);
+  const count = Number(data);
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error('Сервер не вернул число уведомлённых участников.');
+  }
+  return count;
+}
+
+export async function submitMatchReport(
+  matchId: string,
+  reason: MatchReportReason,
+  details = '',
+): Promise<string> {
+  const { data, error } = await supabase.rpc('create_match_report', {
+    p_match_id: matchId,
+    p_reason: reason,
+    p_details: details.trim() || null,
+  });
+  if (error) throw normalizeSportsBackendError(error);
+  if (typeof data !== 'string') throw new Error('Сервер не вернул номер жалобы.');
+  return data;
+}
+
+export async function listMyMatchNotifications(): Promise<MatchNotification[]> {
+  const { data, error } = await supabase.rpc('list_my_match_notifications', { p_limit: 30 });
+  if (error) throw normalizeSportsBackendError(error);
+  return (data ?? []) as MatchNotification[];
+}
+
+export async function countMyUnreadMatchNotifications(): Promise<number> {
+  const { data, error } = await supabase.rpc('count_my_unread_match_notifications');
+  if (error) throw normalizeSportsBackendError(error);
+  const count = Number(data);
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new Error('Сервер вернул некорректное количество непрочитанных уведомлений.');
+  }
+  return count;
+}
+
+export async function markMyMatchNotificationRead(notificationId: string): Promise<void> {
+  const { error } = await supabase.rpc('mark_my_match_notification_read', {
+    p_notification_id: notificationId,
+  });
+  if (error) throw normalizeSportsBackendError(error);
 }
 
 export async function listMatchComments(

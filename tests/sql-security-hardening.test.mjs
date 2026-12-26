@@ -4,7 +4,7 @@ import { readdir, readFile } from 'node:fs/promises';
 
 const migrationRoot = new URL('../supabase/migrations/', import.meta.url);
 const migrationFiles = (await readdir(migrationRoot))
-  .filter((name) => /^20261224\d+.*\.sql$/.test(name))
+  .filter((name) => /^202612(?:24|26)\d+.*\.sql$/.test(name))
   .sort();
 const migrations = await Promise.all(migrationFiles.map(async (name) => ({
   name,
@@ -39,12 +39,30 @@ test('every SECURITY DEFINER function pins an empty search_path', () => {
 });
 
 test('public RPC wrappers are SECURITY INVOKER, never SECURITY DEFINER', () => {
-  const publicFunctions = functions.filter(({ name }) => name.startsWith('public.'));
+  // This one public-schema function is an internal service-role-only helper,
+  // not a browser RPC. It exists so the authenticated Edge Function can query
+  // the retention paths through PostgREST with its service-role key.
+  const publicFunctions = functions.filter(({ name }) =>
+    name.startsWith('public.')
+    && name !== 'public.list_account_deletion_protected_media_paths',
+  );
   assert.ok(publicFunctions.length >= 20, 'expected the public RPC wrapper inventory');
   const unsafe = publicFunctions.filter(({ body }) =>
     /SECURITY\s+DEFINER/i.test(body) || !/SECURITY\s+INVOKER/i.test(body),
   );
   assert.deepEqual(unsafe.map(({ migration, name }) => ({ migration, name })), []);
+});
+
+
+test('the account-deletion evidence helper is service-role-only, not a browser RPC', () => {
+  const helper = functions.find(({ name }) =>
+    name === 'public.list_account_deletion_protected_media_paths'
+  );
+  assert.ok(helper, 'the internal evidence-retention helper must exist');
+  assert.ok(helper.body.includes('SECURITY DEFINER'));
+  assert.ok(helper.body.includes("SET search_path = ''"));
+  assert.match(allMigrationSql, /REVOKE ALL ON FUNCTION public\.list_account_deletion_protected_media_paths\(\)\s+FROM PUBLIC, anon, authenticated;/i);
+  assert.match(allMigrationSql, /GRANT EXECUTE ON FUNCTION public\.list_account_deletion_protected_media_paths\(\)\s+TO service_role;/i);
 });
 
 test('new media bucket is private and constrained to small JPEG uploads', () => {
@@ -80,7 +98,10 @@ test('private SECURITY DEFINER functions revoke default client execution', () =>
 });
 
 test('public RPC wrappers revoke public defaults and grant only authenticated execution', () => {
-  const publicFunctions = functions.filter(({ name }) => name.startsWith('public.'));
+  const publicFunctions = functions.filter(({ name }) =>
+    name.startsWith('public.')
+    && name !== 'public.list_account_deletion_protected_media_paths',
+  );
   assert.ok(publicFunctions.length >= 30, 'expected the public RPC wrapper inventory');
 
   const missingGrants = publicFunctions.filter(({ name }) => {

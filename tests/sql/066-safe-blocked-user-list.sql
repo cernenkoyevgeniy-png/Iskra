@@ -3,11 +3,32 @@ BEGIN;
 
 DO $test$
 DECLARE
+  v_actor uuid := '00000000-0000-4000-8000-000000000099'::uuid;
   v_private oid := to_regprocedure('private.iskra_rpc_list_my_blocked_users()');
   v_public oid := to_regprocedure('public.list_my_blocked_users()');
   v_public_is_definer boolean;
   v_count bigint;
 BEGIN
+  -- A signed-in synthetic JWT must always correspond to a real disposable
+  -- Auth identity. The surrounding transaction removes the fixture.
+  INSERT INTO auth.users (
+    id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES (
+    '00000000-0000-4000-8000-000000000099'::uuid,
+    'authenticated',
+    'authenticated',
+    'blocked-list-' || '00000000-0000-4000-8000-000000000099' || '@example.invalid',
+    '{}'::jsonb,
+    jsonb_build_object(
+      'nickname', 'blocked_list_' || substr('00000000-0000-4000-8000-000000000099', 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
+    now(),
+    now()
+  );
+
   IF v_private IS NULL OR v_public IS NULL THEN
     RAISE EXCEPTION 'Blocked-user RPCs are missing';
   END IF;
@@ -38,7 +59,7 @@ BEGIN
   PERFORM set_config(
     'request.jwt.claims',
     json_build_object(
-      'sub', '00000000-0000-4000-8000-000000000099',
+      'sub', v_actor,
       'role', 'authenticated',
       'app_metadata', '{}'::json
     )::text,
