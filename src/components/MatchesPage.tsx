@@ -11,11 +11,12 @@ import MatchMediaImage from '@/components/MatchMediaImage';
 import type { EventSubmissionInput, EventStatus } from '@/lib/events';
 import { joinEvent, leaveEvent } from '@/lib/events';
 import {
-  addMatchComment, cancelMyMatchSubmission, deleteMatchComment, listMatchComments, listMatchInterestVotes,
+  addMatchComment, cancelMyMatchSubmission, cancelMyPublishedMatch, deleteMatchComment, listMatchComments,
+  listMatchInterestVotes, listMyMatchNotifications, markMyMatchNotificationRead, submitMatchReport,
   listMatches, listMyRegisteredMatches, reportMatchComment, setMatchInterestVote, listMyMatchSubmissions, listMyOrphanedMatchMedia,
   submitMatch, uploadMatchCoverImage, uploadMatchCommentImage, deleteMatchMediaObject, MatchMediaCleanupError,
   type MatchComment, type MatchCommentReportReason, type MatchInterestSummary, type MatchInterestVote,
-  type MatchSubmission, type PublicMatch,
+  type MatchNotification, type MatchReportReason, type MatchSubmission, type PublicMatch,
 } from '@/lib/matches';
 
 type View = 'browse' | 'create' | 'mine' | 'registered';
@@ -106,6 +107,12 @@ function MatchCard({
   const [reportSaving, setReportSaving] = useState<string | null>(null);
   const [reportedCommentIds, setReportedCommentIds] = useState<string[]>([]);
   const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const [matchReportOpen, setMatchReportOpen] = useState(false);
+  const [matchReportReason, setMatchReportReason] = useState<MatchReportReason>('unsafe_location');
+  const [matchReportDetails, setMatchReportDetails] = useState('');
+  const [matchReportSaving, setMatchReportSaving] = useState(false);
+  const [matchReported, setMatchReported] = useState(false);
+  const [matchReportError, setMatchReportError] = useState<string | null>(null);
 
   const refreshComments = useCallback(async () => {
     setCommentsLoading(true);
@@ -219,6 +226,25 @@ function MatchCard({
     }
   };
 
+  const submitMatchListingReport = async (event: FormEvent) => {
+    event.preventDefault();
+    if (matchReportSaving || matchReported) return;
+    setMatchReportSaving(true);
+    setMatchReportError(null);
+    setReportNotice(null);
+    try {
+      await submitMatchReport(match.id, matchReportReason, matchReportDetails);
+      setMatchReported(true);
+      setMatchReportOpen(false);
+      setMatchReportDetails('');
+      setReportNotice('Жалоба на матч отправлена назначенному модератору.');
+    } catch (cause) {
+      setMatchReportError(cause instanceof Error ? cause.message : 'Не удалось отправить жалобу на матч.');
+    } finally {
+      setMatchReportSaving(false);
+    }
+  };
+
   const submitCommentReport = async (event: FormEvent, commentId: string) => {
     event.preventDefault();
     if (reportSaving) return;
@@ -267,6 +293,39 @@ function MatchCard({
         >
           {busy ? 'Сохранение…' : match.is_registered ? 'Отменить запись' : full ? 'Мест нет' : 'Записаться'}
         </button>
+      </div>
+
+      <div className="border-t border-white/10 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-white/40">Проблема с объявлением?</span>
+          {matchReported ? (
+            <span className="text-xs text-emerald-200/75">Жалоба отправлена</span>
+          ) : (
+            <button type="button" onClick={() => setMatchReportOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-xs text-white/55 transition hover:border-amber-300/30 hover:text-amber-100">
+              <Flag className="h-3.5 w-3.5" /> Пожаловаться на матч
+            </button>
+          )}
+        </div>
+        {matchReportError && <p role="alert" className="mt-2 text-xs text-rose-200">{matchReportError}</p>}
+        {matchReportOpen && !matchReported && (
+          <form onSubmit={(event) => void submitMatchListingReport(event)} className="mt-3 space-y-2 rounded-xl border border-white/10 bg-ink-950/60 p-3">
+            <label className="block text-xs font-semibold text-white/65">Причина жалобы
+              <select value={matchReportReason} onChange={(event) => setMatchReportReason(event.target.value as MatchReportReason)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-ink-900 px-3 py-2 text-xs text-white">
+                <option value="unsafe_location">Небезопасная площадка или обстоятельства</option>
+                <option value="misleading">Недостоверная информация</option>
+                <option value="personal_data">Личные данные или контакты</option>
+                <option value="spam">Спам</option>
+                <option value="inappropriate">Неподходящий контент</option>
+                <option value="other">Другая причина</option>
+              </select>
+            </label>
+            <textarea value={matchReportDetails} onChange={(event) => setMatchReportDetails(event.target.value)} maxLength={500} rows={2} placeholder="Пояснение (необязательно)" className="w-full resize-y rounded-lg border border-white/10 bg-ink-900 px-3 py-2 text-xs text-white outline-none focus:border-spark-500/60" />
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={matchReportSaving} className="rounded-full bg-spark-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{matchReportSaving ? 'Отправка…' : 'Отправить жалобу'}</button>
+              <button type="button" disabled={matchReportSaving} onClick={() => setMatchReportOpen(false)} className="rounded-full border border-white/15 px-3 py-2 text-xs text-white/65 disabled:opacity-40">Отмена</button>
+            </div>
+          </form>
+        )}
       </div>
 
       <div className="border-t border-white/10 px-5 py-3">
