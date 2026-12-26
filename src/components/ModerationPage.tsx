@@ -66,6 +66,20 @@ type MatchCommentReportRow = {
   moderator_note: string | null;
 };
 
+type MessageReportRow = {
+  report_id: string;
+  message_type: 'direct' | 'group';
+  message_id: string;
+  group_id: string | null;
+  author_nickname: string;
+  message_body: string;
+  reason: 'spam' | 'harassment' | 'personal_data' | 'threat' | 'inappropriate' | 'other';
+  details: string | null;
+  status: 'new' | 'reviewing' | 'resolved' | 'dismissed';
+  created_at: string;
+  moderator_note: string | null;
+};
+
 type MatchReportRow = {
   report_id: string;
   match_id: string | null;
@@ -110,7 +124,7 @@ const statusLabel = (value: string | null) =>
     : statuses.find((status) => status.value === value)?.label ?? value ?? '—';
 
 export default function ModerationPage() {
-  const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports' | 'match_reports'>('reports');
+  const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports' | 'match_reports' | 'message_reports'>('reports');
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [history, setHistory] = useState<ModerationLogRow[]>([]);
   const [matchImages, setMatchImages] = useState<MatchImageReviewRow[]>([]);
@@ -125,6 +139,10 @@ export default function ModerationPage() {
   const [matchReportsLoading, setMatchReportsLoading] = useState(false);
   const [matchReportsError, setMatchReportsError] = useState<string | null>(null);
   const [matchReportNotes, setMatchReportNotes] = useState<Record<string, string>>({});
+  const [messageReports, setMessageReports] = useState<MessageReportRow[]>([]);
+  const [messageReportsLoading, setMessageReportsLoading] = useState(false);
+  const [messageReportsError, setMessageReportsError] = useState<string | null>(null);
+  const [messageReportNotes, setMessageReportNotes] = useState<Record<string, string>>({});
   const [matchImagesLoading, setMatchImagesLoading] = useState(false);
   const [matchImagesError, setMatchImagesError] = useState<string | null>(null);
   const [matchImageNotes, setMatchImageNotes] = useState<Record<string, string>>({});
@@ -227,6 +245,23 @@ export default function ModerationPage() {
     }
   }, []);
 
+  const loadMessageReports = useCallback(async () => {
+    setMessageReportsLoading(true);
+    setMessageReportsError(null);
+    try {
+      const { data, error: rpcError } = await supabase.rpc('list_message_reports', { p_status: null });
+      if (rpcError) throw rpcError;
+      setMessageReports((data ?? []) as MessageReportRow[]);
+    } catch (cause) {
+      setMessageReportsError(cause instanceof Error
+        ? cause.message
+        : 'Очередь сообщений доступна только назначенному взрослому оператору.');
+      setMessageReports([]);
+    } finally {
+      setMessageReportsLoading(false);
+    }
+  }, []);
+
   const loadHistory = useCallback(async () => {
     const requestId = ++historyRequestId.current;
     setHistoryLoading(true);
@@ -296,7 +331,8 @@ export default function ModerationPage() {
     }
     if (view === 'match_comment_reports') void loadMatchCommentReports();
     if (view === 'match_reports') void loadMatchReports();
-  }, [view, loadHistory, loadMatchImages, loadRejectedImageCleanup, loadMatchCommentReports, loadMatchReports]);
+    if (view === 'message_reports') void loadMessageReports();
+  }, [view, loadHistory, loadMatchImages, loadRejectedImageCleanup, loadMatchCommentReports, loadMatchReports, loadMessageReports]);
 
   const refreshCurrentView = () => {
     if (view === 'history') void loadHistory();
@@ -306,6 +342,7 @@ export default function ModerationPage() {
     }
     else if (view === 'match_comment_reports') void loadMatchCommentReports();
     else if (view === 'match_reports') void loadMatchReports();
+    else if (view === 'message_reports') void loadMessageReports();
     else void load();
   };
 
@@ -426,6 +463,30 @@ export default function ModerationPage() {
     }
   };
 
+  const reviewMessageReport = async (
+    report: MessageReportRow,
+    status: 'reviewing' | 'resolved' | 'dismissed',
+    removeMessage = false,
+  ) => {
+    if (removeMessage && !window.confirm('Удалить исходное сообщение из переписки? Снимок для рассмотрения жалобы останется в закрытой очереди.')) return;
+    setSaving(report.report_id);
+    setMessageReportsError(null);
+    try {
+      const { error: rpcError } = await supabase.rpc('review_message_report', {
+        p_report_id: report.report_id,
+        p_new_status: status,
+        p_note: messageReportNotes[report.report_id]?.trim() || null,
+        p_remove_message: removeMessage,
+      });
+      if (rpcError) throw rpcError;
+      await loadMessageReports();
+    } catch (cause) {
+      setMessageReportsError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по жалобе.');
+    } finally {
+      setSaving(null);
+    }
+  };
+
   const reviewMatchReport = async (
     report: MatchReportRow,
     status: 'reviewing' | 'resolved' | 'dismissed',
@@ -538,6 +599,15 @@ export default function ModerationPage() {
           className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'match_comment_reports' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
         >
           <Flag className="h-4 w-4" /> Жалобы на комментарии
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'message_reports'}
+          onClick={() => setView('message_reports')}
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'message_reports' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
+        >
+          <Flag className="h-4 w-4" /> Жалобы на сообщения
         </button>
       </div>
 
@@ -725,6 +795,42 @@ export default function ModerationPage() {
                   {report.status !== 'resolved' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchReport(report, 'resolved')} className="rounded-full border border-emerald-400/30 px-3 py-2 text-xs font-semibold text-emerald-200 disabled:opacity-40">Закрыть жалобу</button>}
                   {report.status !== 'dismissed' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchReport(report, 'dismissed')} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/75 disabled:opacity-40">Отклонить</button>}
                   {report.status !== 'dismissed' && report.match_status === 'approved' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchReport(report, 'resolved', true)} className="rounded-full border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-40">Снять матч с публикации</button>}
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {view === 'message_reports' && (
+        <div className="mt-5">
+          <p className="mb-4 text-sm leading-6 text-white/50">
+            Снимки отдельных личных и групповых сообщений. Эта очередь закрыта, пока не назначен и не подтверждён взрослый оператор безопасности.
+          </p>
+          {messageReportsError && <p role="alert" className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{messageReportsError}</p>}
+          {messageReportsLoading && <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>}
+          {!messageReportsLoading && !messageReportsError && messageReports.length === 0 && <p className="mt-10 text-center text-sm text-white/45">Жалоб на сообщения нет.</p>}
+          <div className="space-y-4">
+            {messageReports.map((report) => (
+              <article key={report.report_id} className="rounded-2xl border border-white/10 bg-ink-900/60 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/75">{statusLabel(report.status)}</span>
+                  <time className="text-xs text-white/40">{new Date(report.created_at).toLocaleString('ru-RU')}</time>
+                </div>
+                <p className="mt-3 text-xs text-white/50">
+                  {report.message_type === 'direct' ? 'Личное сообщение' : 'Сообщение сообщества'} · Автор: {report.author_nickname}
+                </p>
+                <p className="mt-3 whitespace-pre-wrap break-words rounded-xl bg-ink-950/80 p-3 text-sm text-white/80">{report.message_body}</p>
+                <p className="mt-3 text-xs text-amber-200/80">Причина: {report.reason}</p>
+                {report.details && <p className="mt-2 whitespace-pre-wrap text-sm text-white/60">Пояснение: {report.details}</p>}
+                <label className="mt-4 block text-xs text-white/55">Заметка модератора
+                  <textarea rows={2} maxLength={500} value={messageReportNotes[report.report_id] ?? report.moderator_note ?? ''} onChange={(event) => setMessageReportNotes((prev) => ({ ...prev, [report.report_id]: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2 text-sm text-white outline-none focus:border-spark-500/60" placeholder="Краткое обоснование решения" />
+                </label>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {report.status !== 'reviewing' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMessageReport(report, 'reviewing')} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/75 disabled:opacity-40">На проверке</button>}
+                  {report.status !== 'resolved' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMessageReport(report, 'resolved')} className="rounded-full border border-emerald-400/30 px-3 py-2 text-xs font-semibold text-emerald-200 disabled:opacity-40">Закрыть без удаления</button>}
+                  {report.status !== 'dismissed' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMessageReport(report, 'dismissed')} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/75 disabled:opacity-40">Отклонить</button>}
+                  {report.status !== 'dismissed' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMessageReport(report, 'resolved', true)} className="rounded-full border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-40">Удалить сообщение и закрыть жалобу</button>}
                 </div>
               </article>
             ))}
