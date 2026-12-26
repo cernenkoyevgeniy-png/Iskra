@@ -61,8 +61,8 @@ test('the account-deletion evidence helper is service-role-only, not a browser R
   assert.ok(helper, 'the internal evidence-retention helper must exist');
   assert.ok(helper.body.includes('SECURITY DEFINER'));
   assert.ok(helper.body.includes("SET search_path = ''"));
-  assert.ok(allMigrationSql.includes('REVOKE ALL ON FUNCTION public.list_account_deletion_protected_media_paths()'));
-  assert.ok(allMigrationSql.includes('GRANT EXECUTE ON FUNCTION public.list_account_deletion_protected_media_paths()'));
+  assert.ok(allMigrationSql.includes('REVOKE ALL ON FUNCTION public.list_account_deletion_protected_media_paths()\\n  FROM PUBLIC, anon, authenticated;'));
+  assert.ok(allMigrationSql.includes('GRANT EXECUTE ON FUNCTION public.list_account_deletion_protected_media_paths()\\n  TO service_role;'));
 });
 
 test('new media bucket is private and constrained to small JPEG uploads', () => {
