@@ -82,9 +82,14 @@ BEGIN
     RAISE EXCEPTION 'update_report_status must be SECURITY INVOKER with an empty search_path';
   END IF;
 
-  IF NOT has_column_privilege('authenticated', 'public.reports', 'status', 'UPDATE')
-     OR NOT has_column_privilege('authenticated', 'public.report_logs', 'report_id', 'INSERT') THEN
-    RAISE EXCEPTION 'Restricted report write grants are missing';
+  -- Report mutations and audit-log inserts must not be directly available
+  -- to browser roles: the public invoker wrapper delegates to a narrowly scoped
+  -- private SECURITY DEFINER implementation after checking app_metadata.role.
+  IF has_column_privilege('authenticated', 'public.reports', 'status', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.reports', 'moderator_id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.reports', 'moderator_note', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.report_logs', 'report_id', 'INSERT') THEN
+    RAISE EXCEPTION 'Client roles must not have direct report moderation or audit-log write privileges';
   END IF;
 
   -- Create a report fixture with a matching actor claim for the DB-side rate limit.
