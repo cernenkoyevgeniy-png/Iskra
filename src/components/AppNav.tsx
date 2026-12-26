@@ -19,7 +19,7 @@ export default function AppNav({
   onChange: (t: Tab) => void;
   isModerator?: boolean;
   newReportsCount?: number;
-  unreadMessagesCount?: number;
+  unreadMessagesCount?: number | null;
   unreadMatchNotificationsCount?: number;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -57,7 +57,10 @@ export default function AppNav({
 
   const accessibleLabel = (key: Tab): string | undefined => {
     if (key === 'moderation' && newReportsCount > 0) return `Модерация, новых жалоб: ${newReportsCount}`;
-    if (key === 'chats' && unreadMessagesCount > 0) return `Чаты, непрочитанных сообщений: ${unreadMessagesCount}`;
+    if (key === 'chats' && unreadMessagesCount === null) return 'Чаты, количество непрочитанных сообщений временно недоступно';
+    if (key === 'chats' && typeof unreadMessagesCount === 'number' && unreadMessagesCount > 0) {
+      return `Чаты, непрочитанных сообщений: ${unreadMessagesCount}`;
+    }
     if (key === 'matches' && unreadMatchNotificationsCount > 0) return `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}`;
     return undefined;
   };
@@ -82,7 +85,20 @@ export default function AppNav({
         </span>
       );
     }
-    if (key === 'chats' && unreadMessagesCount > 0) {
+    if (key === 'chats' && unreadMessagesCount === null) {
+      return (
+        <span
+          title="Не удалось загрузить количество непрочитанных сообщений"
+          aria-hidden="true"
+          className={mobile
+            ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold leading-none text-ink-950'
+            : 'rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold leading-none text-ink-950'}
+        >
+          ?
+        </span>
+      );
+    }
+    if (key === 'chats' && typeof unreadMessagesCount === 'number' && unreadMessagesCount > 0) {
       return (
         <span className={mobile
           ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-spark-500 px-1 text-[9px] font-bold leading-none text-white'
