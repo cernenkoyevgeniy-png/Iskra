@@ -85,8 +85,12 @@ BEGIN
     RAISE EXCEPTION 'list_recommended should return an empty array without a caller profile';
   END IF;
 
-  IF public.search_by_school('__iskra_no_such_school__','__iskra_no_such_grade__',1) <> '[]'::jsonb THEN
-    RAISE EXCEPTION 'search_by_school returned an unexpected fixture';
+  IF has_function_privilege(
+    'authenticated',
+    'public.search_by_school(text,text,integer)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'school/class discovery must be disabled for authenticated browser clients';
   END IF;
 
   IF public.search_profiles('__iskra_no_such_nickname__',ARRAY['__iskra_no_such_interest__'],1) <> '[]'::jsonb THEN
