@@ -54,6 +54,16 @@ export type MatchComment = {
   image_status: 'pending' | 'approved' | 'rejected' | null;
 };
 
+export async function listMyRegisteredMatches(sportKey?: string): Promise<PublicMatch[]> {
+  const { data, error } = await supabase.rpc('list_my_registered_matches', {
+    p_city: LAUNCH_CITY,
+    p_sport_key: sportKey || null,
+    p_limit: 50,
+  });
+  if (error) throw normalizeSportsBackendError(error);
+  return (data ?? []) as PublicMatch[];
+}
+
 export async function listMatches(sportKey?: string): Promise<PublicMatch[]> {
   const { data, error } = await supabase.rpc('list_matches', {
     p_city: LAUNCH_CITY,
