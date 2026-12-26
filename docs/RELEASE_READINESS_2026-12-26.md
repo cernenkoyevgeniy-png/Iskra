@@ -95,3 +95,20 @@ This is an evidence-based technical snapshot, not legal advice, certification, o
 ## Current release-preparation decision
 
 **Engineering Preview: ready for controlled QA. Public launch: NO-GO.** The current code and migration chain pass CI; the remaining gates are operational, hosted end-to-end, safeguarding, email, configuration and legal checks. Keep registration and public in-person match/event publishing closed until those gates are independently evidenced.
+
+
+## Safety remediation engineering update — 27 December 2026
+
+A follow-up implementation is in progress on branch `iskra/audit-remediation-2026-12-27`; it is not part of the current production release and is not yet locally CI-verified.
+
+Added in source:
+- Temporary suspension and permanent account ban enforced by the shared private active-account guard.
+- Restricted-account status screen and a one-appeal submission path.
+- Independent appeal-reviewer allow-list; empty by default and managed only by the database owner.
+- Rules-based triage for new direct and group messages. Signals enter a restricted queue and are never auto-deleted or auto-banned.
+- Metadata-only alert outbox and signed Edge Function dispatcher. External webhook, secrets, schedule and on-call recipients remain unconfigured.
+- First-party privacy-minimized client error summary with no exception messages, stack traces, URLs, request bodies or tokens.
+
+The new migration is `20261227190000_account_enforcement_appeals_chat_safety_alerts.sql`; the accompanying SQL regression is `tests/sql/087-account-safety-appeals-chat-triage.sql`.
+
+**Release remains NO-GO.** Before even a controlled pilot, run full CI from an empty local database, configure independent adult operator/reviewer fixtures in staging, perform two-account tests for restriction and appeal, test chat triage and webhook retries with synthetic content, and obtain safeguarding/legal/privacy approval. Production has not been changed.
