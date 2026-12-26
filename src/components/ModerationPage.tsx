@@ -27,7 +27,7 @@ type ModerationLogRow = {
   note: string | null;
   created_at: string;
   match_title?: string;
-  kind?: 'user' | 'comment';
+  kind?: 'user' | 'comment' | 'match';
 };
 
 type MatchImageReviewRow = {
@@ -66,6 +66,20 @@ type MatchCommentReportRow = {
   moderator_note: string | null;
 };
 
+type MatchReportRow = {
+  report_id: string;
+  match_id: string | null;
+  match_title: string;
+  organizer_name: string;
+  reporter_nickname: string;
+  reason: 'unsafe_location' | 'misleading' | 'personal_data' | 'spam' | 'inappropriate' | 'other';
+  details: string | null;
+  status: 'new' | 'reviewing' | 'resolved' | 'dismissed';
+  created_at: string;
+  moderator_note: string | null;
+  match_status: string | null;
+};
+
 const statuses = [
   { value: 'new', label: 'Новая' },
   { value: 'reviewing', label: 'На проверке' },
@@ -81,13 +95,22 @@ const commentReportReasonLabel: Record<MatchCommentReportRow['reason'], string> 
   other: 'Другая причина',
 };
 
+const matchReportReasonLabel: Record<MatchReportRow['reason'], string> = {
+  unsafe_location: 'Небезопасная площадка или обстоятельства',
+  misleading: 'Недостоверная информация',
+  personal_data: 'Личные данные или контакты',
+  spam: 'Спам',
+  inappropriate: 'Неподходящий контент',
+  other: 'Другая причина',
+};
+
 const statusLabel = (value: string | null) =>
   value === 'open'
     ? 'Новая'
     : statuses.find((status) => status.value === value)?.label ?? value ?? '—';
 
 export default function ModerationPage() {
-  const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports'>('reports');
+  const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports' | 'match_reports'>('reports');
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [history, setHistory] = useState<ModerationLogRow[]>([]);
   const [matchImages, setMatchImages] = useState<MatchImageReviewRow[]>([]);
@@ -98,6 +121,10 @@ export default function ModerationPage() {
   const [matchCommentReportsLoading, setMatchCommentReportsLoading] = useState(false);
   const [matchCommentReportsError, setMatchCommentReportsError] = useState<string | null>(null);
   const [matchCommentReportNotes, setMatchCommentReportNotes] = useState<Record<string, string>>({});
+  const [matchReports, setMatchReports] = useState<MatchReportRow[]>([]);
+  const [matchReportsLoading, setMatchReportsLoading] = useState(false);
+  const [matchReportsError, setMatchReportsError] = useState<string | null>(null);
+  const [matchReportNotes, setMatchReportNotes] = useState<Record<string, string>>({});
   const [matchImagesLoading, setMatchImagesLoading] = useState(false);
   const [matchImagesError, setMatchImagesError] = useState<string | null>(null);
   const [matchImageNotes, setMatchImageNotes] = useState<Record<string, string>>({});
@@ -185,19 +212,35 @@ export default function ModerationPage() {
     }
   }, []);
 
+  const loadMatchReports = useCallback(async () => {
+    setMatchReportsLoading(true);
+    setMatchReportsError(null);
+    try {
+      const { data, error: rpcError } = await supabase.rpc('list_match_reports', { p_status: null });
+      if (rpcError) throw rpcError;
+      setMatchReports((data ?? []) as MatchReportRow[]);
+    } catch (cause) {
+      setMatchReportsError(cause instanceof Error ? cause.message : 'Не удалось загрузить жалобы на матчи.');
+      setMatchReports([]);
+    } finally {
+      setMatchReportsLoading(false);
+    }
+  }, []);
+
   const loadHistory = useCallback(async () => {
     const requestId = ++historyRequestId.current;
     setHistoryLoading(true);
     setHistoryError(null);
     setHistoryNotice(null);
     try {
-      const [userLogsResult, commentLogsResult] = await Promise.all([
+      const [userLogsResult, commentLogsResult, matchLogsResult] = await Promise.all([
         supabase
           .from('report_logs')
           .select('id, report_id, moderator_id, action, previous_status, new_status, note, created_at')
           .order('created_at', { ascending: false })
           .limit(100),
         supabase.rpc('list_match_comment_report_logs'),
+        supabase.rpc('list_match_report_logs'),
       ]);
 
       if (requestId !== historyRequestId.current) return;
@@ -212,11 +255,19 @@ export default function ModerationPage() {
             id: 'comment:' + entry.report_id + ':' + entry.created_at + ':' + entry.action,
             kind: 'comment' as const,
           }));
+      const matchLogs = matchLogsResult.error
+        ? []
+        : ((matchLogsResult.data ?? []) as Array<Omit<ModerationLogRow, 'id' | 'kind'> & { report_id: string; match_title: string }>)
+          .map((entry) => ({
+            ...entry,
+            id: 'match:' + entry.report_id + ':' + entry.created_at + ':' + entry.action,
+            kind: 'match' as const,
+          }));
 
-      if (commentLogsResult.error) {
-        setHistoryNotice('История жалоб на комментарии доступна только назначенному и проверенному взрослому оператору.');
+      if (commentLogsResult.error || matchLogsResult.error) {
+        setHistoryNotice('Часть спортивной истории доступна только назначенному и проверенному взрослому оператору.');
       }
-      setHistory([...userLogs, ...commentLogs].sort((a, b) =>
+      setHistory([...userLogs, ...commentLogs, ...matchLogs].sort((a, b) =>
         b.created_at.localeCompare(a.created_at)
       ).slice(0, 100));
     } catch (cause) {
@@ -244,7 +295,8 @@ export default function ModerationPage() {
       void loadRejectedImageCleanup();
     }
     if (view === 'match_comment_reports') void loadMatchCommentReports();
-  }, [view, loadHistory, loadMatchImages, loadRejectedImageCleanup, loadMatchCommentReports]);
+    if (view === 'match_reports') void loadMatchReports();
+  }, [view, loadHistory, loadMatchImages, loadRejectedImageCleanup, loadMatchCommentReports, loadMatchReports]);
 
   const refreshCurrentView = () => {
     if (view === 'history') void loadHistory();
@@ -253,6 +305,7 @@ export default function ModerationPage() {
       void loadRejectedImageCleanup();
     }
     else if (view === 'match_comment_reports') void loadMatchCommentReports();
+    else if (view === 'match_reports') void loadMatchReports();
     else void load();
   };
 
@@ -373,6 +426,31 @@ export default function ModerationPage() {
     }
   };
 
+  const reviewMatchReport = async (
+    report: MatchReportRow,
+    status: 'reviewing' | 'resolved' | 'dismissed',
+    unpublishMatch = false,
+  ) => {
+    if (unpublishMatch && !window.confirm('Снять этот матч с публикации? Все записи будут отменены, участники получат уведомление.')) return;
+    setSaving(report.report_id);
+    setMatchReportsError(null);
+    try {
+      const { error: rpcError } = await supabase.rpc('review_match_report', {
+        p_report_id: report.report_id,
+        p_new_status: status,
+        p_note: matchReportNotes[report.report_id]?.trim() || null,
+        p_unpublish_match: unpublishMatch,
+      });
+      if (rpcError) throw rpcError;
+      await loadMatchReports();
+      if (view === 'history') await loadHistory();
+    } catch (cause) {
+      setMatchReportsError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по жалобе на матч.');
+    } finally {
+      setSaving(null);
+    }
+  };
+
   const updateStatus = async (report: ReportRow, status: string) => {
     setSaving(report.id);
     setError(null);
@@ -408,7 +486,7 @@ export default function ModerationPage() {
         </div>
         <button
           onClick={refreshCurrentView}
-          disabled={view === 'reports' ? loading : view === 'history' ? historyLoading : view === 'match_comment_reports' ? matchCommentReportsLoading : matchImagesLoading}
+          disabled={view === 'reports' ? loading : view === 'history' ? historyLoading : view === 'match_comment_reports' ? matchCommentReportsLoading : view === 'match_reports' ? matchReportsLoading : matchImagesLoading}
           className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 disabled:opacity-50"
         >
           <RefreshCw className="h-4 w-4" /> Обновить
@@ -442,6 +520,15 @@ export default function ModerationPage() {
           className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'match_images' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
         >
           <ImagePlus className="h-4 w-4" /> Фото комментариев
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'match_reports'}
+          onClick={() => setView('match_reports')}
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'match_reports' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
+        >
+          <Flag className="h-4 w-4" /> Жалобы на матчи
         </button>
         <button
           type="button"
@@ -605,6 +692,39 @@ export default function ModerationPage() {
                   {report.status !== 'dismissed' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchCommentReport(report, 'dismissed')} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/75 disabled:opacity-40">Отклонить жалобу</button>}
                   {report.status !== 'dismissed' && (report.comment_exists || (report.comment_image_path && !report.comment_image_cleaned_at)) && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchCommentReport(report, 'resolved', true)} className="rounded-full border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-40">{saving === report.report_id ? 'Сохранение…' : report.comment_exists ? 'Удалить комментарий и закрыть жалобу' : 'Подтвердить удаление и закрыть жалобу'}</button>}
                   {report.comment_image_cleanup_allowed && <button type="button" disabled={saving === report.report_id} onClick={() => void cleanupMatchCommentReportImage(report)} className="rounded-full border border-amber-400/30 px-3 py-2 text-xs font-semibold text-amber-100 disabled:opacity-40">{saving === report.report_id ? 'Очистка…' : 'Очистить фото из хранилища'}</button>}
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {view === 'match_reports' && (
+        <div className="mt-5">
+          <p className="mb-4 text-sm leading-6 text-white/50">Жалобы на объявления матчей. Очередь доступна только назначенному и проверенному взрослому оператору.</p>
+          {matchReportsError && <p role="alert" className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{matchReportsError}</p>}
+          {matchReportsLoading && <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>}
+          {!matchReportsLoading && !matchReportsError && matchReports.length === 0 && <p className="mt-10 text-center text-sm text-white/45">Жалоб на матчи нет.</p>}
+          <div className="space-y-4">
+            {matchReports.map((report) => (
+              <article key={report.report_id} className="rounded-2xl border border-white/10 bg-ink-900/60 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/75">{statusLabel(report.status)}</span>
+                  <time className="text-xs text-white/40">{new Date(report.created_at).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })}</time>
+                </div>
+                <h3 className="mt-3 text-sm font-bold text-white">{report.match_title}</h3>
+                <p className="mt-1 text-xs text-white/50">Организатор: {report.organizer_name} · Жалобу отправил: {report.reporter_nickname}</p>
+                <p className="mt-3 text-xs text-amber-200/80">Причина: {matchReportReasonLabel[report.reason]}</p>
+                {report.details && <p className="mt-2 whitespace-pre-wrap text-sm text-white/65">{report.details}</p>}
+                <p className="mt-2 text-xs text-white/40">Состояние матча: {report.match_status ?? 'Объявление удалено'}</p>
+                <label className="mt-4 block text-xs text-white/55">Заметка модератора
+                  <textarea rows={2} maxLength={500} value={matchReportNotes[report.report_id] ?? report.moderator_note ?? ''} onChange={(event) => setMatchReportNotes((prev) => ({ ...prev, [report.report_id]: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2 text-sm text-white outline-none focus:border-spark-500/60" placeholder="Краткое обоснование решения" />
+                </label>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {report.status !== 'reviewing' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchReport(report, 'reviewing')} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/75 disabled:opacity-40">На проверке</button>}
+                  {report.status !== 'resolved' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchReport(report, 'resolved')} className="rounded-full border border-emerald-400/30 px-3 py-2 text-xs font-semibold text-emerald-200 disabled:opacity-40">Закрыть жалобу</button>}
+                  {report.status !== 'dismissed' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchReport(report, 'dismissed')} className="rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/75 disabled:opacity-40">Отклонить</button>}
+                  {report.status !== 'dismissed' && report.match_status === 'approved' && <button type="button" disabled={saving === report.report_id} onClick={() => void reviewMatchReport(report, 'resolved', true)} className="rounded-full border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-40">Снять матч с публикации</button>}
                 </div>
               </article>
             ))}
