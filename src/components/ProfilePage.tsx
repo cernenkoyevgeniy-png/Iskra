@@ -6,9 +6,10 @@ import {
 } from '@/lib/profiles';
 import AvatarEditor from '@/components/AvatarEditor';
 import { INTEREST_CATEGORIES, LAUNCH_CITY } from '@/lib/types';
+import { supabase } from '@/lib/supabase';
 import {
   Loader2, AlertCircle, Check, X, Save, LogOut, EyeOff, Eye, Handshake, MessageCircle,
-  Trash2, ShieldAlert,
+  Trash2, ShieldAlert, Download,
 } from 'lucide-react';
 import Avatar from './Avatar';
 
@@ -36,6 +37,8 @@ export default function ProfilePage() {
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // Синхронизируем локальные поля при обновлении профиля из БД (обновление аватара,
   // повторный вход и т. п.), чтобы форма не показывала устаревшие значения.
@@ -160,6 +163,129 @@ export default function ProfilePage() {
       setBlockedError(err instanceof Error ? err.message : 'Не удалось загрузить список блокировок');
     } finally {
       setBlockedLoading(false);
+    }
+  };
+
+  const handleExportData = async () => {
+    if (!user || exporting) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const fetchAllRows = async (
+        queryPage: (from: number, to: number) => PromiseLike<{
+          data: Record<string, unknown>[] | null;
+          error: { message: string } | null;
+        }>,
+      ): Promise<Record<string, unknown>[]> => {
+        const rows: Record<string, unknown>[] = [];
+        const pageSize = 500;
+        for (let offset = 0; offset < 25000; offset += pageSize) {
+          const { data, error } = await queryPage(offset, offset + pageSize - 1);
+          if (error) throw new Error(error.message);
+          const page = data ?? [];
+          rows.push(...page);
+          if (page.length < pageSize) return rows;
+        }
+        throw new Error('В одном из разделов более 25 000 записей. Обратись в поддержку для полного экспорта.');
+      };
+
+      const [directMessages, memberships, ownEvents, registrations, swipes, reports, blockedUsers] = await Promise.all([
+        fetchAllRows((from, to) => supabase
+          .from('direct_messages')
+          .select('id, sender_id, recipient_id, body, read_at, deleted_at, created_at')
+          .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
+          .order('created_at', { ascending: true })
+          .range(from, to)),
+        fetchAllRows((from, to) => supabase
+          .from('group_members')
+          .select('group_id, user_id, is_admin, joined_at')
+          .eq('user_id', user.id)
+          .order('joined_at', { ascending: true })
+          .range(from, to)),
+        fetchAllRows((from, to) => supabase
+          .from('events')
+          .select('id, title, description, sport_key, starts_at, ends_at, city, organizer_name, venue_name, venue_area, status, created_at')
+          .eq('created_by', user.id)
+          .order('created_at', { ascending: true })
+          .range(from, to)),
+        fetchAllRows((from, to) => supabase
+          .from('event_registrations')
+          .select('id, event_id, status, created_at, updated_at')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: true })
+          .range(from, to)),
+        fetchAllRows((from, to) => supabase
+          .from('match_swipes')
+          .select('swiper_id, target_id, action, created_at')
+          .eq('swiper_id', user.id)
+          .order('created_at', { ascending: true })
+          .range(from, to)),
+        listMyReports(),
+        listBlockedUsers(),
+      ]);
+
+      const groupIds = [...new Set(memberships
+        .map((row) => row.group_id)
+        .filter((value): value is string => typeof value === 'string'))];
+
+      const [groups, groupMessages] = groupIds.length === 0
+        ? [[], []] as [Record<string, unknown>[], Record<string, unknown>[]]
+        : await Promise.all([
+            fetchAllRows((from, to) => supabase
+              .from('groups')
+              .select('id, name, description, created_by, created_at, is_public, city, sport_key')
+              .in('id', groupIds)
+              .order('created_at', { ascending: true })
+              .range(from, to)),
+            fetchAllRows((from, to) => supabase
+              .from('group_messages')
+              .select('id, group_id, sender_id, body, message_type, created_at')
+              .in('group_id', groupIds)
+              .order('created_at', { ascending: true })
+              .range(from, to)),
+          ]);
+
+      const bundle = {
+        export_format: 'iskra-data-export-v1',
+        exported_at: new Date().toISOString(),
+        note: 'Данные получены через пользовательские RLS-права. Токены, пароли и служебные секреты не экспортируются.',
+        profile: {
+          id: profile.id,
+          nickname: profile.nickname,
+          bio: profile.bio,
+          avatar_url: profile.avatar_url,
+          interests: profile.interests,
+          city: profile.city,
+          hidden_from_search: profile.hidden_from_search,
+          hidden_from_match: profile.hidden_from_match,
+          dm_privacy: profile.dm_privacy,
+          created_at: profile.created_at,
+          updated_at: profile.updated_at,
+        },
+        direct_messages: directMessages,
+        group_memberships: memberships,
+        groups,
+        group_messages: groupMessages,
+        organized_events: ownEvents,
+        event_registrations: registrations,
+        match_swipes: swipes,
+        profile_reports: reports,
+        blocked_users: blockedUsers,
+      };
+
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `iskra-data-${user.id.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Не удалось подготовить экспорт данных.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -430,6 +556,29 @@ export default function ProfilePage() {
               </div>
             );
           })}
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-3xl border border-white/10 bg-ink-900/50 p-6">
+        <div className="flex items-start gap-3">
+          <Download className="mt-0.5 h-5 w-5 shrink-0 text-spark-300" />
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-lg font-bold">Экспорт моих данных</h2>
+            <p className="mt-2 text-sm leading-6 text-white/55">
+              Скачай JSON с профилем, доступными личными и групповыми сообщениями, сообществами, собственными матчами и жалобами.
+              Экспорт включает переписку и должен храниться в безопасном месте.
+            </p>
+            {exportError && <p role="alert" className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{exportError}</p>}
+            <button
+              type="button"
+              onClick={() => void handleExportData()}
+              disabled={exporting}
+              className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white/85 transition-colors hover:bg-white/5 disabled:opacity-50"
+            >
+              {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {exporting ? 'Готовим файл…' : 'Скачать JSON'}
+            </button>
+          </div>
         </div>
       </section>
 
