@@ -56,3 +56,19 @@ test('all 20 feature migrations are versioned after the remote baseline', () => 
     assert.ok(filename.slice(0, 14) > '20261223202438');
   }
 });
+
+const laterReleaseMigrations = [
+  '20261226190000_harden_active_sessions_and_query_limits.sql',
+  '20261226193612_account_deletion_media_preservation.sql',
+  '20261226200000_index_sports_foreign_keys.sql',
+  '20261226201555_match_votes_and_submission_withdrawal.sql',
+  '20261226202000_my_registered_matches_and_organizer_votes.sql',
+  '20261226203000_match_reporting_and_published_cancellation.sql',
+];
+
+test('the release branch includes all later security and Iskra Sport migrations', () => {
+  for (const filename of laterReleaseMigrations) {
+    assert.ok(files.has(filename), 'missing release migration: ' + filename);
+    assert.ok(filename.slice(0, 14) > '20261224290000');
+  }
+});
