@@ -1,20 +1,14 @@
 /*
-# Storage bucket для аватаров
+# Private Storage bucket для аватаров
 
-1. Новый bucket
-- storage.buckets: 'avatars' (public).
-  Аватары хранятся по пути avatars/<user_id>/<filename>.
+- Bucket `avatars` is private.
+- Storage enforces JPEG-only uploads up to 2 MiB at bucket level.
+- RLS restricts each account to its own `<user_id>/avatar.jpg` object.
+- Profile visibility and signed-download restrictions are hardened by later
+  migrations; public object URLs are not used.
 
-2. Политики доступа (storage.objects использует path_tokens и metadata)
-- SELECT: любому авторизованному (аватары публичные).
-- INSERT: только в свой путь (path_tokens[1] = auth.uid()::text),
-  только изображения (metadata->>'mimetype' LIKE 'image/%'), до 2 МБ
-  ((metadata->>'size')::bigint <= 2097152).
-- UPDATE/DELETE: только свой путь.
-
-3. Замечания
-- Публичный URL: <SUPABASE_URL>/storage/v1/object/public/avatars/<user_id>/<file>.
-- Путь привязан к auth.uid(), email не фигурирует.
+Bucket-level upload restrictions are deliberate: Storage checks file type and
+size even when those fields are not yet present in the RLS insert row.
 */
 
 INSERT INTO storage.buckets (
