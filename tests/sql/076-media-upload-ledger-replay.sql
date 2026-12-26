@@ -27,13 +27,26 @@ BEGIN
 END;
 $fixture$;
 
+-- Supabase protects storage.objects from direct SQL DELETE. Replay the same
+-- Storage insert event through the exact production trigger on a temporary table,
+-- leaving the protected Storage catalog untouched.
+CREATE TEMP TABLE iskra_storage_object_events (
+  bucket_id text NOT NULL,
+  name text NOT NULL,
+  owner_id text,
+  metadata jsonb
+) ON COMMIT DROP;
+
+CREATE TRIGGER iskra_test_match_media_upload_quota_log
+AFTER INSERT ON pg_temp.iskra_storage_object_events
+FOR EACH ROW
+EXECUTE FUNCTION private.iskra_log_match_media_upload();
+
 DO $test$
 DECLARE
   v_trigger text;
   v_user_id uuid;
   v_object_name text;
-  v_first_object_id uuid;
-  v_second_object_id uuid;
   v_upload_count integer;
 BEGIN
   IF to_regclass('private.iskra_match_media_upload_log') IS NULL THEN
@@ -93,33 +106,28 @@ BEGIN
 
   v_object_name := 'quota-probe/' || gen_random_uuid()::text || '.jpg';
 
-  INSERT INTO storage.objects (bucket_id, name, owner_id, metadata)
-  VALUES (
+  INSERT INTO pg_temp.iskra_storage_object_events (bucket_id, name, owner_id, metadata)
+  VALUES
+  (
     'match-media',
     v_object_name,
     v_user_id::text,
     jsonb_build_object('mimetype', 'image/jpeg', 'size', 1)
-  )
-  RETURNING id INTO v_first_object_id;
-
-  DELETE FROM storage.objects WHERE id = v_first_object_id;
-
-  INSERT INTO storage.objects (bucket_id, name, owner_id, metadata)
-  VALUES (
+  ),
+  (
     'match-media',
     v_object_name,
     v_user_id::text,
     jsonb_build_object('mimetype', 'image/jpeg', 'size', 1)
-  )
-  RETURNING id INTO v_second_object_id;
+  );
 
   SELECT count(*)::integer INTO v_upload_count
   FROM private.iskra_match_media_upload_log
   WHERE user_id = v_user_id
     AND object_name = v_object_name;
 
-  IF v_first_object_id = v_second_object_id OR v_upload_count <> 2 THEN
-    RAISE EXCEPTION 'Re-uploading a deleted path must create a second ledger entry (count=%)', v_upload_count;
+  IF v_upload_count <> 2 THEN
+    RAISE EXCEPTION 'Repeated Storage insert events for one path must create separate ledger entries (count=%)', v_upload_count;
   END IF;
 END;
 $test$;
