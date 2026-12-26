@@ -65,15 +65,56 @@ async function listUserFiles(
   return files;
 }
 
+async function listProtectedReportedMatchMediaPaths(
+  admin: ReturnType<typeof createClient>,
+): Promise<Set<string>> {
+  const protectedPaths = new Set<string>();
+  let offset = 0;
+
+  // Report snapshots survive comment/account deletion. Keep their images until
+  // an assigned operator dismisses the report or confirms evidence cleanup.
+  while (true) {
+    const { data, error } = await admin
+      .from("match_comment_reports")
+      .select("id, created_at, comment_image_path")
+      .not("comment_image_path", "is", null)
+      .is("comment_image_cleaned_at", null)
+      .neq("status", "dismissed")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+
+    if (error) {
+      // Fail closed: never delete account media if evidence retention cannot
+      // be checked reliably.
+      throw new Error("Не удалось проверить фото, сохранённые в жалобах.");
+    }
+
+    const reports = data ?? [];
+    for (const report of reports) {
+      if (typeof report.comment_image_path === "string") {
+        protectedPaths.add(report.comment_image_path);
+      }
+    }
+
+    if (reports.length < PAGE_SIZE) break;
+    offset += reports.length;
+  }
+
+  return protectedPaths;
+}
+
 async function removeUserFiles(
   admin: ReturnType<typeof createClient>,
   userId: string,
   bucket: "avatars" | "match-media",
+  protectedPaths: ReadonlySet<string> = new Set<string>(),
 ): Promise<void> {
   const paths = await listUserFiles(admin, userId, bucket);
+  const deletablePaths = paths.filter((path) => !protectedPaths.has(path));
 
-  for (let index = 0; index < paths.length; index += 100) {
-    const batch = paths.slice(index, index + 100);
+  for (let index = 0; index < deletablePaths.length; index += 100) {
+    const batch = deletablePaths.slice(index, index + 100);
     const { error } = await admin.storage.from(bucket).remove(batch);
     if (error) throw new Error(`Не удалось очистить файлы аккаунта из хранилища ${bucket}.`);
   }
@@ -93,10 +134,15 @@ async function removeUserFilesFromExistingBuckets(
   // The account-deletion function can be deployed before an optional feature
   // bucket exists. Skip only absent allowlisted buckets; never ignore Storage
   // errors for a bucket that is present.
-  for (const bucket of ["avatars", "match-media"] as const) {
-    if (availableBuckets.has(bucket)) {
-      await removeUserFiles(admin, userId, bucket);
-    }
+  if (availableBuckets.has("avatars")) {
+    await removeUserFiles(admin, userId, "avatars");
+  }
+
+  if (availableBuckets.has("match-media")) {
+    // Secret/service keys bypass Storage RLS. Re-apply the evidence-retention
+    // rule explicitly so account deletion cannot erase an open report snapshot.
+    const protectedPaths = await listProtectedReportedMatchMediaPaths(admin);
+    await removeUserFiles(admin, userId, "match-media", protectedPaths);
   }
 }
 
