@@ -43,6 +43,16 @@ export type MatchInterestSummary = {
 };
 
 export type MatchCommentReportReason = 'spam' | 'harassment' | 'personal_data' | 'inappropriate' | 'other';
+export type MatchReportReason = 'unsafe_location' | 'misleading' | 'personal_data' | 'spam' | 'inappropriate' | 'other';
+
+export type MatchNotification = {
+  notification_id: string;
+  match_id: string | null;
+  match_title: string;
+  message: string;
+  read_at: string | null;
+  created_at: string;
+};
 
 export type MatchComment = {
   id: string;
@@ -132,6 +142,47 @@ export async function listMyMatchSubmissions(): Promise<MatchSubmission[]> {
 export async function cancelMyMatchSubmission(matchId: string): Promise<void> {
   const { error } = await supabase.rpc('cancel_my_match_submission', {
     p_match_id: matchId,
+  });
+  if (error) throw normalizeSportsBackendError(error);
+}
+
+export async function cancelMyPublishedMatch(matchId: string, reason: string): Promise<number> {
+  const { data, error } = await supabase.rpc('cancel_my_published_match', {
+    p_match_id: matchId,
+    p_reason: reason.trim(),
+  });
+  if (error) throw normalizeSportsBackendError(error);
+  const count = Number(data);
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error('Сервер не вернул число уведомлённых участников.');
+  }
+  return count;
+}
+
+export async function submitMatchReport(
+  matchId: string,
+  reason: MatchReportReason,
+  details = '',
+): Promise<string> {
+  const { data, error } = await supabase.rpc('create_match_report', {
+    p_match_id: matchId,
+    p_reason: reason,
+    p_details: details.trim() || null,
+  });
+  if (error) throw normalizeSportsBackendError(error);
+  if (typeof data !== 'string') throw new Error('Сервер не вернул номер жалобы.');
+  return data;
+}
+
+export async function listMyMatchNotifications(): Promise<MatchNotification[]> {
+  const { data, error } = await supabase.rpc('list_my_match_notifications', { p_limit: 30 });
+  if (error) throw normalizeSportsBackendError(error);
+  return (data ?? []) as MatchNotification[];
+}
+
+export async function markMyMatchNotificationRead(notificationId: string): Promise<void> {
+  const { error } = await supabase.rpc('mark_my_match_notification_read', {
+    p_notification_id: notificationId,
   });
   if (error) throw normalizeSportsBackendError(error);
 }
