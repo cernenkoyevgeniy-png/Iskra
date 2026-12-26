@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAllowedOrigin, parseAllowedOrigins } from '../supabase/functions/_shared/origin-allowlist.mjs';
+import { isAllowedOrigin, parseAllowedOrigins } from '../supabase/functions/delete-account/origin-allowlist.mjs';
 
 const defaults = [
   'https://iskra-audit-preview.vercel.app',
