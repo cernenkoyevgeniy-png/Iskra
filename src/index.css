@@ -351,7 +351,7 @@ button:disabled {
   box-shadow: 0 8px 26px rgba(255,106,0,.2);
 }
 
-/* Floating mobile dock; it remains scrollable when moderator navigation adds an item. */
+/* Five primary mobile destinations plus an accessible overflow menu. */
 .iskra-mobile-nav {
   position: fixed;
   z-index: 40;
@@ -375,25 +375,19 @@ button:disabled {
 .iskra-mobile-nav > div {
   display: flex;
   min-height: 4.35rem;
-  justify-content: flex-start;
-  gap: .25rem;
-  overflow-x: auto;
-  padding: .35rem .45rem;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.iskra-mobile-nav > div::-webkit-scrollbar {
-  display: none;
+  justify-content: space-around;
+  gap: .2rem;
+  overflow: hidden;
+  padding: .35rem .4rem;
 }
 
 .iskra-mobile-nav button {
-  min-width: 52px;
+  min-width: 0;
   min-height: 3.6rem;
-  flex: 1 0 52px;
+  flex: 1 1 0;
   border: 1px solid transparent;
   border-radius: 16px;
-  padding: .48rem .2rem;
+  padding: .48rem .12rem;
   color: rgba(255,255,255,.58);
 }
 
