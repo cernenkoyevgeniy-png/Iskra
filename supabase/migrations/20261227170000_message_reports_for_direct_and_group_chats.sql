@@ -357,3 +357,52 @@ GRANT EXECUTE ON FUNCTION public.list_message_reports(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.review_message_report(uuid, text, text, boolean) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
+
+
+-- Include message reports in the existing moderator badge count. Sports queues
+-- remain restricted to the designated adult operator; user/message reports are
+-- not exposed to an unverified moderator.
+CREATE OR REPLACE FUNCTION private.iskra_rpc_count_new_reports()
+RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  me uuid := auth.uid();
+  v_user_reports bigint := 0;
+  v_comment_reports bigint := 0;
+  v_match_reports bigint := 0;
+  v_message_reports bigint := 0;
+BEGIN
+  IF me IS NULL OR NOT private.is_current_user_active()
+     OR COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') <> 'moderator' THEN
+    RAISE EXCEPTION 'Доступ только для модераторов';
+  END IF;
+
+  SELECT count(*) INTO v_user_reports
+  FROM public.reports r
+  WHERE r.status IN ('new', 'open');
+
+  IF EXISTS (
+    SELECT 1 FROM private.event_safety_config c
+    WHERE c.singleton = true
+      AND c.operator_user_id = me
+      AND c.operator_verified = true
+  ) THEN
+    SELECT count(*) INTO v_comment_reports
+    FROM public.match_comment_reports r
+    WHERE r.status = 'new';
+
+    SELECT count(*) INTO v_match_reports
+    FROM public.match_reports r
+    WHERE r.status = 'new';
+
+    SELECT count(*) INTO v_message_reports
+    FROM public.message_reports r
+    WHERE r.status IN ('new', 'reviewing');
+  END IF;
+
+  RETURN v_user_reports + v_comment_reports + v_match_reports + v_message_reports;
+END;
+$function$;
