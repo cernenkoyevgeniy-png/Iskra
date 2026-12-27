@@ -119,6 +119,7 @@ DECLARE
   v_count integer;
   v_duplicate_denied boolean := false;
   v_self_review_denied boolean := false;
+  v_assigned_staff_denied boolean := false;
   v_still_restricted boolean;
   v_reviewer_id uuid;
 BEGIN
@@ -135,6 +136,35 @@ BEGIN
   );
   PERFORM set_config('iskra.audit_088.enforcement', v_enforcement_id::text, true);
   EXECUTE 'RESET ROLE';
+
+  -- The active assignment ledger remains authoritative even if the secondary
+  -- reviewer allow-list temporarily drifts out of sync.
+  UPDATE private.account_safety_reviewers
+  SET enabled = false
+  WHERE user_id = v_reviewer;
+
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', v_operator, 'role', 'authenticated', 'session_id', v_operator_session,
+    'app_metadata', jsonb_build_object('role', 'moderator')
+  )::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  BEGIN
+    PERFORM public.apply_account_enforcement(
+      v_reviewer, 'suspension', 1, 'safety',
+      'Тест попытки ограничить действующего reviewer.'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_assigned_staff_denied := true;
+  END;
+  EXECUTE 'RESET ROLE';
+
+  UPDATE private.account_safety_reviewers
+  SET enabled = true
+  WHERE user_id = v_reviewer;
+
+  IF NOT v_assigned_staff_denied THEN
+    RAISE EXCEPTION 'An active safety-staff assignment was not protected when the reviewer allow-list drifted';
+  END IF;
 
   -- The restricted account can inspect its own case and appeal, but its
   -- ordinary active-account guard remains false.
