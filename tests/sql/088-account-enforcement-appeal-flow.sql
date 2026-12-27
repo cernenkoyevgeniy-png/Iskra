@@ -74,6 +74,12 @@ BEGIN
   INSERT INTO private.account_safety_reviewers (user_id, enabled, appointed_by)
   VALUES (v_operator, true, v_operator), (v_reviewer, true, v_operator);
 
+  INSERT INTO private.safety_staff_assignments (
+    staff_role, user_id, previous_app_role, verification_note, appointed_by_db_role
+  ) VALUES
+    ('operator', v_operator, 'moderator', 'SQL fixture: adult operator verification was completed.', 'postgres'),
+    ('appeal_reviewer', v_reviewer, 'moderator', 'SQL fixture: independent adult reviewer verification was completed.', 'postgres');
+
   -- Create the group as its authenticated owner so the database's
   -- group-create and membership rate-limit triggers validate the real actor.
   PERFORM set_config('request.jwt.claims', jsonb_build_object(
@@ -170,8 +176,18 @@ BEGIN
   END IF;
   EXECUTE 'RESET ROLE';
 
-  -- Even though the original operator is also in the reviewer allow-list,
-  -- the database must reject them from deciding their own enforcement appeal.
+  -- Temporarily move the operator into the reviewer appointment slot so
+  -- the explicit same-person safeguard is exercised, not merely the role gate.
+  UPDATE private.safety_staff_assignments
+  SET is_active = false, revoked_by_db_role = 'postgres', revoked_at = now(),
+      revocation_note = 'Temporary self-review regression fixture.'
+  WHERE staff_role = 'appeal_reviewer' AND user_id = v_reviewer AND is_active = true;
+  UPDATE private.safety_staff_assignments
+  SET staff_role = 'appeal_reviewer'
+  WHERE staff_role = 'operator' AND user_id = v_operator AND is_active = true;
+
+  -- Even when the original operator is explicitly placed in the reviewer
+  -- allow-list, the database must reject their own enforcement appeal.
   PERFORM set_config('request.jwt.claims', jsonb_build_object(
     'sub', v_operator, 'role', 'authenticated', 'session_id', v_operator_session,
     'app_metadata', jsonb_build_object('role', 'moderator')
@@ -188,6 +204,15 @@ BEGIN
     RAISE EXCEPTION 'Original operator was able to decide their own appeal';
   END IF;
   EXECUTE 'RESET ROLE';
+
+  -- Restore the two-person split before the independent reviewer acts.
+  UPDATE private.safety_staff_assignments
+  SET staff_role = 'operator'
+  WHERE staff_role = 'appeal_reviewer' AND user_id = v_operator AND is_active = true;
+  UPDATE private.safety_staff_assignments
+  SET is_active = true, revoked_by_db_role = NULL, revoked_at = NULL,
+      revocation_note = NULL
+  WHERE staff_role = 'appeal_reviewer' AND user_id = v_reviewer AND is_active = false;
 
   -- A separate, explicitly appointed reviewer accepts the appeal and the
   -- target account becomes active again.
