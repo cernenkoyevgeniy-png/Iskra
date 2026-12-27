@@ -11,6 +11,7 @@ DECLARE
   v_queue text;
   v_mark text;
   v_logs text;
+  v_operator_helper text;
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns
@@ -65,8 +66,10 @@ BEGIN
   v_mark := pg_get_functiondef(
     'private.iskra_rpc_mark_match_comment_report_image_cleaned(uuid)'::regprocedure
   );
-  IF position('operator_user_id' IN v_mark) = 0
-     OR position('operator_verified' IN v_mark) = 0
+  v_operator_helper := pg_get_functiondef(
+    'private.is_verified_safety_operator()'::regprocedure
+  );
+  IF position('private.is_verified_safety_operator' IN v_mark) = 0
      OR position('match_comment_report_logs' IN v_mark) = 0
      OR position('storage.objects' IN v_mark) = 0
      OR position('publishing_enabled' IN v_mark) > 0 THEN
@@ -76,9 +79,11 @@ BEGIN
   v_logs := pg_get_functiondef(
     'private.iskra_rpc_list_match_comment_report_logs()'::regprocedure
   );
-  IF position('operator_user_id' IN v_logs) = 0
-     OR position('operator_verified' IN v_logs) = 0 THEN
-    RAISE EXCEPTION 'Comment moderation history must be adult-operator gated';
+  IF position('private.is_verified_safety_operator' IN v_logs) = 0
+     OR position('private.is_verified_safety_operator' IN v_operator_helper) = 0
+     OR position('safety_staff_assignments' IN v_operator_helper) = 0
+     OR position('is_current_user_active' IN v_operator_helper) = 0 THEN
+    RAISE EXCEPTION 'Comment moderation history must use the live-session, owner-controlled operator predicate';
   END IF;
 END;
 $test$;
