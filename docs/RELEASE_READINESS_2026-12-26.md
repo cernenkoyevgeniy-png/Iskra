@@ -185,3 +185,11 @@ PR #12 remains Draft and unmerged. The connected hosted test project's `private`
 - Test 090 теперь проверяет также PostgreSQL 17 `MAINTAIN`; read-only каталоговый запрос к подключённому тестовому проекту показал отсутствие этой привилегии для anon/authenticated на всех 17 RLS-enabled таблицах без политик.
 - Исправлено избыточное исключение из account enforcement: устаревший `app_metadata.role=moderator` без действующего назначения больше не должен обходить ограничения аккаунта. Добавлен поведенческий сценарий в test 088; назначенный оператор и independent reviewer остаются защищёнными.
 - Эти изменения уже в рабочей ветке, но ждут полного CI на новом HEAD. Не ссылаться на CI #992 как на доказательство этих последних правок.
+
+## Server-side signup gate and additional SQL regression — 27 December 2026
+
+CI #998 on code HEAD `cd1bf44ed463b8ebd43805535adb72413d164a07`: **SUCCESS** (`verify` + `local-database`); hosted staging remains **SKIPPED**.
+
+- Test 090 includes PostgreSQL 17 `MAINTAIN`; the read-only catalog check found no such privilege for anon/authenticated on all 17 no-policy RLS tables.
+- Test 088 covers active staff assignment as the source of truth for sanction exemptions, including allow-list drift and stale moderator metadata; passed in the full SQL suite.
+- **Signup is not yet proven closed at the Auth service.** The connected test database has an `AFTER INSERT auth.users` trigger that checks consent versions but not the Auth `disable_signup` setting. Before release, verify `disable_signup=true` via Supabase Auth Settings / `/auth/v1/settings` and run a negative direct API signup test. UI closure alone is insufficient evidence. Registration remains closed in client UI.
