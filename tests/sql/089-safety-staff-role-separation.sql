@@ -25,21 +25,36 @@ BEGIN
     v_operator, 'authenticated', 'authenticated',
     'operator-' || v_operator::text || '@example.invalid',
     '{"role":"member","theme":"dark"}'::jsonb,
-    jsonb_build_object('nickname', 'operator_' || substr(v_operator::text, 1, 8)),
+    jsonb_build_object(
+      'nickname', 'operator_' || substr(v_operator::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
     now(), now()
   ),
   (
     v_reviewer, 'authenticated', 'authenticated',
     'reviewer-' || v_reviewer::text || '@example.invalid',
     '{"theme":"light"}'::jsonb,
-    jsonb_build_object('nickname', 'reviewer_' || substr(v_reviewer::text, 1, 8)),
+    jsonb_build_object(
+      'nickname', 'reviewer_' || substr(v_reviewer::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
     now(), now()
   ),
   (
     v_regular, 'authenticated', 'authenticated',
     'regular-' || v_regular::text || '@example.invalid',
     '{}'::jsonb,
-    jsonb_build_object('nickname', 'regular_' || substr(v_regular::text, 1, 8)),
+    jsonb_build_object(
+      'nickname', 'regular_' || substr(v_regular::text, 1, 8),
+      'accepted_community_rules_version', '1.0',
+      'accepted_personal_data_consent_version', '1.0',
+      'accepted_privacy_policy_version', '0.1'
+    ),
     now(), now()
   );
 
