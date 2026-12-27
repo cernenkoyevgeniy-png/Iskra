@@ -249,3 +249,12 @@ Keep public registration and event/match publishing closed. The connected hosted
 9. Текущий Preview deployment для точной головы `d7bc659f6c81ca44786c4bd4bc67f1584c038231` отдельно не подтверждён; имеющийся старый Preview не выдаётся за свежую проверку этой головы.
 
 **Решение:** внутренние кодовые и локальные CI-задачи, которые можно подтвердить без облачных/правовых полномочий, закрыты. Все остальные остаются release gates. Не открывать регистрацию, публикацию матчей/мероприятий и не переводить PR в Ready/Merge до независимого закрытия P0 и соответствующих P1 доказательствами.
+
+
+## P1 authorization finding from authorized pentest — 27 December 2026
+
+A synthetic, transaction-rolled-back probe against the connected hosted **test** Supabase project confirmed stale moderator-metadata authorization on three legacy user-report RPC paths: `list_reports`, `update_report_status`, and `count_new_reports`. A synthetic account with an active session and `app_metadata.role=moderator`, but no active owner-controlled safety appointment, passed the old RPC authorization gate. The probe returned no report content and did not update any real report. All synthetic database state was rolled back.
+
+The working branch now contains migration `20261227242000_harden_legacy_user_report_rpcs.sql`, which requires `private.is_verified_safety_operator()` for all three routes. SQL regression 094 includes stale-role denial tests plus an active appointed-operator positive control. See [authorized pentest report](PENTEST_2026-12-27.md).
+
+**Important:** this migration is in PR #12 only; it has not been applied to the connected hosted project. The hosted DB migration head remains `20261226211929`. CI #1036 passed before this new fix; CI #1037 for the current fix is pending. Do not merge or launch until CI #1037 passes and the migration is verified in a separate disposable hosted staging project. Public signup and match/event publishing remain closed.
