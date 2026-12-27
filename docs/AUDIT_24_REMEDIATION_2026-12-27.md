@@ -184,3 +184,15 @@ Read-only проверка Auth DB triggers в подключённом test pro
 ## Hosted Auth signup setting — integration coverage
 
 The hosted two-account integration now reads `GET /auth/v1/settings` and asserts `disable_signup=true` before running account tests. The assertion is conditional on the separate hosted staging path and is not run by the local CI path. It will catch a hosted staging project where the frontend signup button is hidden but GoTrue still permits direct signup. The connected hosted test project's `disable_signup` value has not yet been read; this remains a release blocker until verified in its Auth settings.
+
+## Final verification — 27 December 2026 (CI #1002)
+
+Latest PR head tested: `349d63578750c604e754fb3759680b26a0b5fed4`.
+
+- GitHub Actions [CI #1002](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52111081568): **SUCCESS**. `verify` and `local-database` passed; `staging-integration` was **SKIPPED** because no separate hosted staging project/secrets exist.
+- The fresh local Supabase stack applied the full migration chain from an empty database. All SQL regression tests passed, including 088 (active assignment vs stale moderator metadata), 090 (no-policy RLS tables with PostgreSQL 17 MAINTAIN), and the local two-account PostgREST probes. The private relation/RPC requests were rejected with PGRST106; the two disposable users were deleted.
+- The hosted-staging two-account test now also requires Auth `GET /auth/v1/settings` to return `disable_signup=true`. This hosted-only check did not run because staging is not configured.
+- Latest branch Preview deployment: [iskra-audit-preview-5qo0in2e7-iskra15.vercel.app](https://iskra-audit-preview-5qo0in2e7-iskra15.vercel.app/), **READY**, SSO protected. It is Preview, not Production.
+- PR #12 remains Draft and unmerged; `main`, Production and the connected hosted Supabase test database were not changed.
+
+**Important remaining cloud gate:** the connected test project's hosted Auth `disable_signup` value has not been read or changed. Its `auth.users` SQL trigger verifies consent metadata but is not a public-signup kill switch. Do not treat frontend signup closure as proof that the direct Auth API is closed. Verify Auth Settings / `/auth/v1/settings`, then run a negative direct signup API test before any launch.
