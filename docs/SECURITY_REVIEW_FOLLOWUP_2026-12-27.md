@@ -72,7 +72,7 @@ PR #12 remains **DRAFT / UNMERGED**. No production database, `main`, hosted migr
 ## P0 remediation iteration — 27 December 2026
 
 **Implementation branch:** `iskra/audit-remediation-2026-12-27`  
-**Code head before this documentation update:** `1fc3abd54e1187330974031e420ab3a79abea576`
+**Current verified branch head:** `2cbb61412157ccc41ee771257bf553b026217fa5`
 
 ### Closed in local development / CI configuration
 
@@ -82,7 +82,7 @@ PR #12 remains **DRAFT / UNMERGED**. No production database, `main`, hosted migr
 - The same preflight makes a real unauthenticated `POST /auth/v1/signup` probe and requires a 4xx rejection with no access token. Existing relation and RPC probes require PostgREST `PGRST106` for `private` under anon and authenticated tokens.
 - The local two-account runner creates disposable users through the Auth admin endpoint using the local service-role key; it does not depend on public signup being enabled. The script refuses non-loopback targets and cleans up created users.
 
-These controls are **local/CI only**. A committed CLI config file does not change settings in the managed Supabase project. CI must pass before these new checks are considered verified.
+These controls are **local/CI only**. A committed CLI config file does not change settings in the managed Supabase project. They were verified on the current branch head by CI #1012: `verify` and `local-database` passed; the hosted `staging-integration` job was skipped because no separate staging project/secrets are configured. The local two-account integration confirmed that public signup is rejected, existing email/password users can still sign in, and private-schema relation/RPC requests are rejected for anon and both authenticated test accounts.
 
 ### P0 items that remain external and open
 
@@ -94,3 +94,19 @@ These controls are **local/CI only**. A committed CLI config file does not chang
 The database remains fail-closed: safety publishing is initialized and reset to `false`; appointment alone does not enable public event or match publishing. Do not assign adults or enable publication based on this code change. Keep PR #12 Draft/unmerged and public launch **NO-GO** until external evidence and written approvals exist.
 
 No connected hosted DB migrations, production DB, `main`, hosted Auth settings, managed Data API settings, or production deployments were changed.
+
+
+## Final local P0 validation — 27 December 2026
+
+- Current PR head: `2cbb61412157ccc41ee771257bf553b026217fa5`.
+- [GitHub Actions CI #1012](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52119624844): `verify` **SUCCESS**, `local-database` **SUCCESS**, `staging-integration` **SKIPPED**.
+- The local Auth preflight read `GET /auth/v1/settings` and required `disable_signup=true`; a real unauthenticated `POST /auth/v1/signup` returned a client error and no access token.
+- Existing email/password logins remained enabled. Two disposable Auth users were created only through the local Auth admin endpoint, signed in successfully, exercised the integration scenarios and were deleted in cleanup.
+- Direct requests to the `private` relation and private helper RPC were rejected with `PGRST106` for `anon`, Account A and Account B.
+- The initial CI #1011 exposed a configuration mistake: provider-level flags disabled email sign-in. Those provider-level flags were removed; only the global signup and anonymous-sign-in restrictions remain. The corrected configuration passed CI #1012.
+
+### Still open — managed project and safeguarding approvals
+
+The hosted Supabase project `exvtakhkwvfqhdsuajzk` has **not** been changed or accepted by these local tests. Its Auth `disable_signup` setting and Data API Exposed Schemas allow-list must still be checked in the hosted Dashboard and tested directly against that project. The two proposed adults' identity, age 18+, account ownership, informed consent, responsibilities and availability remain unverified; neither has been appointed. The age/guardian model, privacy/consent documents, legal bases, retention and jurisdiction still require written local legal/safeguarding approval.
+
+No production DB, connected hosted DB, hosted Auth settings, managed Data API settings, `main`, production environment variables, or production deployment were changed. PR #12 remains **Draft / Unmerged**; public signup, offline-match/event publishing and public launch remain **NO-GO**.
