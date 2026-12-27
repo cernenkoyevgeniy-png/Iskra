@@ -7,6 +7,8 @@ DO $fixtures$
 DECLARE
   v_actor uuid := gen_random_uuid();
   v_other uuid := gen_random_uuid();
+  v_session_actor uuid := gen_random_uuid();
+  v_session_other uuid := gen_random_uuid();
   v_nickname_a text := 'helper_a_' || substr(gen_random_uuid()::text, 1, 8);
   v_nickname_b text := 'helper_b_' || substr(gen_random_uuid()::text, 1, 8);
 BEGIN
@@ -37,6 +39,14 @@ BEGIN
     ),
     now(), now()
   );
+
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES
+    (v_session_actor, v_actor, now(), now()),
+    (v_session_other, v_other, now(), now());
+
+  PERFORM set_config('iskra.helper.session_actor', v_session_actor::text, true);
+  PERFORM set_config('iskra.helper.session_other', v_session_other::text, true);
 END;
 $fixtures$;
 
@@ -44,6 +54,8 @@ DO $$
 DECLARE
   v_actor uuid;
   v_other uuid;
+  v_session_actor uuid := current_setting('iskra.helper.session_actor')::uuid;
+  v_session_other uuid := current_setting('iskra.helper.session_other')::uuid;
   v_policy text;
   v_definition text;
 BEGIN
@@ -115,7 +127,7 @@ BEGIN
   -- Direct probing of an unrelated pair must not return cross-user block state.
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub',v_actor,'role','authenticated')::text,
+    json_build_object('sub',v_actor,'role','authenticated','session_id',v_session_actor)::text,
     true
   );
   IF private.has_block(v_other, '00000000-0000-4000-8000-000000000099'::uuid) THEN
@@ -162,7 +174,7 @@ BEGIN
 
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub',v_actor,'role','authenticated')::text,
+    json_build_object('sub',v_actor,'role','authenticated','session_id',v_session_actor)::text,
     true
   );
 
@@ -189,7 +201,7 @@ BEGIN
 
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub',v_recipient,'role','authenticated')::text,
+    json_build_object('sub',v_recipient,'role','authenticated','session_id',v_session_other)::text,
     true
   );
   INSERT INTO public.direct_messages(sender_id,recipient_id,body)
@@ -197,7 +209,7 @@ BEGIN
 
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub',v_actor,'role','authenticated')::text,
+    json_build_object('sub',v_actor,'role','authenticated','session_id',v_session_actor)::text,
     true
   );
   IF NOT private.can_send_direct_message(v_recipient) THEN
