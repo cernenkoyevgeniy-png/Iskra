@@ -281,17 +281,21 @@ function Gate() {
   // Восстановление пароля: сессия есть, но показываем форму нового пароля.
   if (recovery) return <ResetPasswordScreen />;
 
-  // A restricted user gets a minimal appeal-only screen even if their profile
-  // was already loaded before the operator applied the restriction.
-  if (restriction) {
+  // Restriction state belongs to the access token that was checked. On a
+  // fast account switch, never render the previous account's appeal details
+  // while the new session's status request is still in flight.
+  const restrictionStatusVerified = Boolean(
+    session.access_token && restrictionStatusToken === session.access_token
+  );
+
+  // A restricted user gets a minimal appeal-only screen only after the current
+  // session has verified its own restriction state.
+  if (restriction && restrictionStatusVerified) {
     return <AccountRestrictionScreen restriction={restriction} onRefresh={refreshAccountAccess} onSignOut={signOut} />;
   }
 
   // Never render ordinary app sections until the restriction status has been
   // confirmed. A failed status RPC is an unknown state, not "unrestricted".
-  const restrictionStatusVerified = Boolean(
-    session.access_token && restrictionStatusToken === session.access_token
-  );
 
   if (restrictionChecking || restrictionCheckError || !restrictionStatusVerified) {
     return (
