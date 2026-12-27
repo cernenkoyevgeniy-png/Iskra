@@ -149,7 +149,7 @@ BEGIN
   EXECUTE 'RESET ROLE';
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub',v_reporter,'role','authenticated')::text,
+    json_build_object('sub',v_reporter,'role','authenticated','session_id',v_session_reporter)::text,
     true
   );
   EXECUTE 'SET LOCAL ROLE authenticated';
