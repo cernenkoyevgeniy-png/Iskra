@@ -11,12 +11,6 @@ schemas = ["public", "graphql_public"]
 
 [auth]
 enabled = true
-# Public account creation remains closed in local development and CI.
+# Disable public account creation without disabling sign-in for existing users.
 enable_signup = false
 enable_anonymous_sign_ins = false
-
-[auth.email]
-enable_signup = false
-
-[auth.sms]
-enable_signup = false
