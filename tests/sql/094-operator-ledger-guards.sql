@@ -13,7 +13,7 @@ BEGIN
     v_user,'authenticated','authenticated',
     'legacy-moderator-'||v_user::text||'@example.invalid',
     '{"role":"moderator"}'::jsonb,
-    jsonb_build_object('nickname','legacy_moderator_'||substr(v_user::text,1,8),
+    jsonb_build_object('nickname','lgmod_'||substr(v_user::text,1,8),
       'accepted_community_rules_version','1.0',
       'accepted_personal_data_consent_version','1.0',
       'accepted_privacy_policy_version','0.1'),
