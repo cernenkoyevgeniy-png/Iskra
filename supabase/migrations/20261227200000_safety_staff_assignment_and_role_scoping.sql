@@ -185,6 +185,12 @@ BEGIN
     WHERE user_id = v_assignment.user_id;
   END IF;
 
+  -- Revoke every existing login session as well as the database role. A
+  -- previously issued JWT must not retain an active Auth session after staff
+  -- access is removed; the client must sign in again if the account is reused.
+  DELETE FROM auth.sessions s
+  WHERE s.user_id = v_assignment.user_id;
+
   UPDATE auth.users
   SET raw_app_meta_data = CASE
         WHEN v_assignment.previous_app_role IS NULL
