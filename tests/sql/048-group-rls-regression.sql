@@ -9,6 +9,8 @@ DO $create_test_users$
 DECLARE
   v_user_a uuid := gen_random_uuid();
   v_user_b uuid := gen_random_uuid();
+  v_session_a uuid := gen_random_uuid();
+  v_session_b uuid := gen_random_uuid();
   v_nick_a text := 'audit_' || substr(gen_random_uuid()::text, 1, 8);
   v_nick_b text := 'audit_' || substr(gen_random_uuid()::text, 1, 8);
 BEGIN
@@ -42,8 +44,15 @@ BEGIN
     now(), now()
   );
 
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES
+    (v_session_a, v_user_a, now(), now()),
+    (v_session_b, v_user_b, now(), now());
+
   PERFORM set_config('iskra.audit.user_a', v_user_a::text, true);
   PERFORM set_config('iskra.audit.user_b', v_user_b::text, true);
+  PERFORM set_config('iskra.audit.session_a', v_session_a::text, true);
+  PERFORM set_config('iskra.audit.session_b', v_session_b::text, true);
 END
 $create_test_users$;
 
@@ -53,6 +62,8 @@ DO $audit$
 DECLARE
   v_user_a uuid := current_setting('iskra.audit.user_a')::uuid;
   v_user_b uuid := current_setting('iskra.audit.user_b')::uuid;
+  v_session_a uuid := current_setting('iskra.audit.session_a')::uuid;
+  v_session_b uuid := current_setting('iskra.audit.session_b')::uuid;
   v_claims jsonb;
   v_public_group_id uuid;
   v_private_group_id uuid;
@@ -69,6 +80,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   UPDATE public.profiles
@@ -115,6 +130,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   UPDATE public.profiles
@@ -142,6 +161,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   SELECT g.id INTO v_private_group_id
@@ -158,6 +181,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   SELECT count(*) INTO v_count
@@ -181,6 +208,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   INSERT INTO public.direct_messages(sender_id, recipient_id, body)
@@ -192,6 +223,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   SELECT count(*) INTO v_count
@@ -221,6 +256,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   PERFORM public.record_swipe(v_user_b, 'like');
@@ -264,6 +303,10 @@ BEGIN
     'app_metadata', jsonb_build_object('role', 'moderator'),
     'user_metadata', '{}'::jsonb
   );
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
   PERFORM public.update_report_status(v_report_id, 'reviewing', 'audit checked');
 
@@ -281,6 +324,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   INSERT INTO public.blocks(blocker_id, blocked_id)
@@ -298,6 +345,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   SELECT count(*) INTO v_count
@@ -324,6 +375,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   -- A creator cannot bypass ownership transfer with a direct membership DELETE.
@@ -343,6 +398,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   IF NOT private.is_group_admin(v_public_group_id)
