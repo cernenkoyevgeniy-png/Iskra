@@ -114,7 +114,7 @@ The local CI result does not establish hosted staging or production acceptance. 
 
 A read-only catalog audit of the connected **test** Supabase project (exvtakhkwvfqhdsuajzk, not Production) confirmed 17 tables with RLS enabled and no policies: six in private and eleven in public.
 
-- For all 17 tables, effective privileges for anon and authenticated are absent across SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES and TRIGGER.
+- For all 17 tables, effective privileges for anon and authenticated are absent across SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER and PostgreSQL 17 MAINTAIN.
 - The eleven public event/match tables retain server-side service_role privileges. Do not remove these grants without redesigning the server-side access path.
 - Added tests/sql/090-no-policy-tables-have-no-browser-grants.sql. The CI workflow automatically includes it via tests/sql/*.sql. It asserts that any RLS-enabled table without a policy in public or private remains inaccessible to browser roles. The same assertion was run in a read-only transaction against the connected test project and completed without an exception.
 - These advisor findings are therefore a **deny-by-default configuration**, not evidence that the tables are publicly readable. Do not add blanket policies merely to silence the informational advisor warning.
@@ -165,6 +165,18 @@ Public signup, event/match publishing and registration remain closed. Public lau
 
 ### Устаревший moderator metadata claim не должен обходить санкции
 
-В исходной реализации `apply_account_enforcement` исключала из санкций любую учётную запись с `raw_app_meta_data.role = moderator`, даже если старое назначение давно отозвано. Это создавало риск бессрочного исключения для устаревших moderator-аккаунтов. Проверка изменена на фактическое состояние: текущая подтверждённая запись Safety Operator в `private.event_safety_config` либо включённый independent reviewer в закрытом allow-list. Добавлен поведенческий сценарий в SQL test 088: обычный тестовый пользователь с устаревшей moderator-меткой, но без активного staff appointment, должен быть ограничен действующим оператором. Действующие назначения по-прежнему защищены от санкций.
+В исходной реализации `apply_account_enforcement` исключала из санкций любую учётную запись с `raw_app_meta_data.role = moderator`, даже если старое назначение давно отозвано. Это создавало риск бессрочного исключения для устаревших moderator-аккаунтов. Окончательная версия после migration `20261227200000` использует `private.safety_staff_assignments` как источник истины: от санкций исключаются только пользователи с `is_active=true` в ledger назначений. Общая JWT/app_metadata-метка `moderator` не является назначением. Поведенческий SQL test 088 проверяет два противоположных сценария: реальный staff остаётся защищённым даже при временном рассинхроне вторичного reviewer allow-list; обычный пользователь со старой moderator-меткой, но без активного назначения, может быть ограничен. Оба сценария прошли CI #998.
 
-Этот edge-case фикс уже внесён в рабочую ветку; считать его проверенным можно только после успешного CI на новом commit SHA.
+## Последняя проверка — 27 декабря 2026 (CI #998)
+
+Текущий проверенный кодовый HEAD: `cd1bf44ed463b8ebd43805535adb72413d164a07`.
+
+- [CI #998](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52110418676): **SUCCESS** — verify and local-database passed; staging-integration skipped because a separate hosted staging project/credentials are unavailable.
+- Test 090 теперь включает `MAINTAIN` для PostgreSQL 17. Повторный read-only запрос к всем 17 RLS-enabled таблицам без политик в подключённом тестовом проекте подтвердил отсутствие `MAINTAIN` у `anon` и `authenticated` для всех 17.
+- Test 088 теперь подтверждает, что только active rows в `private.safety_staff_assignments` являются исключением из account enforcement. Назначенный staff защищён даже при отключённой вторичной reviewer allow-list; stale `raw_app_meta_data.role=moderator` без active appointment больше не даёт иммунитета. Полный SQL suite passed.
+
+### Публичная регистрация: hosted Auth configuration ещё не подтверждена
+
+Read-only проверка Auth DB triggers в подключённом test project обнаружила `private.enforce_community_rules_acceptance()` как `AFTER INSERT ON auth.users`. Он проверяет только версии Правил/согласий/политики и не является блокировкой публичного signup. Отдельная настройка Auth `disable_signup` — уровень GoTrue/Auth service, а не SQL-таблица. UI-кнопка и текст «регистрация закрыта» сами по себе не блокируют прямой вызов `/auth/v1/signup`.
+
+До любого public release требуется проверить в Supabase Auth Settings или через `GET /auth/v1/settings`, что `disable_signup=true`, и выполнить отрицательный test signup API. Актуальная документация Supabase описывает параметр `disable_signup` в [Update Auth config](https://supabase.com/docs/reference/api/v1-update-auth-service-config) и публичный Auth settings endpoint. Подключённый hosted setting пока не считался проверенным; не открывать регистрацию, пока это не подтверждено.
