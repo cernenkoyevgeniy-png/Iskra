@@ -37,10 +37,9 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   // A lightweight in-app reminder for signed-in moderators. This is not a
   // substitute for a staffed duty rota or an external alerting channel.
   useEffect(() => {
-    if (!isModerator) {
-      setNewReportCount(0);
-      return;
-    }
+    // Never carry a previous account's moderator badge into a session switch.
+    setNewReportCount(0);
+    if (!isModerator) return;
 
     let active = true;
     let inFlight = false;
@@ -71,7 +70,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       active = false;
       window.clearInterval(timer);
     };
-  }, [isModerator]);
+  }, [isModerator, user?.id]);
 
   useEffect(() => {
     if (!user?.id) {
@@ -106,10 +105,8 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   }, [user?.id]);
 
   useEffect(() => {
-    if (!user?.id) {
-      setUnreadMatchNotificationsCount(0);
-      return;
-    }
+    setUnreadMatchNotificationsCount(0);
+    if (!user?.id) return;
 
     let active = true;
     let inFlight = false;
@@ -370,7 +367,7 @@ function Gate() {
     );
   }
 
-  return <AppShell isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'home'} />;
+  return <AppShell key={user?.id ?? 'signed-out'} isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'home'} />;
 }
 
 export default function App() {
