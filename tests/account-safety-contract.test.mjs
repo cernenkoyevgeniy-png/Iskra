@@ -62,6 +62,8 @@ test('emergency webhook dispatcher requires service role and signs metadata-only
   assert.match(dispatcher, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(dispatcher, /MODERATION_ALERT_WEBHOOK_URL/);
   assert.match(dispatcher, /MODERATION_ALERT_WEBHOOK_SECRET/);
+  assert.match(dispatcher, /MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS/);
+  assert.match(dispatcher, /allowedHosts\\.has\\(host\\)/);
   assert.match(dispatcher, /webhookSecret\.length < 32/);
   assert.match(dispatcher, /x-iskra-signature/);
   assert.match(dispatcher, /idempotency-key.*alert\.alert_id/i);
