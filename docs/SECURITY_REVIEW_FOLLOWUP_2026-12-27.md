@@ -77,7 +77,7 @@ PR #12 remains **DRAFT / UNMERGED**. No production database, `main`, hosted migr
 ### Closed in local development / CI configuration
 
 - Added a tracked `supabase/config.toml` with PostgREST schemas limited to `public` and `graphql_public`. The internal `private` schema is not included in the local Data API exposure list.
-- Disabled general, email, and SMS public signup in the local Supabase configuration; anonymous sign-ins are also disabled.
+- Disabled general public signup in the local Supabase configuration while preserving email/password sign-in for existing users; anonymous sign-ins are also disabled.
 - Extended the two-account integration preflight to require `GET /auth/v1/settings` to return `disable_signup=true` for both local CI and a separately declared hosted staging target.
 - The same preflight makes a real unauthenticated `POST /auth/v1/signup` probe and requires a 4xx rejection with no access token. Existing relation and RPC probes require PostgREST `PGRST106` for `private` under anon and authenticated tokens.
 - The local two-account runner creates disposable users through the Auth admin endpoint using the local service-role key; it does not depend on public signup being enabled. The script refuses non-loopback targets and cleans up created users.
