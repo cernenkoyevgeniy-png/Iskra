@@ -17,7 +17,6 @@ DECLARE
   v_reviewer_meta jsonb;
   v_report_id uuid;
   v_count bigint;
-  v_denied boolean := false;
 BEGIN
   INSERT INTO auth.users (
     id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
