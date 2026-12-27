@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isSafeWebhookUrl } from "./webhook-url-allowlist.mjs";
 
 type AlertRow = {
   alert_id: string;
@@ -31,29 +32,6 @@ async function signBody(secret: string, timestamp: string, body: string): Promis
   return `sha256=${bytesToHex(new Uint8Array(signature))}`;
 }
 
-function isSafeWebhookUrl(value: string, allowedHosts: ReadonlySet<string>): boolean {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" || url.username || url.password) return false;
-
-    // Normalize a trailing DNS root dot. Only exact, pre-approved DNS names are
-    // accepted; literal IP addresses and local/private targets are denied.
-    const host = url.hostname.toLowerCase().replace(/\.$/, "");
-    if (!host || !allowedHosts.has(host)) return false;
-    if (
-      host.startsWith("[") ||
-      host.includes(":") ||
-      /^[0-9.]+$/.test(host) ||
-      host === "localhost" ||
-      host.endsWith(".localhost") ||
-      host.endsWith(".local")
-    ) return false;
-
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 Deno.serve(async (request: Request): Promise<Response> => {
   if (request.method !== "POST") {
