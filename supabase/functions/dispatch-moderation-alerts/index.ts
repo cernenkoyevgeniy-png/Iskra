@@ -14,7 +14,7 @@ function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function signBody(secret: string, body: string): Promise<string> {
+async function signBody(secret: string, timestamp: string, body: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     encoder.encode(secret),
@@ -22,7 +22,12 @@ async function signBody(secret: string, body: string): Promise<string> {
     false,
     ["sign"],
   );
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(body));
+  // Bind the signature to a short-lived timestamp to prevent replay.
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode(`${timestamp}.${body}`),
+  );
   return `sha256=${bytesToHex(new Uint8Array(signature))}`;
 }
 
@@ -116,7 +121,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
     });
 
     try {
-      const signature = await signBody(webhookSecret, body);
+      const timestamp = Math.floor(Date.now() / 1000).toString();
+      const signature = await signBody(webhookSecret, timestamp, body);
       const response = await fetch(webhookUrl, {
         method: "POST",
         redirect: "error",
@@ -124,6 +130,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
         headers: {
           "content-type": "application/json",
           "x-iskra-signature": signature,
+          "x-iskra-timestamp": timestamp,
           "x-iskra-event": "chat-safety-alert",
           // The database outbox retries interrupted deliveries; the receiver
           // must deduplicate by this stable event identifier.
