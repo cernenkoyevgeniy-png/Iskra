@@ -40,7 +40,7 @@ ALTER TABLE private.safety_staff_assignments ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.safety_staff_assignments FROM PUBLIC, anon, authenticated, service_role;
 
 COMMENT ON TABLE private.safety_staff_assignments IS
-  'Owner-managed, append-only appointment history for the distinct adult safety operator and independent appeal reviewer. No client or service-role access.';
+  'Owner-managed appointment and revocation history for the distinct adult safety operator and independent appeal reviewer. No client or service-role access.';
 
 -- Assignment is deliberately owner-only. The caller must have independently
 -- verified both adults, their consent, scope of duties and availability.
