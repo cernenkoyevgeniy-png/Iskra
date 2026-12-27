@@ -112,3 +112,14 @@ Added in source:
 The new migration is `20261227190000_account_enforcement_appeals_chat_safety_alerts.sql`; the accompanying SQL regression is `tests/sql/087-account-safety-appeals-chat-triage.sql`.
 
 **Release remains NO-GO.** Before even a controlled pilot, run full CI from an empty local database, configure independent adult operator/reviewer fixtures in staging, perform two-account tests for restriction and appeal, test chat triage and webhook retries with synthetic content, and obtain safeguarding/legal/privacy approval. Production has not been changed.
+
+
+## Follow-up audit state — 27 December 2026
+
+A separate draft PR carries the follow-up hardening: [PR #12](https://github.com/cernenkoyevgeniy-png/Iskra/pull/12), branch `iskra/audit-remediation-2026-12-27`. This is not the previously verified PR #11 / Preview deployment above.
+
+The follow-up commit `bd12755fefe19422e39abf7437c840e7b929bed6` passed CI run #924: unit tests, TypeScript, lint, dependency audits, production build, fresh local Supabase migration reset, all SQL regression tests and local two-account session integration. Hosted staging integration was skipped because separate staging credentials/project are not configured. A Vercel Preview was not created because of the provider build-rate limit.
+
+A small additional migration/test change now caps stale alert-worker retries after unexpected crashes; that later commit must pass its own CI before it is considered verified. The follow-up PR remains draft and unmerged; it has not been applied to Production.
+
+**Public release remains NO-GO.** The age/guardian model, real adult safeguarding roster, legal approval, approved data region, SMTP/account lifecycle acceptance, Exposed Schemas verification, leaked-password protection, hosted two-account browser acceptance, backup/restore and real alert delivery remain open release gates.

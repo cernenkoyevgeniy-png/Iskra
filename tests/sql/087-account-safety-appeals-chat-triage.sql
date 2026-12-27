@@ -96,6 +96,15 @@ BEGIN
     RAISE EXCEPTION 'Moderator badge count must require the verified adult operator';
   END IF;
 
+  SELECT p.prosrc INTO v_def
+  FROM pg_proc p
+  WHERE p.oid = 'private.iskra_rpc_dispatch_moderation_alerts(integer)'::regprocedure;
+  IF position('last_error_code = ''retry_limit_reached''' IN v_def) = 0
+     OR position('o.attempts >= 10' IN v_def) = 0
+     OR position('o.attempts < 10' IN v_def) = 0 THEN
+    RAISE EXCEPTION 'Stale alert jobs must reach a terminal state at the retry limit, including after worker crashes';
+  END IF;
+
   FOREACH v_function IN ARRAY ARRAY[
     'public.dispatch_moderation_alerts(integer)',
     'public.mark_moderation_alert_delivered(uuid)',

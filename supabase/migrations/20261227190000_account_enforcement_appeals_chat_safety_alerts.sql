@@ -1147,12 +1147,26 @@ BEGIN
     RAISE EXCEPTION 'Service role required';
   END IF;
 
+  -- A worker may crash before it can call mark_failed. Expire stale
+  -- processing rows at the retry limit here so crashes cannot cause
+  -- unbounded retries.
+  UPDATE private.moderation_alert_outbox o
+  SET status = 'failed',
+      last_error_code = 'retry_limit_reached',
+      claimed_at = NULL
+  WHERE o.attempts >= 10
+    AND (
+      o.status = 'pending'
+      OR (o.status = 'processing' AND o.claimed_at < now() - interval '10 minutes')
+    );
+
   RETURN QUERY
   WITH claimed AS (
     SELECT o.id
     FROM private.moderation_alert_outbox o
-    WHERE o.status = 'pending'
-       OR (o.status = 'processing' AND o.claimed_at < now() - interval '10 minutes')
+    WHERE (o.status = 'pending' OR
+       (o.status = 'processing' AND o.claimed_at < now() - interval '10 minutes'))
+      AND o.attempts < 10
     ORDER BY o.created_at
     FOR UPDATE SKIP LOCKED
     LIMIT LEAST(GREATEST(COALESCE(p_limit, 20), 1), 50)
