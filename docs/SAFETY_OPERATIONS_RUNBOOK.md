@@ -61,7 +61,7 @@ Edge Function: `dispatch-moderation-alerts`.
 - `MODERATION_ALERT_WEBHOOK_SECRET` — случайный сильный секрет для HMAC подписи тела;
 - стандартные `SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY` предоставляет среда Edge Functions.
 
-Function сохраняет JWT verification включённой и дополнительно требует точный service-role bearer. Сервис отправляет HMAC SHA-256 в заголовке `x-iskra-signature`. Relay обязан проверять подпись и не публиковать payload в открытые каналы.
+Function сохраняет JWT verification включённой и дополнительно требует точный service-role bearer. Сервис отправляет HMAC SHA-256 в заголовке `x-iskra-signature` и стабильный `Idempotency-Key`, равный `alert_id`. Relay обязан проверять подпись, дедуплицировать повторы по `Idempotency-Key` (повторный запрос с тем же ключом не должен создавать второе уведомление) и не публиковать payload в открытые каналы. Доставка имеет семантику at-least-once: при сетевом сбое или ошибке фиксации статуса возможны повторы, поэтому дедупликация обязательна.
 
 ### Расписание и запуск
 1. Развернуть Edge Function в отдельном test/staging проекте после проверки секретов.
