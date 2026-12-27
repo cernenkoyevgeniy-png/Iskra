@@ -873,6 +873,7 @@ DECLARE
   me uuid := auth.uid();
   v_type text;
   v_message_id uuid;
+  v_current_status text;
   v_note text := btrim(COALESCE(p_note, ''));
 BEGIN
   IF me IS NULL OR NOT private.is_current_user_active() OR NOT private.is_verified_safety_operator() THEN
@@ -888,14 +889,17 @@ BEGIN
     RAISE EXCEPTION 'Удалить сообщение можно только при решении о нарушении';
   END IF;
 
-  SELECT f.message_type, f.message_id
-  INTO v_type, v_message_id
+  SELECT f.message_type, f.message_id, f.status
+  INTO v_type, v_message_id, v_current_status
   FROM private.chat_safety_flags f
   WHERE f.id = p_flag_id
   FOR UPDATE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Сигнал не найден';
+  END IF;
+  IF v_current_status IN ('resolved', 'ignored') THEN
+    RAISE EXCEPTION 'Закрытый сигнал нельзя обработать повторно';
   END IF;
 
   IF p_remove_message THEN
