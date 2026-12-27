@@ -73,6 +73,29 @@ BEGIN
     END IF;
   END LOOP;
 
+  SELECT p.prosrc INTO v_def
+  FROM pg_proc p
+  WHERE p.oid = 'private.iskra_rpc_list_reports(text)'::regprocedure;
+  IF position('private.is_verified_safety_operator()' IN v_def) = 0
+     OR position('LIMIT 200' IN v_def) = 0 THEN
+    RAISE EXCEPTION 'Legacy report queue must require the verified adult operator and have a bounded result set';
+  END IF;
+
+  SELECT p.prosrc INTO v_def
+  FROM pg_proc p
+  WHERE p.oid = 'private.iskra_rpc_update_report_status(uuid,text,text)'::regprocedure;
+  IF position('private.is_verified_safety_operator()' IN v_def) = 0
+     OR position('p_new_status IS NULL' IN v_def) = 0 THEN
+    RAISE EXCEPTION 'Legacy report decisions must require the verified adult operator and reject NULL status';
+  END IF;
+
+  SELECT p.prosrc INTO v_def
+  FROM pg_proc p
+  WHERE p.oid = 'private.iskra_rpc_count_new_reports()'::regprocedure;
+  IF position('private.is_verified_safety_operator()' IN v_def) = 0 THEN
+    RAISE EXCEPTION 'Moderator badge count must require the verified adult operator';
+  END IF;
+
   FOREACH v_function IN ARRAY ARRAY[
     'public.dispatch_moderation_alerts(integer)',
     'public.mark_moderation_alert_delivered(uuid)',
