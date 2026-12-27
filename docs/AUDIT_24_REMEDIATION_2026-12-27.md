@@ -85,3 +85,19 @@ Current tested commit: `2ebc3b53d8c6c7ef45d884d6ba95bdefd39adf2f`.
 - PR #12 remains draft and unmerged. No `main` branch, production database or production deployment was changed.
 
 The local CI result does not establish hosted staging or production acceptance. The outstanding legal, safeguarding, external alert delivery, configuration, SMTP, regional data-residency and hosted browser checks remain open. Do not apply these migrations to production.
+
+
+## Последняя техническая проверка — 27 декабря 2026, CI #977
+
+Этот блок supersedes предыдущие статусы CI #975 и #976.
+
+- Проверенный commit: `d35d471c026c3935a21b8b50ce3e9f4cb4ed75ec`.
+- `verify`: **SUCCESS** — unit tests, TypeScript, ESLint без предупреждений, dependency advisory inventory, production dependency audit и production build.
+- `local-database`: **SUCCESS** — чистый локальный Supabase stack, вся цепочка миграций с пустой БД, все SQL regression suites и disposable two-account Auth/PostgREST integration.
+- Исправление RLS InitPlan: миграция `20261227220000_cache_operator_policy_guards.sql` сохраняет проверку активной сессии и назначенного Safety Operator, но кеширует стабильные проверки на запрос. Тест 062 теперь проверяет актуальную модель авторизации.
+- Исправление test fixture 089: синтетические аккаунты теперь включают те же версии Правил сообщества и согласий, которые требует signup trigger. Проверки согласий не отключались и не ослаблялись.
+- `staging-integration`: **SKIPPED** — отдельный staging project и disposable credentials не настроены; это не hosted acceptance.
+- Vercel Preview на том же commit: **READY**, [открыть Preview](https://iskra-audit-preview-9cc6b11em-iskra15.vercel.app/).
+- PR #12 остаётся **DRAFT / UNMERGED**. `main`, Production и подключённая тестовая Supabase-БД не изменялись; миграция не применялась к удалённой БД.
+
+**Решение о запуске остаётся NO-GO.** CI подтверждает код и локальные тесты, но не закрывает возрастную/guardian-модель, офлайн-проверку и назначение взрослых, юридическое утверждение документов, регион Production, SMTP и реальную доставку писем, Exposed Schemas + negative REST tests, hosted browser acceptance, внешние alert webhook/on-call, backup/restore и Production rollout approval. Публичная регистрация и публикация матчей должны оставаться закрытыми.
