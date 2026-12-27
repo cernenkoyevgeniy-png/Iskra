@@ -8,8 +8,11 @@ CREATE POLICY "reports_select_own"
   FOR SELECT
   TO authenticated
   USING (
-    reporter_id = auth.uid()
-    OR private.is_verified_safety_operator()
+    private.is_current_user_active()
+    AND (
+      reporter_id = auth.uid()
+      OR private.is_verified_safety_operator()
+    )
   );
 
 DROP POLICY IF EXISTS "reports_update_moderator" ON public.reports;
@@ -17,22 +20,22 @@ CREATE POLICY "reports_update_moderator"
   ON public.reports
   FOR UPDATE
   TO authenticated
-  USING (private.is_verified_safety_operator())
-  WITH CHECK (private.is_verified_safety_operator());
+  USING (private.is_current_user_active() AND private.is_verified_safety_operator())
+  WITH CHECK (private.is_current_user_active() AND private.is_verified_safety_operator());
 
 DROP POLICY IF EXISTS "rlog_select_moderator" ON public.report_logs;
 CREATE POLICY "rlog_select_moderator"
   ON public.report_logs
   FOR SELECT
   TO authenticated
-  USING (private.is_verified_safety_operator());
+  USING (private.is_current_user_active() AND private.is_verified_safety_operator());
 
 DROP POLICY IF EXISTS "rlog_insert_moderator" ON public.report_logs;
 CREATE POLICY "rlog_insert_moderator"
   ON public.report_logs
   FOR INSERT
   TO authenticated
-  WITH CHECK (private.is_verified_safety_operator());
+  WITH CHECK (private.is_current_user_active() AND private.is_verified_safety_operator());
 
 COMMENT ON POLICY "reports_select_own" ON public.reports IS
   'Reporters can read their own reports; only the assigned verified safety operator can read the global moderation queue.';
