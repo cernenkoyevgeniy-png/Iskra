@@ -116,7 +116,7 @@ test('operator and independent reviewer have separate server and UI capabilities
 
 test('legacy report and audit table RLS policies are restricted to the assigned operator', () => {
   assert.match(legacyReportRls, /USING \([\s\S]*?private\.is_current_user_active\(\)[\s\S]*?reporter_id = auth\.uid\(\)[\s\S]*?OR private\.is_verified_safety_operator\(\)/);
-  assert.match(legacyReportRls, /ON public\.reports[\s\S]*?FOR UPDATE[\s\S]*?USING \(private\.is_verified_safety_operator\(\)\)/);
-  assert.match(legacyReportRls, /ON public\.report_logs[\s\S]*?FOR SELECT[\s\S]*?USING \(private\.is_verified_safety_operator\(\)\)/);
-  assert.match(legacyReportRls, /ON public\.report_logs[\s\S]*?FOR INSERT[\s\S]*?WITH CHECK \(private\.is_verified_safety_operator\(\)\)/);
+  assert.match(legacyReportRls, /ON public\.reports[\s\S]*?FOR UPDATE[\s\S]*?USING \(private\.is_current_user_active\(\) AND private\.is_verified_safety_operator\(\)\)/);
+  assert.match(legacyReportRls, /ON public\.report_logs[\s\S]*?FOR SELECT[\s\S]*?USING \(private\.is_current_user_active\(\) AND private\.is_verified_safety_operator\(\)\)/);
+  assert.match(legacyReportRls, /ON public\.report_logs[\s\S]*?FOR INSERT[\s\S]*?WITH CHECK \(private\.is_current_user_active\(\) AND private\.is_verified_safety_operator\(\)\)/);
 });
