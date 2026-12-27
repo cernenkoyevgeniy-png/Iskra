@@ -14,6 +14,9 @@ DECLARE
   v_denied boolean := false;
   v_operator_meta jsonb;
   v_reviewer_meta jsonb;
+  v_report_id uuid;
+  v_count bigint;
+  v_denied boolean := false;
 BEGIN
   INSERT INTO auth.users (
     id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -122,6 +125,74 @@ BEGIN
      OR has_table_privilege('service_role', 'private.safety_staff_assignments', 'SELECT') THEN
     RAISE EXCEPTION 'An application role can read the private safety-staff appointment ledger';
   END IF;
+
+  -- Seed a report and audit entry, then verify table-level RLS for both adult roles.
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', v_regular, 'role', 'authenticated', 'session_id', v_regular_session
+  )::text, true);
+  INSERT INTO public.reports (reporter_id, reported_id, reason, status)
+  VALUES (v_regular, v_operator, 'role-separation audit fixture', 'new')
+  RETURNING id INTO v_report_id;
+
+  INSERT INTO public.report_logs (
+    report_id, moderator_id, action, previous_status, new_status, note
+  ) VALUES (
+    v_report_id, v_operator, 'status_change', 'new', 'reviewing',
+    'operator-only audit visibility fixture'
+  );
+
+  -- Operator retains the global report queue and its audit history.
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', v_operator, 'role', 'authenticated', 'session_id', v_operator_session,
+    'app_metadata', jsonb_build_object('role', 'moderator')
+  )::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  SELECT count(*) INTO v_count FROM public.reports WHERE id = v_report_id;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Assigned operator cannot read the moderation report';
+  END IF;
+  SELECT count(*) INTO v_count FROM public.report_logs WHERE report_id = v_report_id;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Assigned operator cannot read the moderation audit row';
+  END IF;
+  EXECUTE 'RESET ROLE';
+
+  -- The independent reviewer shares the moderator JWT claim but must not gain
+  -- access to the general report queue or legacy audit table.
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', v_reviewer, 'role', 'authenticated', 'session_id', v_reviewer_session,
+    'app_metadata', jsonb_build_object('role', 'moderator')
+  )::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  SELECT count(*) INTO v_count FROM public.reports WHERE id = v_report_id;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Independent reviewer can read the legacy moderation report';
+  END IF;
+  SELECT count(*) INTO v_count FROM public.report_logs WHERE report_id = v_report_id;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Independent reviewer can read the legacy moderation audit log';
+  END IF;
+
+  v_denied := false;
+  BEGIN
+    PERFORM public.update_report_status(v_report_id, 'resolved', 'reviewer must not moderate');
+  EXCEPTION WHEN OTHERS THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Independent reviewer can modify a legacy moderation report';
+  END IF;
+
+  v_denied := false;
+  BEGIN
+    PERFORM public.count_new_reports();
+  EXCEPTION WHEN OTHERS THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Independent reviewer can access the operator-only report badge count';
+  END IF;
+  EXECUTE 'RESET ROLE';
 
   -- Operator sees only the operator role and cannot inspect the appeal queue.
   PERFORM set_config('request.jwt.claims', jsonb_build_object(
