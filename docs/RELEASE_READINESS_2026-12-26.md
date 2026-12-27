@@ -165,3 +165,17 @@ The Vercel project previously had SSO enabled for `all_except_custom_domains`, w
 ## Preview environment verification — 27 December 2026
 
 The current working branch `iskra/audit-remediation-2026-12-27` now has two encrypted Vercel environment variables scoped to `target=preview` and the exact Git branch: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. They reuse the existing connected test project's Supabase URL and browser publishable/anon key from the prior isolated Preview branch. No service-role key, Production environment variable, paid service or separate Production database was created. A fresh environment listing confirmed both variables are present with no reported security issues. A new Vercel Preview build is required to consume the new environment settings.
+
+## Current follow-up verification — 27 December 2026 (CI #992)
+
+This section supersedes earlier follow-up branch statuses above for current HEAD `06e8c91a18bb93a8015113270a87688f4cbe6b33` on `iskra/audit-remediation-2026-12-27`.
+
+- CI [#992](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52109591755): **SUCCESS**. `verify` and `local-database` both passed.
+- Fresh local Supabase stack and full migration chain from empty database passed. All SQL suites passed, including test 090 (deny-by-default grants for RLS tables with no policies). The local disposable two-account integration passed.
+- The two-account integration now also probes the actual PostgREST schema boundary for `private`: anonymous plus each of two authenticated test sessions attempt a direct private table query and a private helper RPC. Each must return HTTP 406 / `PGRST106`; CI #992 passed these checks. This is local PostgREST evidence, not proof of the connected hosted project's Dashboard allow-list.
+- `staging-integration`: **SKIPPED** — a separate disposable hosted staging project and secrets remain unconfigured.
+- Strict moderation webhook URL allow-list has dedicated tests for exact DNS host, HTTPS, no IP/local destination, no credentials, no alternate port, no query/fragment; the dispatcher rejects redirects and remains inactive without external secrets.
+- Safety-role UI now explicitly distinguishes failed role verification from no current appointment and remains fail-closed in both states.
+- Vercel Preview for this exact commit: [iskra-audit-preview-hq0v94rwu-iskra15.vercel.app](https://iskra-audit-preview-hq0v94rwu-iskra15.vercel.app/) — **READY**, with team SSO protection. This is not Production.
+
+PR #12 remains Draft and unmerged. The connected hosted test project's `private` Exposed Schemas setting, adult identity/role verification, legal/guardian/retention approval, approved data region, SMTP, separate hosted staging, external alert delivery/on-call, backup/restore and browser/accessibility acceptance remain open. No production migration/deployment was performed. Keep registration and public in-person event publishing disabled; release decision remains **NO-GO**.
