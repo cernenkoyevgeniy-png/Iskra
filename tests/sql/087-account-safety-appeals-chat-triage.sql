@@ -144,6 +144,13 @@ BEGIN
     RAISE EXCEPTION 'Both DM and group-message safety triage triggers must exist';
   END IF;
 
+  SELECT p.prosrc INTO v_def
+  FROM pg_proc p
+  WHERE p.oid = 'private.iskra_rpc_review_chat_safety_flag(uuid,text,text,boolean)'::regprocedure;
+  IF position('v_current_status IN (''resolved'', ''ignored'')' IN v_def) = 0 THEN
+    RAISE EXCEPTION 'Closed chat-safety flags must reject duplicate review/removal actions';
+  END IF;
+
   IF EXISTS (
     SELECT 1
     FROM information_schema.columns
