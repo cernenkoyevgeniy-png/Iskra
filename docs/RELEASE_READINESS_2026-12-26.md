@@ -123,3 +123,19 @@ The follow-up commit `bd12755fefe19422e39abf7437c840e7b929bed6` passed CI run #9
 A small additional migration/test change now caps stale alert-worker retries after unexpected crashes; that later commit must pass its own CI before it is considered verified. The follow-up PR remains draft and unmerged; it has not been applied to Production.
 
 **Public release remains NO-GO.** The age/guardian model, real adult safeguarding roster, legal approval, approved data region, SMTP/account lifecycle acceptance, Exposed Schemas verification, leaked-password protection, hosted two-account browser acceptance, backup/restore and real alert delivery remain open release gates.
+
+
+## Latest engineering verification — 27 December 2026
+
+This update supersedes the earlier note that the latest follow-up migration was awaiting CI.
+
+PR #12 (`iskra/audit-remediation-2026-12-27`) currently has tested commit `2ebc3b53d8c6c7ef45d884d6ba95bdefd39adf2f`. GitHub Actions CI run #936 completed with:
+- `verify`: SUCCESS — tests, types, lint, dependency audits and production build.
+- `local-database`: SUCCESS — fresh local Supabase migration reset, all SQL regression tests including test 088, and local two-account Auth/PostgREST integration.
+- `staging-integration`: SKIPPED — no separate staging project and disposable credentials configured.
+
+The behavioral SQL test now covers applying a restriction, the restricted user's own status and single appeal, rejection of duplicate appeals, prevention of self-review, independent reviewer acceptance, restored access, and DM/group message triage without automatic deletion.
+
+The PR remains **DRAFT / UNMERGED**. No production migration or deployment was performed. The successful local CI is not evidence of hosted staging, browser, production, webhook-delivery or safeguarding readiness.
+
+**Public release remains NO-GO.** Registration and public in-person event publishing must remain closed until the age/guardian model, verified adult safeguarding team and independent reviewer, legal/privacy approvals, approved data region, SMTP/account lifecycle, Exposed Schemas configuration, leaked-password protection, hosted two-account/browser acceptance, backup/restore and real alert-delivery checks are independently completed.
