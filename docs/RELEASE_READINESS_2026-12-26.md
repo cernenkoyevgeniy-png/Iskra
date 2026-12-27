@@ -21,7 +21,7 @@ This is an evidence-based technical snapshot, not legal advice, certification, o
 - The `delete-account` Edge Function is active at **version 8** with `verify_jwt=true`. It cleans user-owned `avatars` and `match-media` objects and preserves images retained for active reports or pending adult moderation cleanup. A disposable-account end-to-end deletion test is still required.
 - Supabase Security Advisor reports the warning **Leaked Password Protection Disabled**. No plan upgrade or paid service was initiated.
 - Vercel Preview for current branch commit `f0bec02a2686962542470356610720f4e31749e5` reached **READY**. Preview URL: [iskra-audit-preview-808qlgpab-iskra15.vercel.app](https://iskra-audit-preview-808qlgpab-iskra15.vercel.app/). It is a Preview deployment, not Production, and SSO protection is enabled.
-- Branch-specific Preview values `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured for `iskra/local-supabase-ci-2026-12-26` only. They are not added to Production. They point to the connected test project noted above; they do not represent a separately provisioned staging database.
+- Branch-specific Preview values `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured for both `iskra/local-supabase-ci-2026-12-26` and `iskra/audit-remediation-2026-12-27`. On the current branch they are encrypted and scoped only to `preview`; they point to the connected test project noted above and are not added to Production. This does not represent a separately provisioned staging database.
 - The Preview HTML and the lazy-loaded match and moderation JavaScript bundles were fetched successfully. Static bundle checks confirmed the match-report form, organizer-cancellation control, match-notification UI, moderation report queue and unpublish control are present. This is deployment verification, not full interactive/browser acceptance.
 
 ## Iskra Sport functions added in this release
@@ -160,3 +160,8 @@ The PR remains **DRAFT / UNMERGED**. No production migration or deployment was p
 ## Temporary deployment access containment — 27 December 2026
 
 The Vercel project previously had SSO enabled for `all_except_custom_domains`, while its stable project alias `iskra-audit-preview.vercel.app` was the project domain. The protection mode has now been changed to `all`; a fresh project read confirms `ssoProtection.enabled=true` and `deploymentType=all`. This requires Vercel team access for both the stale Production target and Preview deployments. The existing Production deployment still points to old `main` SHA `0b9ec7907cfe6b953e48156cff8c9a64e1223c93` (13 December 2026) and was not redeployed. This is an access-control containment change only; it does not change application code, database state, registration settings, or match-publication gates.
+
+
+## Preview environment verification — 27 December 2026
+
+The current working branch `iskra/audit-remediation-2026-12-27` now has two encrypted Vercel environment variables scoped to `target=preview` and the exact Git branch: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. They reuse the existing connected test project's Supabase URL and browser publishable/anon key from the prior isolated Preview branch. No service-role key, Production environment variable, paid service or separate Production database was created. A fresh environment listing confirmed both variables are present with no reported security issues. A new Vercel Preview build is required to consume the new environment settings.
