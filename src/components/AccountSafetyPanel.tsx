@@ -81,6 +81,7 @@ export default function AccountSafetyPanel() {
   const [tab, setTab] = useState<'accounts' | 'appeals' | 'chat' | 'monitoring'>('accounts');
   const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
   const [staffRoleLoading, setStaffRoleLoading] = useState(true);
+  const [staffRoleCheckFailed, setStaffRoleCheckFailed] = useState(false);
   const [query, setQuery] = useState('');
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   const [selected, setSelected] = useState<AccountRow | null>(null);
@@ -110,10 +111,13 @@ export default function AccountSafetyPanel() {
         if (!active) return;
         const role = data as StaffRole;
         setStaffRole(role === 'operator' || role === 'appeal_reviewer' || role === 'conflict' ? role : 'none');
-      } catch (cause: unknown) {
+        setStaffRoleCheckFailed(false);
+        setError(null);
+      } catch {
         if (!active) return;
+        setStaffRoleCheckFailed(true);
         setStaffRole('none');
-        setError(errorText(cause, 'Не удалось проверить полномочия сотрудника безопасности.'));
+        setError('Не удалось подтвердить полномочия сотрудника безопасности.');
       } finally {
         inFlight = false;
         if (active) setStaffRoleLoading(false);
@@ -312,10 +316,12 @@ export default function AccountSafetyPanel() {
     return (
       <section className="mt-6 rounded-3xl border border-white/10 bg-ink-900/50 p-5 sm:p-6">
         <h2 className="font-display text-xl font-bold">Доступ к инструментам безопасности закрыт</h2>
-        <p className="mt-2 text-sm leading-6 text-white/50">
+        <p role={staffRoleCheckFailed ? 'alert' : 'status'} className="mt-2 text-sm leading-6 text-white/50">
           {staffRole === 'conflict'
             ? 'У аккаунта обнаружены несовместимые роли. Владелец базы должен исправить назначения.'
-            : 'Для этого аккаунта не найдено действующее назначение взрослого сотрудника безопасности.'}
+            : staffRoleCheckFailed
+              ? 'Не удалось подтвердить полномочия на сервере. Доступ остаётся закрытым; проверка автоматически повторится при возвращении на вкладку и через 15 секунд.'
+              : 'Для этого аккаунта не найдено действующее назначение взрослого сотрудника безопасности.'}
         </p>
       </section>
     );
