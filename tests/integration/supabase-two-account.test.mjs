@@ -51,6 +51,63 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
     assert.equal(error, null, `${context}: ${error?.message ?? 'unexpected error'}`);
   };
 
+  const assertPrivateSchemaIsNotExposed = async (accessToken, roleLabel) => {
+    const headers = {
+      apikey: anonKey,
+      Authorization: `Bearer ${accessToken}`,
+      Accept: 'application/json',
+    };
+
+    // The private schema intentionally has USAGE and selected EXECUTE grants
+    // for authenticated users so public SECURITY INVOKER wrappers can call
+    // internal helpers. It must still be excluded from PostgREST's exposed
+    // schema allow-list. A direct RPC probe is therefore stronger than a
+    // table-grant-only check.
+    const relationResponse = await fetch(
+      new URL('/rest/v1/account_enforcements?select=id', url),
+      {
+        headers: { ...headers, 'Accept-Profile': 'private' },
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+    const relationPayload = await relationResponse.json().catch(() => null);
+    assert.equal(
+      relationResponse.status,
+      406,
+      `private relation request for ${roleLabel} must be rejected by the Data API schema allow-list`,
+    );
+    assert.equal(
+      relationPayload?.code,
+      'PGRST106',
+      `private relation request for ${roleLabel} must fail because private is not an exposed schema`,
+    );
+
+    const rpcResponse = await fetch(
+      new URL('/rest/v1/rpc/is_current_user_active', url),
+      {
+        method: 'POST',
+        headers: {
+          ...headers,
+          'Content-Type': 'application/json',
+          'Content-Profile': 'private',
+        },
+        body: '{}',
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+    const rpcPayload = await rpcResponse.json().catch(() => null);
+    assert.equal(
+      rpcResponse.status,
+      406,
+      `private helper RPC request for ${roleLabel} must be rejected by the Data API schema allow-list`,
+    );
+    assert.equal(
+      rpcPayload?.code,
+      'PGRST106',
+      `private helper RPC request for ${roleLabel} must fail because private is not an exposed schema`,
+    );
+  };
+
   try {
     const [signInA, signInB] = await Promise.all([
       accountA.auth.signInWithPassword({ email: emailA, password: passwordA }),
@@ -58,6 +115,9 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
     ]);
     ensureNoError(signInA.error, 'Account A sign-in');
     ensureNoError(signInB.error, 'Account B sign-in');
+    assertPrivateSchemaIsNotExposed(anonKey, 'anon').catch((error) => { throw error; });
+    await assertPrivateSchemaIsNotExposed(signInA.data.session?.access_token ?? '', 'Account A');
+    await assertPrivateSchemaIsNotExposed(signInB.data.session?.access_token ?? '', 'Account B');
     userA = signInA.data.user;
     userB = signInB.data.user;
     assert.ok(userA?.id, 'Account A must be authenticated');
