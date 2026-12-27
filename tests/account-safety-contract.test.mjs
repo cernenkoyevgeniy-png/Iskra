@@ -29,7 +29,11 @@ test('restricted users can still read their own status and submit a single appea
   assert.match(gate, /restrictionCheckError/);
   assert.match(gate, /restrictionChecking \\|\\| restrictionCheckError/);
   assert.match(gate, /restrictionStatusToken === session/);
-  assert.match(gate, /if \(restriction\)[\s\S]*?AccountRestrictionScreen/);
+  assert.match(gate, /if \(restriction && restrictionStatusVerified\)[\s\S]*?AccountRestrictionScreen/);
+  assert.ok(
+    gate.indexOf('const restrictionStatusVerified') < gate.indexOf('if (restriction && restrictionStatusVerified)'),
+    'the restriction screen must render only after the current access token has been verified',
+  );
 });
 
 test('appeals require a separately appointed reviewer who did not issue the restriction', () => {
