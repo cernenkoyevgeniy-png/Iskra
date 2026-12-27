@@ -934,10 +934,12 @@ SET search_path = ''
 AS $function$
 DECLARE
   me uuid := auth.uid();
-  v_category text := lower(btrim(COALESCE(p_category, '')));
-  v_component text := btrim(COALESCE(p_component, ''));
+  v_category text := lower(btrim(left(COALESCE(p_category, ''), 40)));
+  v_component text := btrim(left(COALESCE(p_component, ''), 80));
+  -- Bound the input before regex processing so direct RPC callers cannot
+  -- submit arbitrarily large strings for repeated sanitization.
   v_error_name text := left(
-    NULLIF(regexp_replace(COALESCE(p_error_name, 'Error'), '[^A-Za-z0-9_. -]', '', 'g'), ''),
+    NULLIF(regexp_replace(left(COALESCE(p_error_name, 'Error'), 120), '[^A-Za-z0-9_. -]', '', 'g'), ''),
     80
   );
   v_count integer;
