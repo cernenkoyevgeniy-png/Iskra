@@ -16,8 +16,7 @@ DECLARE
     'private.iskra_rpc_list_match_comments(uuid,integer,timestamptz,uuid)',
     'private.iskra_rpc_add_match_comment(uuid,text)',
     'private.iskra_rpc_list_match_interest_votes(uuid[])',
-    'private.iskra_rpc_set_match_interest_vote(uuid,smallint)',
-
+    'private.iskra_rpc_set_match_interest_vote(uuid,smallint)'
   ];
 BEGIN
   -- A fresh database must have exactly one closed publication gate.
