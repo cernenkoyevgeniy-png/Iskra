@@ -67,3 +67,30 @@ GitHub Actions [CI run #1006](https://github.com/cernenkoyevgeniy-png/Iskra/acti
 - The Vercel provider reported a build-rate-limit failure for the subsequent commit. It is not a failing application test and does not constitute a fresh Preview build.
 
 PR #12 remains **DRAFT / UNMERGED**. No production database, `main`, hosted migrations, or production deployment were changed. Keep public signup, offline match publishing and public launch disabled until the P0/P1 gates above have independently documented evidence and explicit release approval.
+
+
+## P0 remediation iteration — 27 December 2026
+
+**Implementation branch:** `iskra/audit-remediation-2026-12-27`  
+**Code head before this documentation update:** `1fc3abd54e1187330974031e420ab3a79abea576`
+
+### Closed in local development / CI configuration
+
+- Added a tracked `supabase/config.toml` with PostgREST schemas limited to `public` and `graphql_public`. The internal `private` schema is not included in the local Data API exposure list.
+- Disabled general, email, and SMS public signup in the local Supabase configuration; anonymous sign-ins are also disabled.
+- Extended the two-account integration preflight to require `GET /auth/v1/settings` to return `disable_signup=true` for both local CI and a separately declared hosted staging target.
+- The same preflight makes a real unauthenticated `POST /auth/v1/signup` probe and requires a 4xx rejection with no access token. Existing relation and RPC probes require PostgREST `PGRST106` for `private` under anon and authenticated tokens.
+- The local two-account runner creates disposable users through the Auth admin endpoint using the local service-role key; it does not depend on public signup being enabled. The script refuses non-loopback targets and cleans up created users.
+
+These controls are **local/CI only**. A committed CLI config file does not change settings in the managed Supabase project. CI must pass before these new checks are considered verified.
+
+### P0 items that remain external and open
+
+- Managed Supabase Auth `disable_signup=true` plus a negative direct signup probe against the connected hosted project: **NOT VERIFIED; no hosted configuration was changed**.
+- Managed Supabase Data API Exposed Schemas excluding `private`, plus negative REST relation/RPC requests as `anon` and `authenticated`: **NOT VERIFIED; no hosted configuration was changed**.
+- Identity, age 18+, account ownership, informed consent, role readiness, availability and coverage of both proposed adult safety staff: **NOT INDEPENDENTLY VERIFIED; no appointments made**.
+- Age/guardian policy, consent texts, privacy documents, legal bases, retention and jurisdiction: **NO WRITTEN LEGAL/SAFEGUARDING APPROVAL**.
+
+The database remains fail-closed: safety publishing is initialized and reset to `false`; appointment alone does not enable public event or match publishing. Do not assign adults or enable publication based on this code change. Keep PR #12 Draft/unmerged and public launch **NO-GO** until external evidence and written approvals exist.
+
+No connected hosted DB migrations, production DB, `main`, hosted Auth settings, managed Data API settings, or production deployments were changed.
