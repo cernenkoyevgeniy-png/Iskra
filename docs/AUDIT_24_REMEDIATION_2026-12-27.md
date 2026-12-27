@@ -69,3 +69,19 @@ CI run #924 passed on commit `bd12755fefe19422e39abf7437c840e7b929bed6`:
 - No production database, `main` branch or production deployment was changed.
 
 A subsequent retry-limit correction for crashed alert workers is being added after #924 and requires a fresh CI run before that correction is considered verified. Hosted browser acceptance, external webhook delivery, legal/safeguarding approval and production configuration remain unverified. Do not apply this migration to production.
+
+
+## Latest verification — 27 December 2026 (CI #936)
+
+This section supersedes the older "retry-limit correction pending verification" note above.
+
+Current tested commit: `2ebc3b53d8c6c7ef45d884d6ba95bdefd39adf2f`.
+
+- `verify`: **SUCCESS** — unit tests, TypeScript, lint, full dependency advisory inventory, production dependency audit and production build.
+- `local-database`: **SUCCESS** — isolated Supabase stack, complete migration chain applied to an empty database, all SQL regression scripts (including 087 and the new behavioral flow test 088), and local two-account Auth/PostgREST integration.
+- `staging-integration`: **SKIPPED** — a separate staging project and disposable-account secrets are not configured. This is not a staging pass.
+- The previous SQL failures in test 088 were test-fixture defects (an owner insert bypassing the authenticated actor requirement, followed by an invalid PostgreSQL custom-setting namespace); the fixture now uses authenticated group RPCs and a valid `iskra.audit_088.*` namespace. The latest full SQL suite passed.
+- Additional hardening in this iteration: account restriction UI binds displayed state to the currently verified access token; appeal component state resets per enforcement; retry errors are handled; the internal chat classifier is explicitly non-executable by client roles; moderation/privacy/runbook wording now accurately describes server-side chat analysis.
+- PR #12 remains draft and unmerged. No `main` branch, production database or production deployment was changed.
+
+The local CI result does not establish hosted staging or production acceptance. The outstanding legal, safeguarding, external alert delivery, configuration, SMTP, regional data-residency and hosted browser checks remain open. Do not apply these migrations to production.
