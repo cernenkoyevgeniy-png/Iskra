@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const migration = await readFile(new URL('../supabase/migrations/20261227190000_account_enforcement_appeals_chat_safety_alerts.sql', import.meta.url), 'utf8');
 const staffMigration = await readFile(new URL('../supabase/migrations/20261227200000_safety_staff_assignment_and_role_scoping.sql', import.meta.url), 'utf8');
+const legacyReportRls = await readFile(new URL('../supabase/migrations/20261227210000_operator_only_legacy_report_rls.sql', import.meta.url), 'utf8');
 const restrictionScreen = await readFile(new URL('../src/components/AccountRestrictionScreen.tsx', import.meta.url), 'utf8');
 const gate = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const safetyPanel = await readFile(new URL('../src/components/AccountSafetyPanel.tsx', import.meta.url), 'utf8');
@@ -104,4 +105,12 @@ test('operator and independent reviewer have separate server and UI capabilities
   assert.match(moderationPage, /staffRole !== 'operator'/);
   assert.match(moderationPage, /staffRole === 'appeal_reviewer'/);
   assert.match(gate, /safetyRole !== 'operator'/);
+});
+
+
+test('legacy report and audit table RLS policies are restricted to the assigned operator', () => {
+  assert.match(legacyReportRls, /reporter_id = auth\.uid\(\)[\s\S]*?OR private\.is_verified_safety_operator\(\)/);
+  assert.match(legacyReportRls, /ON public\.reports[\s\S]*?FOR UPDATE[\s\S]*?USING \(private\.is_verified_safety_operator\(\)\)/);
+  assert.match(legacyReportRls, /ON public\.report_logs[\s\S]*?FOR SELECT[\s\S]*?USING \(private\.is_verified_safety_operator\(\)\)/);
+  assert.match(legacyReportRls, /ON public\.report_logs[\s\S]*?FOR INSERT[\s\S]*?WITH CHECK \(private\.is_verified_safety_operator\(\)\)/);
 });
