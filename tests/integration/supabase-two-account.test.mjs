@@ -38,6 +38,24 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       },
     });
 
+  if (remoteIntegrationEnabled) {
+    const authSettingsResponse = await fetch(new URL('/auth/v1/settings', url), {
+      headers: { apikey: anonKey, Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000),
+    });
+    assert.equal(
+      authSettingsResponse.status,
+      200,
+      'Hosted Supabase Auth settings must be readable before staging acceptance',
+    );
+    const authSettings = await authSettingsResponse.json().catch(() => null);
+    assert.equal(
+      authSettings?.disable_signup,
+      true,
+      'Hosted staging must disable public signup at the Auth service; a closed frontend button is not sufficient',
+    );
+  }
+
   const accountA = makeClient();
   const accountB = makeClient();
   let userA;
