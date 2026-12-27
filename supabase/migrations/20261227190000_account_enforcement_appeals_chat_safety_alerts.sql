@@ -307,8 +307,7 @@ BEGIN
   LEFT JOIN public.profiles reporter ON reporter.id = r.reporter_id
   LEFT JOIN public.profiles reported ON reported.id = r.reported_id
   WHERE (p_status IS NULL OR p_status = '' OR r.status = p_status)
-  ORDER BY r.created_at DESC
-  LIMIT 200;
+  ORDER BY r.created_at DESC;
 END;
 $function$;
 
