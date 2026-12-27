@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const migration = await readFile(new URL('../supabase/migrations/20261227190000_account_enforcement_appeals_chat_safety_alerts.sql', import.meta.url), 'utf8');
+const staffMigration = await readFile(new URL('../supabase/migrations/20261227200000_safety_staff_assignment_and_role_scoping.sql', import.meta.url), 'utf8');
 const restrictionScreen = await readFile(new URL('../src/components/AccountRestrictionScreen.tsx', import.meta.url), 'utf8');
 const gate = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const safetyPanel = await readFile(new URL('../src/components/AccountSafetyPanel.tsx', import.meta.url), 'utf8');
+const moderationPage = await readFile(new URL('../src/components/ModerationPage.tsx', import.meta.url), 'utf8');
 const telemetry = await readFile(new URL('../src/lib/errorTelemetry.ts', import.meta.url), 'utf8');
 const dispatcher = await readFile(new URL('../supabase/functions/dispatch-moderation-alerts/index.ts', import.meta.url), 'utf8');
 
@@ -77,4 +79,29 @@ test('emergency webhook dispatcher requires service role and signs metadata-only
   assert.match(dispatcher, /redirect: "error"/);
   assert.match(dispatcher, /message content remains in the restricted in-app moderation queue/i);
   assert.doesNotMatch(dispatcher, /message_body|author_nickname|user_email|profile_data/);
+});
+
+
+test('safety staff appointments are owner-only, distinct, auditable and safely revocable', () => {
+  assert.match(staffMigration, /private\.safety_staff_assignments/);
+  assert.match(staffMigration, /private\.iskra_admin_assign_safety_team/);
+  assert.match(staffMigration, /private\.iskra_admin_revoke_safety_role/);
+  assert.match(staffMigration, /p_operator_user_id = p_reviewer_user_id/);
+  assert.match(staffMigration, /previous_app_role/);
+  assert.match(staffMigration, /revocation_note/);
+  assert.match(staffMigration, /publishing_enabled = false/);
+  assert.match(staffMigration, /REVOKE ALL ON FUNCTION private\.iskra_admin_assign_safety_team[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/);
+  assert.match(staffMigration, /REVOKE ALL ON FUNCTION private\.iskra_admin_revoke_safety_role[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/);
+  assert.match(staffMigration, /CREATE OR REPLACE FUNCTION public\.get_my_safety_role/);
+});
+
+test('operator and independent reviewer have separate server and UI capabilities', () => {
+  assert.match(staffMigration, /AND NOT private\.is_verified_appeal_reviewer\(\)/);
+  assert.match(staffMigration, /private\.is_verified_appeal_reviewer\(\)[\s\S]*?REVIEWER/);
+  assert.match(safetyPanel, /get_my_safety_role/);
+  assert.match(safetyPanel, /staffRole === 'operator'/);
+  assert.match(safetyPanel, /staffRole === 'appeal_reviewer'/);
+  assert.match(moderationPage, /staffRole !== 'operator'/);
+  assert.match(moderationPage, /staffRole === 'appeal_reviewer'/);
+  assert.match(gate, /safetyRole !== 'operator'/);
 });
