@@ -123,6 +123,13 @@ BEGIN
       COALESCE(v_error, 'no error');
   END IF;
 
+  SELECT count(*) INTO v_count
+  FROM public.list_match_comments(v_approved_event, 20, NULL, NULL)
+  WHERE id = v_comment;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Ordinary active account could not read the public synthetic comment fixture';
+  END IF;
+
   SELECT image_path INTO v_image_path
   FROM public.list_match_comments(v_approved_event, 20, NULL, NULL)
   WHERE id = v_comment;
@@ -174,6 +181,13 @@ BEGIN
   WHERE id = v_pending_event;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'Active operator could not list the synthetic pending event';
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.list_match_comments(v_approved_event, 20, NULL, NULL)
+  WHERE id = v_comment;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Active operator could not read the synthetic match comment fixture';
   END IF;
 
   SELECT image_path INTO v_image_path
