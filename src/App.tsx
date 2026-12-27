@@ -183,6 +183,7 @@ function Gate() {
   const { session, user, profile, loading, profileError, recovery, refreshProfile, signOut } = useAuth();
   const [restriction, setRestriction] = useState<AccountRestriction | null>(null);
   const [restrictionChecking, setRestrictionChecking] = useState(false);
+  const [restrictionCheckError, setRestrictionCheckError] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -192,19 +193,25 @@ function Gate() {
     if (!session || loading || recovery) {
       setRestriction(null);
       setRestrictionChecking(false);
+      setRestrictionCheckError(false);
       return () => { active = false; };
     }
 
     setRestriction(null);
     setRestrictionChecking(true);
+    setRestrictionCheckError(false);
 
     const checkRestriction = async () => {
       try {
         const value = await getMyAccountEnforcementStatus();
-        if (active) setRestriction(value);
+        if (active) {
+          setRestriction(value);
+          setRestrictionCheckError(false);
+        }
       } catch {
-        // Keep the last known restriction state. Protected data operations are
-        // independently denied by the server-side active-account guard.
+        // Fail closed in the UI when restriction state cannot be verified.
+        // RLS and guarded RPCs independently enforce the server-side decision.
+        if (active) setRestrictionCheckError(true);
       } finally {
         if (active && firstCheck) setRestrictionChecking(false);
         firstCheck = false;
@@ -225,9 +232,19 @@ function Gate() {
   }, [session, loading, recovery]);
 
   const refreshAccountAccess = async () => {
-    const currentRestriction = await getMyAccountEnforcementStatus();
-    setRestriction(currentRestriction);
-    if (!currentRestriction) await refreshProfile();
+    setRestrictionChecking(true);
+    setRestrictionCheckError(false);
+    try {
+      const currentRestriction = await getMyAccountEnforcementStatus();
+      setRestriction(currentRestriction);
+      setRestrictionCheckError(false);
+      if (!currentRestriction) await refreshProfile();
+    } catch (error) {
+      setRestrictionCheckError(true);
+      throw error;
+    } finally {
+      setRestrictionChecking(false);
+    }
   };
 
   if (loading) {
@@ -250,6 +267,42 @@ function Gate() {
   // was already loaded before the operator applied the restriction.
   if (restriction) {
     return <AccountRestrictionScreen restriction={restriction} onRefresh={refreshAccountAccess} onSignOut={signOut} />;
+  }
+
+  // Never render ordinary app sections until the restriction status has been
+  // confirmed. A failed status RPC is an unknown state, not "unrestricted".
+  if (restrictionChecking || restrictionCheckError) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-ink-950 px-5 text-white">
+        <section className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center">
+          <Loader2 className="mx-auto h-10 w-10 text-white/60" />
+          <h1 className="mt-4 font-display text-lg font-bold">Проверяем доступ к аккаунту</h1>
+          <p role={restrictionCheckError ? 'alert' : 'status'} className="mt-2 text-sm leading-6 text-white/55">
+            {restrictionCheckError
+              ? 'Не удалось подтвердить статус аккаунта. Обычные разделы временно закрыты до успешной проверки.'
+              : 'Пожалуйста, подожди завершения проверки безопасности.'}
+          </p>
+          {restrictionCheckError && (
+            <>
+              <button
+                type="button"
+                onClick={() => void refreshAccountAccess()}
+                className="mt-5 w-full rounded-full bg-gradient-to-r from-spark-500 to-spark-600 py-3 text-sm font-semibold"
+              >
+                Повторить проверку
+              </button>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="mt-2 w-full rounded-full border border-white/15 py-3 text-sm text-white/75"
+              >
+                Выйти из аккаунта
+              </button>
+            </>
+          )}
+        </section>
+      </main>
+    );
   }
 
   if (!profile) {
