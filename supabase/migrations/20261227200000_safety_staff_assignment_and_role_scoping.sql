@@ -365,6 +365,102 @@ GRANT EXECUTE ON FUNCTION private.iskra_rpc_get_my_safety_role() TO authenticate
 REVOKE ALL ON FUNCTION public.get_my_safety_role() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_safety_role() TO authenticated;
 
+-- The safety-staff assignment ledger is the source of truth for sanction
+-- exemptions. Do not exempt every legacy JWT moderator claim: revoked or
+-- historical moderator accounts without an active appointment remain subject
+-- to the same account-safety enforcement as other users.
+CREATE OR REPLACE FUNCTION private.iskra_rpc_apply_account_enforcement(
+  p_target_user_id uuid,
+  p_enforcement_type text,
+  p_duration_hours integer,
+  p_reason_code text,
+  p_public_message text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  me uuid := auth.uid();
+  v_id uuid;
+  v_type text := lower(btrim(COALESCE(p_enforcement_type, '')));
+  v_reason text := lower(btrim(COALESCE(p_reason_code, '')));
+  v_public_message text := btrim(COALESCE(p_public_message, ''));
+  v_ends_at timestamptz;
+BEGIN
+  IF me IS NULL OR NOT private.is_current_user_active() OR NOT private.is_verified_safety_operator() THEN
+    RAISE EXCEPTION 'Ограничение аккаунта может назначить только проверенный взрослый оператор';
+  END IF;
+  IF p_target_user_id IS NULL OR p_target_user_id = me THEN
+    RAISE EXCEPTION 'Нельзя применить ограничение к этому аккаунту';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_target_user_id AND u.deleted_at IS NULL) THEN
+    RAISE EXCEPTION 'Аккаунт не найден';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM private.safety_staff_assignments a
+    WHERE a.user_id = p_target_user_id
+      AND a.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Нельзя применять ограничение к назначенным сотрудникам безопасности';
+  END IF;
+  IF v_type NOT IN ('suspension', 'ban') THEN
+    RAISE EXCEPTION 'Выбери корректный тип ограничения';
+  END IF;
+  IF v_reason NOT IN ('harassment', 'threats', 'personal_data', 'spam', 'safety', 'other') THEN
+    RAISE EXCEPTION 'Выбери корректную причину';
+  END IF;
+  IF char_length(v_public_message) NOT BETWEEN 5 AND 240
+     OR v_public_message ~* '(https?://|www[.]|t[.]me|telegram|instagram|vk[.]com)'
+     OR v_public_message ~ '([+]?[0-9]([[:space:]()-]*[0-9]){8,})' THEN
+    RAISE EXCEPTION 'Публичное объяснение слишком длинное или содержит ссылки/телефоны';
+  END IF;
+  IF v_type = 'suspension' THEN
+    IF p_duration_hours IS NULL OR p_duration_hours NOT BETWEEN 1 AND 720 THEN
+      RAISE EXCEPTION 'Срок временного ограничения должен быть от 1 до 720 часов';
+    END IF;
+    v_ends_at := now() + make_interval(hours => p_duration_hours);
+  ELSE
+    IF p_duration_hours IS NOT NULL THEN
+      RAISE EXCEPTION 'Для постоянной блокировки срок не задаётся';
+    END IF;
+    v_ends_at := NULL;
+  END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_target_user_id::text || ':account_enforcement', 0)
+  );
+
+  UPDATE private.account_enforcements e
+  SET revoked_at = now()
+  WHERE e.target_user_id = p_target_user_id
+    AND e.revoked_at IS NULL;
+
+  INSERT INTO private.account_enforcements (
+    target_user_id, enforcement_type, reason_code, public_message,
+    moderator_id, ends_at
+  )
+  VALUES (
+    p_target_user_id, v_type, v_reason, v_public_message,
+    me, v_ends_at
+  )
+  RETURNING id INTO v_id;
+
+  INSERT INTO private.account_enforcement_audit (
+    enforcement_id, actor_id, action, note
+  ) VALUES (v_id, me, 'applied', v_reason);
+
+  RETURN v_id;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.iskra_rpc_apply_account_enforcement(uuid, text, integer, text, text)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.iskra_rpc_apply_account_enforcement(uuid, text, integer, text, text)
+  TO authenticated;
+
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;
