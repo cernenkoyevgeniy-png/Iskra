@@ -183,6 +183,13 @@ BEGIN
     UPDATE private.account_safety_reviewers
     SET enabled = false
     WHERE user_id = v_assignment.user_id;
+
+    -- The pilot safety team is a two-adult control. Losing the independent
+    -- reviewer closes public event publication until a complete team is reappointed.
+    UPDATE private.event_safety_config
+    SET publishing_enabled = false,
+        updated_at = now()
+    WHERE singleton = true;
   END IF;
 
   -- Revoke every existing login session as well as the database role. A
