@@ -5,6 +5,7 @@ BEGIN;
 DO $test$
 DECLARE
   v_actor uuid := gen_random_uuid();
+  v_session_id uuid := gen_random_uuid();
   v_failed boolean;
   v_message text;
   v_function record;
@@ -28,6 +29,13 @@ BEGIN
     now(),
     now()
   );
+
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES (v_session_id, v_actor, now(), now());
+
+  UPDATE private.event_safety_config
+  SET operator_user_id = v_actor, operator_verified = true
+  WHERE singleton = true;
 
   IF EXISTS (
     SELECT 1
@@ -106,6 +114,7 @@ BEGIN
     json_build_object(
       'sub', v_actor,
       'role', 'authenticated',
+      'session_id', v_session_id,
       'app_metadata', json_build_object('role', 'moderator')
     )::text,
     true
