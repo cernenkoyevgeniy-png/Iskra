@@ -71,6 +71,21 @@ BEGIN
     RAISE EXCEPTION 'A live Auth session must remain valid for restricted-account appeal paths';
   END IF;
 
+  -- Missing session_id must never bypass the database-backed session check.
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', v_user_id, 'role', 'authenticated')::text,
+    true
+  );
+  IF private.is_current_user_active() OR private.is_current_auth_session_valid() THEN
+    RAISE EXCEPTION 'A token without session_id must be rejected';
+  END IF;
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', v_user_id, 'role', 'authenticated', 'session_id', v_session_id)::text,
+    true
+  );
+
   DELETE FROM auth.sessions WHERE id = v_session_id;
   IF private.is_current_user_active() THEN
     RAISE EXCEPTION 'A signed-out JWT was accepted after its Auth session was deleted';
