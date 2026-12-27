@@ -6,7 +6,7 @@
  * Redirects are rejected by the caller. Literal IPs and local names are never
  * accepted, even when accidentally added to the allow-list.
  */
-export function isSafeWebhookUrl(value: string, allowedHosts: ReadonlySet<string>): boolean {
+export function isSafeWebhookUrl(value, allowedHosts) {
   try {
     const url = new URL(value);
     if (
