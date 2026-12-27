@@ -49,6 +49,12 @@ BEGIN
     (v_session_a, v_user_a, now(), now()),
     (v_session_b, v_user_b, now(), now());
 
+  -- In this rollback-only fixture, A is the specifically appointed adult
+  -- operator; B remains an ordinary moderator for negative authorization tests.
+  UPDATE private.event_safety_config
+  SET operator_user_id = v_user_a, operator_verified = true
+  WHERE singleton = true;
+
   PERFORM set_config('iskra.audit.user_a', v_user_a::text, true);
   PERFORM set_config('iskra.audit.user_b', v_user_b::text, true);
   PERFORM set_config('iskra.audit.session_a', v_session_a::text, true);
@@ -297,16 +303,44 @@ BEGIN
     RAISE EXCEPTION 'TEST_FAIL: non-moderator changed report status';
   END IF;
 
-  -- Simulate a trusted moderator JWT; status update must be written to audit log.
+  -- A moderator without the adult-operator appointment cannot read or decide reports.
+  v_claims := jsonb_build_object(
+    'sub', v_user_b, 'role', 'authenticated',
+    'app_metadata', jsonb_build_object('role', 'moderator'),
+    'user_metadata', '{}'::jsonb
+  );
+  v_claims := v_claims || jsonb_build_object('session_id', v_session_b);
+  PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  PERFORM set_config('request.jwt.claims', v_claims::text, true);
+
+  v_rejected := false;
+  BEGIN
+    PERFORM * FROM public.list_reports('new');
+  EXCEPTION WHEN raise_exception THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAIL: unverified moderator read the report queue';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    PERFORM public.update_report_status(v_report_id, 'reviewing', 'unauthorized adult check');
+  EXCEPTION WHEN raise_exception THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAIL: unverified moderator changed report status';
+  END IF;
+
+  -- A specifically appointed and verified operator can read and decide; action is audited.
   v_claims := jsonb_build_object(
     'sub', v_user_a, 'role', 'authenticated',
     'app_metadata', jsonb_build_object('role', 'moderator'),
     'user_metadata', '{}'::jsonb
   );
-  v_claims := v_claims || jsonb_build_object(
-    'session_id',
-    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
-  );
+  v_claims := v_claims || jsonb_build_object('session_id', v_session_a);
+  PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
   PERFORM public.update_report_status(v_report_id, 'reviewing', 'audit checked');
 
@@ -315,7 +349,7 @@ BEGIN
   WHERE report_id = v_report_id
     AND new_status = 'reviewing';
   IF v_count <> 1 THEN
-    RAISE EXCEPTION 'TEST_FAIL: moderator decision was not audited';
+    RAISE EXCEPTION 'TEST_FAIL: verified adult operator decision was not audited';
   END IF;
 
   -- Blocking must hide previous DMs from both participants and deny new DMs.
