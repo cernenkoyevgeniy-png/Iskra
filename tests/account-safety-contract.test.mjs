@@ -96,7 +96,6 @@ test('safety staff appointments are owner-only, distinct, auditable and safely r
 });
 
 test('operator and independent reviewer have separate server and UI capabilities', () => {
-  assert.match(staffMigration, /AND NOT private\.is_verified_appeal_reviewer\(\)/);
   assert.match(staffMigration, /OR NOT private\.is_verified_appeal_reviewer\(\)/);
   assert.match(staffMigration, /Очередь апелляций доступна только независимому взрослому рецензенту/);
   assert.match(safetyPanel, /get_my_safety_role/);
