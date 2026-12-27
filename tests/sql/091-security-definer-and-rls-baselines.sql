@@ -63,6 +63,57 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- The alert worker uses only the public SECURITY DEFINER façade. Keep
+  -- that façade service-role-only and prevent direct execution of private
+  -- implementation functions, including by service_role.
+  IF NOT has_function_privilege(
+       'service_role', 'public.dispatch_moderation_alerts(integer)', 'EXECUTE'
+     )
+     OR NOT has_function_privilege(
+       'service_role', 'public.mark_moderation_alert_delivered(uuid)', 'EXECUTE'
+     )
+     OR NOT has_function_privilege(
+       'service_role', 'public.mark_moderation_alert_failed(uuid,text)', 'EXECUTE'
+     ) THEN
+    RAISE EXCEPTION
+      'Service role lost an expected public moderation-alert worker entry point';
+  END IF;
+
+  IF has_function_privilege(
+       'anon', 'public.dispatch_moderation_alerts(integer)', 'EXECUTE'
+     )
+     OR has_function_privilege(
+       'authenticated', 'public.dispatch_moderation_alerts(integer)', 'EXECUTE'
+     )
+     OR has_function_privilege(
+       'anon', 'public.mark_moderation_alert_delivered(uuid)', 'EXECUTE'
+     )
+     OR has_function_privilege(
+       'authenticated', 'public.mark_moderation_alert_delivered(uuid)', 'EXECUTE'
+     )
+     OR has_function_privilege(
+       'anon', 'public.mark_moderation_alert_failed(uuid,text)', 'EXECUTE'
+     )
+     OR has_function_privilege(
+       'authenticated', 'public.mark_moderation_alert_failed(uuid,text)', 'EXECUTE'
+     ) THEN
+    RAISE EXCEPTION
+      'A browser role can execute a service-role moderation-alert worker entry point';
+  END IF;
+
+  IF has_function_privilege(
+       'service_role', 'private.iskra_rpc_dispatch_moderation_alerts(integer)', 'EXECUTE'
+     )
+     OR has_function_privilege(
+       'service_role', 'private.iskra_rpc_mark_moderation_alert_delivered(uuid)', 'EXECUTE'
+     )
+     OR has_function_privilege(
+       'service_role', 'private.iskra_rpc_mark_moderation_alert_failed(uuid,text)', 'EXECUTE'
+     ) THEN
+    RAISE EXCEPTION
+      'Service role can bypass the public moderation-alert wrapper and call a private implementation directly';
+  END IF;
+
   -- Require the project to keep at least one SECURITY DEFINER routine in the
   -- audited application schemas so the guard cannot silently become vacuous.
   IF v_security_definer_count = 0 THEN
