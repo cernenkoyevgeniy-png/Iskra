@@ -166,7 +166,10 @@ export default function ModerationPage() {
 
   useEffect(() => {
     let active = true;
-    void (async () => {
+    let inFlight = false;
+    const refreshStaffRole = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
       try {
         const { data, error: roleError } = await supabase.rpc('get_my_safety_role');
         if (roleError) throw roleError;
@@ -176,16 +179,38 @@ export default function ModerationPage() {
       } catch {
         if (active) setStaffRole('none');
       } finally {
+        inFlight = false;
         if (active) setStaffRoleLoading(false);
       }
-    })();
-    return () => { active = false; };
+    };
+
+    void refreshStaffRole();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refreshStaffRole();
+    }, 15000);
+    window.addEventListener('focus', refreshStaffRole);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshStaffRole);
+    };
   }, []);
 
   useEffect(() => {
     if (staffRole === 'appeal_reviewer') setView('account_safety');
     else if (staffRole === 'operator' && view === 'account_safety') setView('reports');
   }, [staffRole, view]);
+
+  useEffect(() => {
+    if (staffRole === 'operator') return;
+    setReports([]);
+    setHistory([]);
+    setMatchImages([]);
+    setRejectedImageCleanup([]);
+    setMatchCommentReports([]);
+    setMatchReports([]);
+    setMessageReports([]);
+  }, [staffRole]);
 
   const load = useCallback(async () => {
     const requestId = ++reportsRequestId.current;
