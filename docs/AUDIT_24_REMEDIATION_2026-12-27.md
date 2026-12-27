@@ -290,3 +290,15 @@ GitHub Actions [CI #1005](https://github.com/cernenkoyevgeniy-png/Iskra/actions/
 ## Confirmed hosted authorization finding — 27 December 2026 pentest
 
 The authorized synthetic transaction probe found three legacy user-report RPCs in the connected hosted test project that trust stale moderator metadata instead of the active owner-controlled safety assignment: `list_reports`, `update_report_status`, and `count_new_reports`. The probe read no report rows and rolled back its synthetic account/session. Remediation is now added to the working branch in migration `20261227242000_harden_legacy_user_report_rpcs.sql`; test 094 covers both stale-role denial and active-operator positive controls. Hosted migration not applied. See [pentest report](PENTEST_2026-12-27.md).
+
+
+## Additional authorization-surface coverage — 27 December 2026
+
+A follow-up read-only catalog scan found remaining SECURITY DEFINER moderation functions in the connected hosted test project that also trusted the moderator JWT claim plus the legacy singleton `event_safety_config` pointer rather than the owner-controlled active assignment ledger. Affected paths include event-review queue and decisions, match-comment deletion, pending comment-image path visibility, and some media/moderation cleanup operations.
+
+The current working branch already replaces the match-media Storage read/insert/delete helpers in migration `20261227230000_harden_match_media_storage_guards.sql`, the legacy match/comment/message moderation queues in `20261227240000_owner_ledger_guard_legacy_moderation.sql`, and rejected-image cleanup in `20261227241000_restore_rejected_photo_cleanup_with_operator_ledger.sql`. New migration `20261227243000_harden_remaining_event_comment_rpc_paths.sql` closes the four additional legacy paths:
+- `delete_match_comment`: self-delete remains available to the author; deletion of another account's comment requires the active operator ledger.
+- `list_match_comments`: non-public pending image paths are returned only to the author or currently appointed operator, never merely to a stale moderator claim.
+- `list_pending_events` and `review_event`: both require the active operator ledger.
+
+Regression test 095 creates synthetic accounts/events/comments in a transaction and checks stale-role denials plus active-operator positive controls. No hosted migrations are applied by the audit; the connected hosted database remains unchanged.

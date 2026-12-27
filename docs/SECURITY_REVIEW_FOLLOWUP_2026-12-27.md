@@ -169,3 +169,15 @@ No production DB, connected hosted DB, hosted Auth settings, managed Data API se
 A synthetic account/transaction probe confirmed that the connected hosted test project's legacy `public.list_reports` and `public.update_report_status` RPCs still trust an active session plus `app_metadata.role = moderator`, without requiring the current owner-controlled safety-staff appointment. The probe used an impossible report filter and a random nonexistent report UUID, returned no report content, made no persistent changes, and rolled back the synthetic Auth user/session. `public.count_new_reports` had the same stale-role authorization condition in its catalog definition.
 
 The exact finding, scope, evidence and remediation are documented in [`docs/PENTEST_2026-12-27.md`](PENTEST_2026-12-27.md). The earlier owner-ledger migration set did not yet replace these three legacy user-report RPC implementations; this is corrected by migration `20261227242000_harden_legacy_user_report_rpcs.sql` plus expanded test 094 in the working branch. Do not treat the hosted project as fixed: its migration head is still `20261226211929`, and the remediation has not been applied there. Public release remains **NO-GO**.
+
+
+## Additional authorization-surface coverage — 27 December 2026
+
+A follow-up read-only catalog scan found remaining SECURITY DEFINER moderation functions in the connected hosted test project that also trusted the moderator JWT claim plus the legacy singleton `event_safety_config` pointer rather than the owner-controlled active assignment ledger. Affected paths include event-review queue and decisions, match-comment deletion, pending comment-image path visibility, and some media/moderation cleanup operations.
+
+The current working branch already replaces the match-media Storage read/insert/delete helpers in migration `20261227230000_harden_match_media_storage_guards.sql`, the legacy match/comment/message moderation queues in `20261227240000_owner_ledger_guard_legacy_moderation.sql`, and rejected-image cleanup in `20261227241000_restore_rejected_photo_cleanup_with_operator_ledger.sql`. New migration `20261227243000_harden_remaining_event_comment_rpc_paths.sql` closes the four additional legacy paths:
+- `delete_match_comment`: self-delete remains available to the author; deletion of another account's comment requires the active operator ledger.
+- `list_match_comments`: non-public pending image paths are returned only to the author or currently appointed operator, never merely to a stale moderator claim.
+- `list_pending_events` and `review_event`: both require the active operator ledger.
+
+Regression test 095 creates synthetic accounts/events/comments in a transaction and checks stale-role denials plus active-operator positive controls. No hosted migrations are applied by the audit; the connected hosted database remains unchanged.
