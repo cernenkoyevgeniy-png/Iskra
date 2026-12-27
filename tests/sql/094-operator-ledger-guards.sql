@@ -5,7 +5,7 @@ DO $test$
 DECLARE
   v_user uuid := gen_random_uuid();
   v_session uuid := gen_random_uuid();
-  v_denied boolean;
+  v_error text;
   v_count integer;
 BEGIN
   INSERT INTO auth.users (id,aud,role,email,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -40,60 +40,82 @@ BEGIN
     RAISE EXCEPTION 'Stale moderator claim passed the owner-controlled operator predicate';
   END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN SELECT count(*) INTO v_count FROM public.list_pending_match_comment_images();
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read pending match-image queue'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Доступ только для модераторов' THEN
+    RAISE EXCEPTION 'Pending image queue returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN SELECT count(*) INTO v_count FROM public.list_match_comment_reports(NULL);
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read match-comment report queue'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Доступ только для модераторов' THEN
+    RAISE EXCEPTION 'Match-comment report queue returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN SELECT count(*) INTO v_count FROM public.list_match_comment_report_logs();
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read match-comment report audit history'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'История доступна только назначенному взрослому оператору' THEN
+    RAISE EXCEPTION 'Match-comment audit history returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN PERFORM public.review_match_comment_image(gen_random_uuid(),'rejected','Synthetic denial check');
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can review match images'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Доступ только для модераторов' THEN
+    RAISE EXCEPTION 'Match image review returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN PERFORM public.review_match_comment_report(gen_random_uuid(),'dismissed','Synthetic denial check',false);
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can review match-comment reports'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Доступ только для модераторов' THEN
+    RAISE EXCEPTION 'Match-comment report review returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN PERFORM public.mark_match_comment_report_image_cleaned(gen_random_uuid());
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can acknowledge image cleanup'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Очистка фото доступна только назначенному взрослому оператору' THEN
+    RAISE EXCEPTION 'Image cleanup acknowledgement returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN SELECT count(*) INTO v_count FROM public.list_match_reports(NULL);
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read match report queue'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Очередь жалоб на матчи доступна только назначенному взрослому оператору' THEN
+    RAISE EXCEPTION 'Match report queue returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN PERFORM public.review_match_report(gen_random_uuid(),'dismissed','Synthetic denial check',false);
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can review match reports'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Рассматривать жалобы на матчи может только назначенный взрослый оператор' THEN
+    RAISE EXCEPTION 'Match report review returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN SELECT count(*) INTO v_count FROM public.list_match_report_logs();
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read match report audit history'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'История жалоб на матчи доступна только назначенному взрослому оператору' THEN
+    RAISE EXCEPTION 'Match report audit history returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN SELECT count(*) INTO v_count FROM public.list_message_reports(NULL);
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read direct/group message report queue'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Очередь сообщений доступна только назначенному взрослому оператору' THEN
+    RAISE EXCEPTION 'Message report queue returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
-  v_denied:=false;
+  v_error:=NULL;
   BEGIN PERFORM public.review_message_report(gen_random_uuid(),'dismissed','Synthetic denial check',false);
-  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can review direct/group message reports'; END IF;
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Решение может принять только назначенный взрослый оператор' THEN
+    RAISE EXCEPTION 'Message report review returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
 
   EXECUTE 'RESET ROLE';
   INSERT INTO private.safety_staff_assignments(
