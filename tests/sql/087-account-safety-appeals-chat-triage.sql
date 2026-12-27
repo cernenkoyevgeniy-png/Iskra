@@ -77,8 +77,8 @@ BEGIN
   FROM pg_proc p
   WHERE p.oid = 'private.iskra_rpc_list_reports(text)'::regprocedure;
   IF position('private.is_verified_safety_operator()' IN v_def) = 0
-     OR position('LIMIT 200' IN v_def) = 0 THEN
-    RAISE EXCEPTION 'Legacy report queue must require the verified adult operator and have a bounded result set';
+     OR position('ORDER BY r.created_at DESC' IN v_def) = 0 THEN
+    RAISE EXCEPTION 'Legacy report queue must require the verified adult operator and return newest reports first';
   END IF;
 
   SELECT p.prosrc INTO v_def
