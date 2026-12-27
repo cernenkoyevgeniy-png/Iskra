@@ -13,7 +13,7 @@ test('unread match notices refresh per signed-in user and count only unread noti
   assert.match(app, /await countMyUnreadMatchNotifications\(\)/);
   assert.doesNotMatch(app, /listMyMatchNotifications/);
   assert.match(app, /setInterval\(\(\) => \{ void refreshMatchNotificationCount\(\); \}, 30000\)/);
-  assert.match(app, /if \(!user\?\.id\)[\s\S]{0,80}?setUnreadMatchNotificationsCount\(0\)/);
+  assert.match(app, /setUnreadMatchNotificationsCount\(0\);\s*if \(!user\?\.id\) return;/);
 });
 
 test('desktop and mobile navigation show an accessible badge on the Matches tab', () => {
