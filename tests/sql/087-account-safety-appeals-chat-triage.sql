@@ -147,8 +147,9 @@ BEGIN
   SELECT p.prosrc INTO v_def
   FROM pg_proc p
   WHERE p.oid = 'private.iskra_rpc_review_chat_safety_flag(uuid,text,text,boolean)'::regprocedure;
-  IF position('v_current_status IN (''resolved'', ''ignored'')' IN v_def) = 0 THEN
-    RAISE EXCEPTION 'Closed chat-safety flags must reject duplicate review/removal actions';
+  IF position('v_current_status IN (''resolved'', ''ignored'')' IN v_def) = 0
+     OR position('p_new_status IS NULL OR p_new_status NOT IN' IN v_def) = 0 THEN
+    RAISE EXCEPTION 'Chat-safety review must reject closed-flag repeats and NULL status input';
   END IF;
 
   IF EXISTS (
