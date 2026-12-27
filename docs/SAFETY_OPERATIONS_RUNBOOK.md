@@ -89,7 +89,7 @@ Edge Function: `dispatch-moderation-alerts`.
 ### Требуемая конфигурация
 В секретах изолированного test/staging Supabase проекта задать:
 - `MODERATION_ALERT_WEBHOOK_URL` — HTTPS endpoint безопасного relay, который принимает JSON POST и передаёт уведомление дежурным;
-- `MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS` — точный список заранее одобренных DNS-хостов через запятую (без wildcard и IP-адресов); hostname из URL должен совпадать с одним из значений;
+- `MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS` — точный список заранее одобренных DNS-хостов через запятую (без wildcard и IP-адресов); hostname из URL должен совпадать с одним из значений. URL допускает только HTTPS и стандартный порт 443; userinfo, query и fragment запрещены;
 - `MODERATION_ALERT_WEBHOOK_SECRET` — случайный сильный секрет для HMAC подписи тела;
 - стандартные `SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY` предоставляет среда Edge Functions.
 
