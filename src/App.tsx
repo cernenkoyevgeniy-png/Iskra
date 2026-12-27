@@ -242,13 +242,19 @@ function Gate() {
   }, [session, loading, recovery]);
 
   const refreshAccountAccess = async () => {
+    const accessToken = session?.access_token;
+    if (!accessToken) {
+      setRestrictionCheckError(true);
+      throw new Error('Требуется активная сессия для проверки доступа.');
+    }
+
     setRestrictionChecking(true);
     setRestrictionCheckError(false);
     try {
       const currentRestriction = await getMyAccountEnforcementStatus();
       setRestriction(currentRestriction);
       setRestrictionCheckError(false);
-      setRestrictionStatusToken(session.access_token);
+      setRestrictionStatusToken(accessToken);
       if (!currentRestriction) await refreshProfile();
     } catch (error) {
       setRestrictionCheckError(true);
