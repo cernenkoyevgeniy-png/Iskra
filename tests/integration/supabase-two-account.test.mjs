@@ -26,7 +26,7 @@ const integrationEnabled = remoteIntegrationEnabled || localIntegrationEnabled;
 const skipReason =
   'Integration tests are opt-in. Use two disposable accounts with the exact loopback Supabase target in local CI, or a separately declared HTTPS staging project; see docs/INTEGRATION_TESTS.md.';
 
-test('Supabase two-account integration: groups, DMs, privacy and block filtering', {
+test('Supabase two-account integration: private-schema isolation, groups, DMs, privacy and block filtering', {
   skip: integrationEnabled ? false : skipReason,
 }, async () => {
   const makeClient = () =>
@@ -115,7 +115,7 @@ test('Supabase two-account integration: groups, DMs, privacy and block filtering
     ]);
     ensureNoError(signInA.error, 'Account A sign-in');
     ensureNoError(signInB.error, 'Account B sign-in');
-    assertPrivateSchemaIsNotExposed(anonKey, 'anon').catch((error) => { throw error; });
+    await assertPrivateSchemaIsNotExposed(anonKey, 'anon');
     await assertPrivateSchemaIsNotExposed(signInA.data.session?.access_token ?? '', 'Account A');
     await assertPrivateSchemaIsNotExposed(signInB.data.session?.access_token ?? '', 'Account B');
     userA = signInA.data.user;
