@@ -278,6 +278,13 @@ BEGIN
   END IF;
   EXECUTE 'RESET ROLE';
 
+  -- Restore fresh Auth sessions after the stale-JWT test so revocation itself
+  -- can prove that it invalidates every active session for the affected adult.
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES
+    (v_operator_session, v_operator, now(), now()),
+    (v_reviewer_session, v_reviewer, now(), now());
+
   -- Revocation restores the prior metadata role and disables the relevant path.
   PERFORM private.iskra_admin_revoke_safety_role(
     'appeal_reviewer', 'Reviewer availability ended; revoke assigned access.'
@@ -292,6 +299,9 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Revoked reviewer remains enabled';
   END IF;
+  IF EXISTS (SELECT 1 FROM auth.sessions WHERE user_id = v_reviewer) THEN
+    RAISE EXCEPTION 'Revoking reviewer access did not invalidate existing Auth sessions';
+  END IF;
 
   PERFORM private.iskra_admin_revoke_safety_role(
     'operator', 'Operator availability ended; public event publishing stays disabled.'
@@ -299,6 +309,9 @@ BEGIN
   SELECT raw_app_meta_data INTO v_operator_meta FROM auth.users WHERE id = v_operator;
   IF v_operator_meta ->> 'role' <> 'member' OR v_operator_meta ->> 'theme' <> 'dark' THEN
     RAISE EXCEPTION 'Operator metadata role was not restored after revocation';
+  END IF;
+  IF EXISTS (SELECT 1 FROM auth.sessions WHERE user_id = v_operator) THEN
+    RAISE EXCEPTION 'Revoking operator access did not invalidate existing Auth sessions';
   END IF;
   IF EXISTS (
     SELECT 1 FROM private.event_safety_config
