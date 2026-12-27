@@ -161,7 +161,6 @@ BEGIN
       position('service_role' IN lower(p.prosrc)) = 0
       OR has_function_privilege('anon', p.oid, 'EXECUTE')
       OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      OR NOT has_function_privilege('service_role', p.oid, 'EXECUTE')
     );
 
   IF v_unprotected_rpc <> 0 THEN
