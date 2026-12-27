@@ -287,6 +287,44 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Accepted appeal left the enforcement active';
   END IF;
+
+  -- A legacy moderator JWT/app_metadata claim without a current safety-team
+  -- appointment must not exempt an ordinary account from account enforcement.
+  UPDATE auth.users
+  SET raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb)
+        || jsonb_build_object('role', 'moderator'),
+      updated_at = now()
+  WHERE id = v_recipient;
+
+  IF EXISTS (
+    SELECT 1 FROM private.safety_staff_assignments
+    WHERE user_id = v_recipient AND is_active = true
+  ) OR EXISTS (
+    SELECT 1 FROM private.account_safety_reviewers
+    WHERE user_id = v_recipient AND enabled = true
+  ) THEN
+    RAISE EXCEPTION 'Stale moderator fixture unexpectedly has an active safety appointment';
+  END IF;
+
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', v_operator, 'role', 'authenticated', 'session_id', v_operator_session,
+    'app_metadata', jsonb_build_object('role', 'moderator')
+  )::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  PERFORM public.apply_account_enforcement(
+    v_recipient, 'suspension', 1, 'safety',
+    'Ограничение тестового аккаунта без действующего назначения.'
+  );
+  EXECUTE 'RESET ROLE';
+
+  IF NOT EXISTS (
+    SELECT 1 FROM private.account_enforcements e
+    WHERE e.target_user_id = v_recipient
+      AND e.revoked_at IS NULL
+      AND e.ends_at > now()
+  ) THEN
+    RAISE EXCEPTION 'Legacy moderator metadata without an active appointment still bypasses account enforcement';
+  END IF;
 END;
 $test$;
 
