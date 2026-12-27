@@ -10,7 +10,9 @@
 - `suspension` — временное ограничение от 1 до 720 часов;
 - `ban` — блокировка без заданного срока.
 
-Назначить или снять ограничение может только пользователь с доверенной ролью moderator, совпадающий с `private.event_safety_config.operator_user_id`, при `operator_verified = true`. Нельзя ограничить самого оператора, другого пользователя с ролью moderator или назначенного независимого appeal reviewer.
+Назначить или снять ограничение может только назначенный Safety Operator, для которого одновременно выполняются все серверные условия: активная Auth-сессия, `app_metadata.role = moderator`, совпадение `auth.uid()` с `private.event_safety_config.operator_user_id`, `operator_verified = true` и действующая запись `staff_role = 'operator'`, `is_active = true` в `private.safety_staff_assignments`. Одной JWT/app_metadata-метки `moderator` недостаточно.
+
+От санкций освобождены только пользователи с действующей записью `is_active = true` в `private.safety_staff_assignments` (оператор и независимый reviewer). Историческая или устаревшая метка `moderator` без активного назначения не даёт иммунитета: такой аккаунт может быть ограничен на общих основаниях. Это намеренно проверяется SQL regression test 088. Не добавлять исключения по одному только `app_metadata.role` и не выдавать роли вручную через клиент.
 
 Обычный доступ ограниченного аккаунта закрывает общий `private.is_current_user_active()` guard. Он применяется политиками RLS и защищёнными RPC. Guard вызывает `private.is_current_auth_session_valid()`: подписанный JWT должен содержать `session_id`, а соответствующая запись должна существовать в `auth.sessions` и не быть истёкшей по `not_after`. Поэтому удаление сессии при выходе отзывает доступ до истечения JWT. Не создавать новые RPC, читающие/меняющие пользовательские данные, без проверки активного аккаунта.
 
