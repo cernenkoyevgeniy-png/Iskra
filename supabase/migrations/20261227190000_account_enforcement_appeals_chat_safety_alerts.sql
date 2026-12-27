@@ -879,7 +879,7 @@ BEGIN
   IF me IS NULL OR NOT private.is_current_user_active() OR NOT private.is_verified_safety_operator() THEN
     RAISE EXCEPTION 'Сигнал может обработать только назначенный взрослый оператор';
   END IF;
-  IF p_new_status NOT IN ('reviewing', 'resolved', 'ignored') THEN
+  IF p_new_status IS NULL OR p_new_status NOT IN ('reviewing', 'resolved', 'ignored') THEN
     RAISE EXCEPTION 'Недопустимый статус сигнала';
   END IF;
   IF char_length(v_note) < 5 OR char_length(v_note) > 500 THEN
