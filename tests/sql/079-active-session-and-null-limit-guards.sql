@@ -10,6 +10,7 @@ DECLARE
   v_unprotected_rpc integer;
   v_unprotected_policy integer;
   v_definition text;
+  v_operator_helper text;
 BEGIN
   IF v_helper IS NULL THEN
     RAISE EXCEPTION 'private.is_current_user_active() is missing';
@@ -119,6 +120,15 @@ BEGIN
     RAISE EXCEPTION 'Restricted-access RPCs accepted a deleted Auth identity';
   END IF;
 
+  v_operator_helper := pg_get_functiondef('private.is_verified_safety_operator()'::regprocedure);
+  IF position('is_current_user_active' IN lower(v_operator_helper)) = 0
+     OR position('safety_staff_assignments' IN lower(v_operator_helper)) = 0
+     OR position('app_metadata' IN lower(v_operator_helper)) = 0
+     OR position('operator_user_id' IN lower(v_operator_helper)) = 0
+     OR position('operator_verified' IN lower(v_operator_helper)) = 0 THEN
+    RAISE EXCEPTION 'Shared operator guard must enforce live sessions and owner-controlled safety assignments';
+  END IF;
+
   SELECT count(*) INTO v_unprotected_rpc
   FROM pg_proc p
   JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -141,7 +151,8 @@ BEGIN
       'iskra_rpc_mark_moderation_alert_failed',
       'iskra_rpc_triage_new_chat_message'
     )
-    AND position('is_current_user_active' IN lower(p.prosrc)) = 0;
+    AND position('is_current_user_active' IN lower(p.prosrc)) = 0
+    AND position('is_verified_safety_operator' IN lower(p.prosrc)) = 0;
 
   IF v_unprotected_rpc <> 0 THEN
     RAISE EXCEPTION '% private SECURITY DEFINER RPCs lack the active-session guard', v_unprotected_rpc;
