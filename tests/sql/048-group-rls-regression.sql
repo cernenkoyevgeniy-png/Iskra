@@ -55,6 +55,14 @@ BEGIN
   SET operator_user_id = v_user_a, operator_verified = true
   WHERE singleton = true;
 
+  INSERT INTO private.safety_staff_assignments (
+    staff_role, user_id, verification_note, appointed_by_db_role
+  ) VALUES (
+    'operator', v_user_a,
+    'SQL fixture: verified adult operator for report moderation.',
+    'postgres'
+  );
+
   PERFORM set_config('iskra.audit.user_a', v_user_a::text, true);
   PERFORM set_config('iskra.audit.user_b', v_user_b::text, true);
   PERFORM set_config('iskra.audit.session_a', v_session_a::text, true);
