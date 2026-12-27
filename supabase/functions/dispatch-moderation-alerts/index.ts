@@ -26,21 +26,24 @@ async function signBody(secret: string, body: string): Promise<string> {
   return `sha256=${bytesToHex(new Uint8Array(signature))}`;
 }
 
-function isSafeWebhookUrl(value: string): boolean {
+function isSafeWebhookUrl(value: string, allowedHosts: ReadonlySet<string>): boolean {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.username || url.password) return false;
-    const host = url.hostname.toLowerCase();
+
+    // Normalize a trailing DNS root dot. Only exact, pre-approved DNS names are
+    // accepted; literal IP addresses and local/private targets are denied.
+    const host = url.hostname.toLowerCase().replace(/\.$/, "");
+    if (!host || !allowedHosts.has(host)) return false;
     if (
+      host.startsWith("[") ||
+      host.includes(":") ||
+      /^[0-9.]+$/.test(host) ||
       host === "localhost" ||
       host.endsWith(".localhost") ||
-      host.endsWith(".local") ||
-      host === "127.0.0.1" ||
-      host === "::1" ||
-      /^10\./.test(host) ||
-      /^192\.168\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+      host.endsWith(".local")
     ) return false;
+
     return true;
   } catch {
     return false;
@@ -56,6 +59,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const webhookUrl = Deno.env.get("MODERATION_ALERT_WEBHOOK_URL") ?? "";
   const webhookSecret = Deno.env.get("MODERATION_ALERT_WEBHOOK_SECRET") ?? "";
+  const allowedWebhookHosts = new Set(
+    (Deno.env.get("MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS") ?? "")
+      .split(",")
+      .map((host) => host.trim().toLowerCase().replace(/\.$/, ""))
+      .filter(Boolean),
+  );
 
   // The function keeps JWT verification enabled. Require the exact service-role
   // credential too, so authenticated user tokens cannot dispatch the outbox.
@@ -64,7 +73,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return new Response("Unauthorized", { status: 401 });
   }
 
-  if (!supabaseUrl || !webhookUrl || webhookSecret.length < 32 || !isSafeWebhookUrl(webhookUrl)) {
+  if (
+    !supabaseUrl ||
+    !webhookUrl ||
+    webhookSecret.length < 32 ||
+    allowedWebhookHosts.size === 0 ||
+    !isSafeWebhookUrl(webhookUrl, allowedWebhookHosts)
+  ) {
     return Response.json(
       { error: "Alert delivery is not configured. No alert was dispatched." },
       { status: 503 },
