@@ -109,3 +109,26 @@ The local CI result does not establish hosted staging or production acceptance. 
 - Режим изменён на `all`. Повторное чтение настроек подтвердило `ssoProtection.enabled=true` и `deploymentType=all`; проектный домен, deployment URLs, Production и Preview требуют входа Vercel и членства в команде.
 - Старый production target остаётся на SHA `0b9ec7907cfe6b953e48156cff8c9a64e1223c93` (`main`, 13 декабря 2026); он не обновлялся и не удалялся. Доступ временно ограничен SSO до отдельного решения по запуску.
 - Изменение доступа не открывает регистрацию, не меняет код, не меняет БД и не разрешает публикацию матчей.
+
+## Supabase grant audit and RLS no-policy tables — 27 December 2026
+
+A read-only catalog audit of the connected **test** Supabase project (exvtakhkwvfqhdsuajzk, not Production) confirmed 17 tables with RLS enabled and no policies: six in private and eleven in public.
+
+- For all 17 tables, effective privileges for anon and authenticated are absent across SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES and TRIGGER.
+- The eleven public event/match tables retain server-side service_role privileges. Do not remove these grants without redesigning the server-side access path.
+- Added tests/sql/090-no-policy-tables-have-no-browser-grants.sql. The CI workflow automatically includes it via tests/sql/*.sql. It asserts that any RLS-enabled table without a policy in public or private remains inaccessible to browser roles. The same assertion was run in a read-only transaction against the connected test project and completed without an exception.
+- These advisor findings are therefore a **deny-by-default configuration**, not evidence that the tables are publicly readable. Do not add blanket policies merely to silence the informational advisor warning.
+
+### Data API exposed-schema verification remains a release blocker
+
+The SQL audit also confirmed that authenticated has USAGE on schema private and EXECUTE on a number of private helper/RPC functions. This is compatible with the current architecture only while private remains excluded from the PostgREST/Data API exposed-schema allowlist; public invoker wrappers call these helpers internally.
+
+The database session did not expose a readable pgrst.db_schemas setting, so the SQL result cannot prove what the hosted Data API actually exposes. Before any hosted release:
+
+1. Verify in Supabase Dashboard > Integrations > Data API that private is **not** in Exposed schemas.
+2. Run negative REST/PostgREST tests confirming direct calls to private relations and RPC paths are rejected for both anonymous and authenticated test users.
+3. Keep the exposed surface limited to the intended API schemas; do not revoke private-schema usage blindly, because current SECURITY INVOKER wrappers rely on private helper execution.
+
+### Remaining Auth configuration warning
+
+Supabase Security Advisor currently reports **Leaked Password Protection Disabled** on the connected test project. This is an Auth configuration/plan limitation, not an SQL migration issue. No plan upgrade or paid configuration change was made. Keep it on the release checklist and enable it only through a supported project setting/plan after explicit cost approval.
