@@ -110,3 +110,12 @@ No connected hosted DB migrations, production DB, `main`, hosted Auth settings, 
 The hosted Supabase project `exvtakhkwvfqhdsuajzk` has **not** been changed or accepted by these local tests. Its Auth `disable_signup` setting and Data API Exposed Schemas allow-list must still be checked in the hosted Dashboard and tested directly against that project. The two proposed adults' identity, age 18+, account ownership, informed consent, responsibilities and availability remain unverified; neither has been appointed. The age/guardian model, privacy/consent documents, legal bases, retention and jurisdiction still require written local legal/safeguarding approval.
 
 No production DB, connected hosted DB, hosted Auth settings, managed Data API settings, `main`, production environment variables, or production deployment were changed. PR #12 remains **Draft / Unmerged**; public signup, offline-match/event publishing and public launch remain **NO-GO**.
+
+
+## Publication-pause RPC regression — 27 December 2026
+
+- Added `tests/sql/092-publication-pause-rpc-gates.sql` at commit `017a92827094f4d89b8fa82649c6f1778fa5fd95`.
+- The catalog regression now guards the server-side event/match listing, event join/review, match listing/comments, vote read/write, and comment-report create/review implementations against removal of the owner-controlled `private.event_safety_config.publishing_enabled` check.
+- It also protects the user-owned withdrawal path for pending match proposals while public publication is paused.
+- This is a static catalog regression, not a hosted API acceptance test. CI for the new test is pending; no claim of pass until the run completes.
+- No managed Supabase settings, hosted database, production infrastructure, or live user data were changed.
