@@ -132,3 +132,27 @@ The database session did not expose a readable pgrst.db_schemas setting, so the 
 ### Remaining Auth configuration warning
 
 Supabase Security Advisor currently reports **Leaked Password Protection Disabled** on the connected test project. This is an Auth configuration/plan limitation, not an SQL migration issue. No plan upgrade or paid configuration change was made. Keep it on the release checklist and enable it only through a supported project setting/plan after explicit cost approval.
+
+## Последняя техническая проверка — 27 декабря 2026 (CI #992)
+
+Проверенный HEAD ветки `iskra/audit-remediation-2026-12-27`: `06e8c91a18bb93a8015113270a87688f4cbe6b33`.
+
+- GitHub Actions [CI #992](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52109591755): **SUCCESS**.
+- `verify`: **SUCCESS** — 128 unit tests total (127 pass, one opt-in remote integration test skipped under ordinary `npm test`), TypeScript, lint with zero warnings, dependency audit and production build. Added webhook URL validation coverage: exact host allow-list; HTTPS only; rejects IP/local hosts, embedded credentials, alternate ports, query and fragment.
+- `local-database`: **SUCCESS** — clean local Supabase stack, complete migration chain from empty DB, every SQL regression suite including test 090, real PostgREST probes and local disposable two-account integration. The CI log confirms `private` relation and RPC negative tests for anon and both authenticated test accounts, with expected `PGRST106`; groups/DM/privacy/block integration passed and both disposable users were deleted.
+- `staging-integration`: **SKIPPED** — no separate disposable hosted staging project and credentials. Do not describe this as hosted acceptance.
+- Vercel Preview for this exact commit: **READY**, URL [iskra-audit-preview-hq0v94rwu-iskra15.vercel.app](https://iskra-audit-preview-hq0v94rwu-iskra15.vercel.app/). It is team-SSO protected; project read confirms `ssoProtection.enabled=true`, `deploymentType=all`. This is not Production.
+- UI now distinguishes an actual lack of staff appointment from an unsuccessful server-side role verification. On verification failure, staff controls remain closed and the UI presents an explicit retry/status explanation.
+- PR #12 remains **DRAFT / UNMERGED**. No `main`, Production deployment, or connected remote Supabase database was changed.
+
+### Remaining blockers are not code fixes
+
+1. Confirm in Supabase Dashboard that `private` is absent from Data API → Exposed schemas for the connected hosted test project. The CI PGRST106 assertions prove the local test configuration only; they do not prove the connected hosted Dashboard setting.
+2. Independently verify the proposed adults' age 18+, identity, consent, account ownership, duties, availability and coverage before owner-only appointment. Neither role is assigned.
+3. Obtain local legal/safeguarding/privacy review and approve age/guardian model, privacy/consent documents, retention, data-processing roles and region.
+4. Configure an operator-owned sender domain/SMTP. Resend currently reports no configured domains; password recovery/OTP delivery is not verified.
+5. Provision a separate disposable hosted staging project/accounts, then run hosted API/browser acceptance and account-deletion E2E.
+6. Configure and test the external metadata-only alert receiver, secret, host allow-list, schedule, retry/deduplication and a staffed on-call rota.
+7. Complete backup/restore, mobile/accessibility, rate-limit and incident-response acceptance. Supabase leaked-password protection remains unavailable on the connected Free plan; enabling it requires Pro+ and explicit cost approval.
+
+Public signup, event/match publishing and registration remain closed. Public launch remains **NO-GO** until these independent gates have evidence and release approval.
