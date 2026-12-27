@@ -180,3 +180,7 @@ Public signup, event/match publishing and registration remain closed. Public lau
 Read-only проверка Auth DB triggers в подключённом test project обнаружила `private.enforce_community_rules_acceptance()` как `AFTER INSERT ON auth.users`. Он проверяет только версии Правил/согласий/политики и не является блокировкой публичного signup. Отдельная настройка Auth `disable_signup` — уровень GoTrue/Auth service, а не SQL-таблица. UI-кнопка и текст «регистрация закрыта» сами по себе не блокируют прямой вызов `/auth/v1/signup`.
 
 До любого public release требуется проверить в Supabase Auth Settings или через `GET /auth/v1/settings`, что `disable_signup=true`, и выполнить отрицательный test signup API. Актуальная документация Supabase описывает параметр `disable_signup` в [Update Auth config](https://supabase.com/docs/reference/api/v1-update-auth-service-config) и публичный Auth settings endpoint. Подключённый hosted setting пока не считался проверенным; не открывать регистрацию, пока это не подтверждено.
+
+## Hosted Auth signup setting — integration coverage
+
+The hosted two-account integration now reads `GET /auth/v1/settings` and asserts `disable_signup=true` before running account tests. The assertion is conditional on the separate hosted staging path and is not run by the local CI path. It will catch a hosted staging project where the frontend signup button is hidden but GoTrue still permits direct signup. The connected hosted test project's `disable_signup` value has not yet been read; this remains a release blocker until verified in its Auth settings.
