@@ -291,7 +291,7 @@ function Gate() {
   // A restricted user gets a minimal appeal-only screen only after the current
   // session has verified its own restriction state.
   if (restriction && restrictionStatusVerified) {
-    return <AccountRestrictionScreen restriction={restriction} onRefresh={refreshAccountAccess} onSignOut={signOut} />;
+    return <AccountRestrictionScreen key={restriction.enforcement_id} restriction={restriction} onRefresh={refreshAccountAccess} onSignOut={signOut} />;
   }
 
   // Never render ordinary app sections until the restriction status has been
@@ -312,7 +312,7 @@ function Gate() {
             <>
               <button
                 type="button"
-                onClick={() => void refreshAccountAccess()}
+                onClick={() => void refreshAccountAccess().catch(() => undefined)}
                 className="mt-5 w-full rounded-full bg-gradient-to-r from-spark-500 to-spark-600 py-3 text-sm font-semibold"
               >
                 Повторить проверку
