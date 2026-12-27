@@ -34,6 +34,8 @@ test('restricted users can still read their own status and submit a single appea
     gate.indexOf('const restrictionStatusVerified') < gate.indexOf('if (restriction && restrictionStatusVerified)'),
     'the restriction screen must render only after the current access token has been verified',
   );
+  assert.match(gate, /AccountRestrictionScreen key=\{restriction\.enforcement_id\}/);
+  assert.match(gate, /refreshAccountAccess\(\)\.catch\(\(\) => undefined\)/);
 });
 
 test('appeals require a separately appointed reviewer who did not issue the restriction', () => {
