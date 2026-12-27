@@ -23,7 +23,12 @@ BEGIN
      OR parts[1] <> me::text
      OR p_mime <> 'image/jpeg'
      OR COALESCE(p_size, 0) NOT BETWEEN 1 AND 2097152
-     OR parts[4] !~ '^[0-9a-fA-F-]{36}[.]jpg$' THEN
+     OR parts[4] !~ '^[0-9a-fA-F-]{36}[.]jpg
+REVOKE ALL ON FUNCTION private.iskra_match_media_can_insert(text, text, bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.iskra_match_media_can_insert(text, text, bigint) TO authenticated, service_role;
+NOTIFY pgrst, 'reload schema';
+COMMIT;
+ THEN
     RETURN false;
   END IF;
 
@@ -35,16 +40,25 @@ BEGIN
 
   PERFORM pg_advisory_xact_lock(hashtextextended(me::text || ':match_media_uploads', 0));
 
-  SELECT
-    (count(*) FILTER (WHERE o.created_at >= now() - interval '24 hours'))::integer,
-    COALESCE(sum(
-      CASE
-        WHEN COALESCE(o.metadata ->> 'size', '') ~ '^[0-9]+$'
-          THEN (o.metadata ->> 'size')::bigint
-        ELSE 0
-      END
-    ), 0)::bigint
-  INTO v_recent_uploads, v_total_bytes
+  SELECT count(*)::integer
+    INTO v_recent_uploads
+  FROM private.iskra_match_media_upload_log l
+  WHERE l.user_id = me
+    AND l.created_at >= now() - interval '24 hours';
+
+  SELECT COALESCE(sum(
+    CASE
+      WHEN COALESCE(o.metadata ->> 'size', '') ~ '^[0-9]+
+REVOKE ALL ON FUNCTION private.iskra_match_media_can_insert(text, text, bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.iskra_match_media_can_insert(text, text, bigint) TO authenticated, service_role;
+NOTIFY pgrst, 'reload schema';
+COMMIT;
+
+        THEN (o.metadata ->> 'size')::bigint
+      ELSE 0
+    END
+  ), 0)::bigint
+    INTO v_total_bytes
   FROM storage.objects o
   WHERE o.bucket_id = 'match-media'
     AND left(o.name, char_length(me::text) + 1) = me::text || '/';
