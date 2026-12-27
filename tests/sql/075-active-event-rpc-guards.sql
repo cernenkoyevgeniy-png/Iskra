@@ -21,7 +21,16 @@ DECLARE
   v_name text;
   v_oid oid;
   v_definition text;
+  v_operator_helper text;
 BEGIN
+  v_operator_helper := pg_get_functiondef(
+    'private.is_verified_safety_operator()'::regprocedure
+  );
+
+  IF position('is_current_user_active' IN v_operator_helper) = 0 THEN
+    RAISE EXCEPTION 'Verified safety-operator predicate must validate the current account and live Auth session';
+  END IF;
+
   FOREACH v_name IN ARRAY v_expected LOOP
     SELECT p.oid INTO v_oid
     FROM pg_proc p
@@ -36,8 +45,9 @@ BEGIN
     END IF;
 
     v_definition := pg_get_functiondef(v_oid);
-    IF position('is_current_user_active' IN v_definition) = 0 THEN
-      RAISE EXCEPTION 'RPC does not reject inactive accounts: %', v_name;
+    IF position('is_current_user_active' IN v_definition) = 0
+       AND position('private.is_verified_safety_operator' IN v_definition) = 0 THEN
+      RAISE EXCEPTION 'RPC does not enforce active-account authorization directly or through the verified operator predicate: %', v_name;
     END IF;
   END LOOP;
 
