@@ -12,6 +12,7 @@ DECLARE
   v_regular_session uuid := gen_random_uuid();
   v_role text;
   v_denied boolean := false;
+  v_role_active boolean;
   v_operator_meta jsonb;
   v_reviewer_meta jsonb;
   v_report_id uuid;
@@ -241,6 +242,39 @@ BEGIN
   SELECT public.get_my_safety_role() INTO v_role;
   IF v_role <> 'none' THEN
     RAISE EXCEPTION 'Ordinary account received unexpected safety role: %', v_role;
+  END IF;
+  EXECUTE 'RESET ROLE';
+
+  -- A revoked Auth session must not keep direct RLS access with its stale JWT.
+  DELETE FROM auth.sessions WHERE id = v_operator_session;
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', v_operator, 'role', 'authenticated', 'session_id', v_operator_session,
+    'app_metadata', jsonb_build_object('role', 'moderator')
+  )::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  SELECT private.is_verified_safety_operator() INTO v_role_active;
+  IF v_role_active THEN
+    RAISE EXCEPTION 'Operator role helper accepted a revoked Auth session';
+  END IF;
+  SELECT count(*) INTO v_count FROM public.reports WHERE id = v_report_id;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Revoked operator session retained direct report-table RLS access';
+  END IF;
+  SELECT count(*) INTO v_count FROM public.report_logs WHERE report_id = v_report_id;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Revoked operator session retained direct report-audit RLS access';
+  END IF;
+  EXECUTE 'RESET ROLE';
+
+  DELETE FROM auth.sessions WHERE id = v_reviewer_session;
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', v_reviewer, 'role', 'authenticated', 'session_id', v_reviewer_session,
+    'app_metadata', jsonb_build_object('role', 'moderator')
+  )::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  SELECT private.is_verified_appeal_reviewer() INTO v_role_active;
+  IF v_role_active THEN
+    RAISE EXCEPTION 'Reviewer role helper accepted a revoked Auth session';
   END IF;
   EXECUTE 'RESET ROLE';
 
