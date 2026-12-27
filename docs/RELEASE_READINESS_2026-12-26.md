@@ -139,3 +139,19 @@ The behavioral SQL test now covers applying a restriction, the restricted user's
 The PR remains **DRAFT / UNMERGED**. No production migration or deployment was performed. The successful local CI is not evidence of hosted staging, browser, production, webhook-delivery or safeguarding readiness.
 
 **Public release remains NO-GO.** Registration and public in-person event publishing must remain closed until the age/guardian model, verified adult safeguarding team and independent reviewer, legal/privacy approvals, approved data region, SMTP/account lifecycle, Exposed Schemas configuration, leaked-password protection, hosted two-account/browser acceptance, backup/restore and real alert-delivery checks are independently completed.
+
+
+## Последняя проверка рабочей ветки — 27 декабря 2026 (CI #977)
+
+Этот блок supersedes более ранние статусы CI #975/#976 и CI #936 для текущего head PR #12.
+
+- Проверенный commit: `d35d471c026c3935a21b8b50ce3e9f4cb4ed75ec`.
+- CI `verify`: **SUCCESS** — тесты, TypeScript, lint, dependency audits и production build.
+- CI `local-database`: **SUCCESS** — новая локальная Supabase-БД с нуля, полная цепочка миграций, все SQL-регрессии и локальный двухаккаунтный Auth/PostgREST integration test.
+- RLS regression test 062 теперь соответствует назначенной роли Safety Operator; миграция `20261227220000_cache_operator_policy_guards.sql` сохраняет authorization guards и оптимизирует stable checks через InitPlan.
+- Test 089 использует синтетические аккаунты с обязательными versioned consent/rules metadata; production signup guard не ослаблялся.
+- Hosted `staging-integration`: **SKIPPED** — отдельная staging-БД и одноразовые тестовые credentials отсутствуют.
+- Vercel Preview для commit `d35d471...`: **READY** — [iskra-audit-preview-9cc6b11em-iskra15.vercel.app](https://iskra-audit-preview-9cc6b11em-iskra15.vercel.app/). Это Preview, не Production.
+- PR #12 остаётся Draft и не объединён. `main`, Production и удалённая тестовая БД не изменялись.
+
+**Публичный запуск по-прежнему NO-GO.** Зелёный CI не заменяет hosted browser acceptance, юридическое и safeguarding approval, подтверждение взрослых, возрастную/guardian-модель, SMTP, PostgREST Exposed Schemas + negative tests, внешние alert delivery/on-call, backup/restore и Production approval. Публичную регистрацию и публикацию офлайн-матчей не открывать до независимого закрытия этих требований.
