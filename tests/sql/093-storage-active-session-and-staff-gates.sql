@@ -62,7 +62,7 @@ BEGIN
   ) VALUES
   (
     v_pending_match, v_creator, 'Pending cover audit', 'Synthetic pending match fixture',
-    'volleyball', now() + interval '2 days', now() + interval '4 days', 'Москва',
+    'volleyball', now() + interval '2 days', now() + interval '2 days 2 hours', 'Москва',
     'Test team', 'Public sports hall', 'Central', 10, true, true, 'pending', 'match',
     v_pending_cover
   ),
