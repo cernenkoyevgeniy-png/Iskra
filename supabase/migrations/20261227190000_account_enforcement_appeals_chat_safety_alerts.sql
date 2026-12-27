@@ -198,10 +198,10 @@ BEGIN
     RETURN false;
   END IF;
 
-  -- Older signed tokens may not contain session_id. Preserve the existing
-  -- compatibility behavior while validating every token that does carry it.
+  -- Supabase Auth access tokens always contain session_id. A missing claim
+  -- is not a valid authenticated session and must fail closed.
   IF v_session_claim IS NULL THEN
-    RETURN true;
+    RETURN false;
   END IF;
 
   BEGIN
