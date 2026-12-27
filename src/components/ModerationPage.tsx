@@ -4,6 +4,8 @@ import MatchMediaImage from '@/components/MatchMediaImage';
 import AccountSafetyPanel from '@/components/AccountSafetyPanel';
 import { supabase } from '@/lib/supabase';
 
+type StaffRole = 'operator' | 'appeal_reviewer' | 'none' | 'conflict';
+
 type ReportRow = {
   id: string;
   reporter_id: string;
@@ -126,6 +128,8 @@ const statusLabel = (value: string | null) =>
 
 export default function ModerationPage() {
   const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports' | 'match_reports' | 'message_reports' | 'account_safety'>('reports');
+  const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
+  const [staffRoleLoading, setStaffRoleLoading] = useState(true);
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [history, setHistory] = useState<ModerationLogRow[]>([]);
   const [matchImages, setMatchImages] = useState<MatchImageReviewRow[]>([]);
@@ -159,6 +163,25 @@ export default function ModerationPage() {
   const reportsRequestId = useRef(0);
   const historyRequestId = useRef(0);
   filterRef.current = filter;
+
+  useEffect(() => {
+    let active = true;
+    void supabase.rpc('get_my_safety_role')
+      .then(({ data, error: roleError }) => {
+        if (!active) return;
+        if (roleError) throw roleError;
+        const role = data as StaffRole;
+        setStaffRole(role === 'operator' || role === 'appeal_reviewer' || role === 'conflict' ? role : 'none');
+      })
+      .catch(() => { if (active) setStaffRole('none'); })
+      .finally(() => { if (active) setStaffRoleLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (staffRole === 'appeal_reviewer') setView('account_safety');
+    else if (staffRole === 'operator' && view === 'account_safety') setView('reports');
+  }, [staffRole, view]);
 
   const load = useCallback(async () => {
     const requestId = ++reportsRequestId.current;
@@ -317,13 +340,18 @@ export default function ModerationPage() {
   }, []);
 
   useEffect(() => {
+    if (staffRole !== 'operator') return;
     void load();
     return () => {
       reportsRequestId.current += 1;
       historyRequestId.current += 1;
     };
-  }, [filter, load]);
+  }, [filter, load, staffRole]);
   useEffect(() => {
+    if (staffRole !== 'operator') {
+      historyRequestId.current += 1;
+      return;
+    }
     if (view === 'history') void loadHistory();
     else historyRequestId.current += 1;
     if (view === 'match_images') {
@@ -333,9 +361,10 @@ export default function ModerationPage() {
     if (view === 'match_comment_reports') void loadMatchCommentReports();
     if (view === 'match_reports') void loadMatchReports();
     if (view === 'message_reports') void loadMessageReports();
-  }, [view, loadHistory, loadMatchImages, loadRejectedImageCleanup, loadMatchCommentReports, loadMatchReports, loadMessageReports]);
+  }, [view, loadHistory, loadMatchImages, loadRejectedImageCleanup, loadMatchCommentReports, loadMatchReports, loadMessageReports, staffRole]);
 
   const refreshCurrentView = () => {
+    if (staffRole !== 'operator') return;
     if (view === 'history') void loadHistory();
     else if (view === 'match_images') {
       void loadMatchImages();
@@ -536,6 +565,27 @@ export default function ModerationPage() {
     }
   };
 
+  if (staffRoleLoading) {
+    return (
+      <section className="iskra-page mx-auto max-w-5xl px-5 py-8 sm:px-6">
+        <p className="text-sm text-white/60">Проверяем полномочия сотрудника безопасности…</p>
+      </section>
+    );
+  }
+
+  if (staffRole !== 'operator' && staffRole !== 'appeal_reviewer') {
+    return (
+      <section className="iskra-page mx-auto max-w-5xl px-5 py-8 sm:px-6">
+        <h1 className="font-display text-2xl font-extrabold">Доступ к модерации закрыт</h1>
+        <p className="mt-2 text-sm text-white/50">
+          {staffRole === 'conflict'
+            ? 'У аккаунта обнаружены несовместимые роли. Владелец базы должен исправить назначения.'
+            : 'Для аккаунта не найдено действующее назначение взрослого сотрудника безопасности.'}
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section className="iskra-page mx-auto max-w-5xl px-5 py-8 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -544,7 +594,11 @@ export default function ModerationPage() {
             <ShieldCheck className="h-6 w-6 text-spark-300" />
             <h1 className="font-display text-2xl font-extrabold tracking-tight">Модерация</h1>
           </div>
-          <p className="mt-1 text-sm text-white/50">Очередь жалоб и журнал решений модераторов.</p>
+          <p className="mt-1 text-sm text-white/50">
+            {staffRole === 'operator'
+              ? 'Оператор безопасности: жалобы, события, сообщения и проверки.'
+              : 'Независимый рецензент: доступ только к отдельной очереди апелляций.'}
+          </p>
         </div>
         {view !== 'account_safety' && (
           <button
@@ -557,7 +611,9 @@ export default function ModerationPage() {
         )}
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Раздел модерации">
+      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Раздел модерации">        {staffRole === 'operator' && (
+          <>
+
         <button
           type="button"
           role="tab"
@@ -612,6 +668,8 @@ export default function ModerationPage() {
         >
           <Flag className="h-4 w-4" /> Жалобы на сообщения
         </button>
+          </>
+        )}
         <button
           type="button"
           role="tab"
