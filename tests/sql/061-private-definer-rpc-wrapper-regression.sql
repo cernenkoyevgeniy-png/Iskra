@@ -38,6 +38,14 @@ BEGIN
   SET operator_user_id = v_actor, operator_verified = true
   WHERE singleton = true;
 
+  INSERT INTO private.safety_staff_assignments (
+    staff_role, user_id, verification_note, appointed_by_db_role
+  ) VALUES (
+    'operator', v_actor,
+    'SQL fixture: verified adult operator for private RPC regression.',
+    'postgres'
+  );
+
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     JOIN pg_namespace n ON n.oid=p.pronamespace
