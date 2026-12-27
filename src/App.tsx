@@ -188,6 +188,7 @@ function Gate() {
   useEffect(() => {
     let active = true;
     let firstCheck = true;
+    let checkInFlight = false;
     let timer: number | null = null;
 
     if (!session || loading || recovery) {
@@ -202,6 +203,8 @@ function Gate() {
     setRestrictionCheckError(false);
 
     const checkRestriction = async () => {
+      if (!active || checkInFlight) return;
+      checkInFlight = true;
       try {
         const value = await getMyAccountEnforcementStatus();
         if (active) {
@@ -213,6 +216,7 @@ function Gate() {
         // RLS and guarded RPCs independently enforce the server-side decision.
         if (active) setRestrictionCheckError(true);
       } finally {
+        checkInFlight = false;
         if (active && firstCheck) setRestrictionChecking(false);
         firstCheck = false;
       }
