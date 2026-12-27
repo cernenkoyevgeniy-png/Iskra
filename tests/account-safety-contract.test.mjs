@@ -55,6 +55,7 @@ test('client telemetry sends only sanitized class/category/source fields', () =>
   assert.doesNotMatch(telemetry, /stackTrace|componentStack|requestBody|access_token/);
   assert.match(migration, /20/);
   assert.match(migration, /client_error_events/);
+  assert.match(migration, /left\(COALESCE\(p_error_name, 'Error'\), 120\)/);
 });
 
 test('emergency webhook dispatcher requires service role and signs metadata-only payloads', () => {
