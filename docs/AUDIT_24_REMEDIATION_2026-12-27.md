@@ -196,3 +196,49 @@ Latest PR head tested: `349d63578750c604e754fb3759680b26a0b5fed4`.
 - PR #12 remains Draft and unmerged; `main`, Production and the connected hosted Supabase test database were not changed.
 
 **Important remaining cloud gate:** the connected test project's hosted Auth `disable_signup` value has not been read or changed. Its `auth.users` SQL trigger verifies consent metadata but is not a public-signup kill switch. Do not treat frontend signup closure as proof that the direct Auth API is closed. Verify Auth Settings / `/auth/v1/settings`, then run a negative direct signup API test before any launch.
+
+
+## Авторизованный security review Preview и подключённой тестовой БД — 27 декабря 2026
+
+**Область проверки:** только принадлежащий проекту Vercel Preview и подключённая тестовая Supabase-БД `exvtakhkwvfqhdsuajzk` (eu-west-1, PostgreSQL 17.11). Проверки БД были read-only. Не выполнялись brute force, массовые запросы, эксплуатация чужих систем, создание пользователей, изменение строк, загрузка файлов, DDL, миграции или действия в Production.
+
+### Каталожная проверка тестовой БД
+
+- В схемах `public`, `private`, `storage` не найдено таблиц без RLS.
+- 17 таблиц с включённым RLS и без прямых политик остаются недоступны browser-ролям через прямые table grants; это 6 таблиц в `private` и 11 в `public`. Информационный advisor warning для них ожидаемый; добавлять blanket policies не следует.
+- Все найденные SECURITY DEFINER в прикладных схемах имеют закреплённый безопасный `search_path`: пустой для функций приложения либо `pg_catalog` для трёх системных Storage lifecycle функций.
+- 10 SECURITY DEFINER функций в `public` не имеют эффективного EXECUTE для `anon` и `authenticated`; доступ оставлен `service_role`.
+- Для 63 функций в `private` роль `authenticated` имеет выбранные EXECUTE grants, а `anon` не имеет USAGE на схему и EXECUTE на эти private helpers. Поэтому критично отдельно подтвердить в hosted Data API, что `private` не добавлена в Exposed Schemas. Само SQL-каталожное состояние не заменяет проверку PostgREST allow-list.
+- Не выявлены обычные public views без `security_invoker=true`, доступные browser-ролям.
+- Оба Storage bucket — `avatars` и `match-media` — имеют `public=false`, лимит 2 MiB и разрешённый MIME только `image/jpeg`. RLS policies ограничивают avatar-доступ владельцем/видимостью профиля, учитывают блокировки и active-account check; match-media используют scoped helper checks и лимиты.
+- Текущий hosted test project имеет 38 информационных `unused_index` замечаний. Индексы не удалялись: без query plans и workload статистики это не доказательство лишних индексов.
+- Supabase Security Advisor продолжает отмечать Leaked Password Protection как disabled на Free plan. Платный апгрейд не выполнялся.
+
+### Проверка Preview HTTP-артефактов
+
+Текущий успешный Preview `https://iskra-audit-preview-5qo0in2e7-iskra15.vercel.app/` отдаёт приложение с HTTP 200 и заголовками:
+- CSP с ограниченным `connect-src` только self и подключённый Supabase project;
+- `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, строгий Referrer-Policy, Permissions-Policy без camera/microphone/geolocation;
+- HSTS и `X-Robots-Tag: noindex`.
+
+Прямой GET `/admin` возвращает SPA HTML shell, не встроенную очередь жалоб или данные модерации. Это не доказывает авторизацию после входа; её критические ограничения проверяются SQL/RPC и локальными двухаккаунтными интеграционными тестами.
+
+В скачанном browser JS bundle (319,159 bytes) не найдено маркеров `SUPABASE_SERVICE_ROLE_KEY`, service-role token или PostgreSQL connection string. Source-map reference в bundle не обнаружен. Это статическая проверка конкретного артефакта, не доказательство отсутствия всех возможных секретов.
+
+### Регрессионное закрепление
+
+Добавлен `tests/sql/091-security-definer-and-rls-baselines.sql`: каталоговый тест проверяет RLS на прикладных таблицах, безопасный фиксированный `search_path` у SECURITY DEFINER, отсутствие browser EXECUTE на public SECURITY DEFINER и security-invoker semantics у browser-readable public views.
+
+GitHub Actions [CI #1005](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52114072790) для HEAD `f92e05808171477f6adf94670ecd5d79b7a12ba9`: **SUCCESS**.
+- `verify`: SUCCESS — unit tests, TypeScript, lint, dependency advisory checks, production dependency audit и build.
+- `local-database`: SUCCESS — свежая локальная Supabase, вся цепочка миграций с пустой БД, все SQL regression suites (включая 091), local two-account Auth/PostgREST integration и cleanup.
+- `staging-integration`: SKIPPED — отдельная disposable hosted staging project и credentials не настроены.
+- Новый commit — только SQL regression test; текущий успешный Preview runtime deployment предшествует этому тестовому commit. Отдельная Vercel проверка для нового SHA получила provider build-rate-limit, поэтому новый Preview deployment для этого SHA не подтверждён.
+
+### Что security review не подтверждает
+
+Не выполнены hosted two-account API probes против connected cloud project, authenticated browser/device acceptance и direct signup negative test. Не прочитаны реальные cloud-настройки GoTrue `disable_signup` и PostgREST Exposed Schemas. Authenticated browser session для Supabase Dashboard в этом запуске недоступна, поэтому ни одна cloud setting не менялась.
+
+В подключённом hosted test DB последняя применённая миграция — `20261226211929`; миграции из текущего follow-up PR в этот project не применялись. Единственная активная Edge Function по read-only inventory — `delete-account`; новый `dispatch-moderation-alerts` не развёрнут, внешний alert delivery отсутствует.
+
+**Итог:** в проверенных областях не обнаружен подтверждённый эксплуатируемый дефект. Это ограниченный non-destructive review, не полноценный penetration test и не гарантия отсутствия уязвимостей. PR остаётся Draft/unmerged; `main`, Production и hosted test DB не менялись. Публичная регистрация и публикация офлайн-матчей остаются закрытыми; выпуск остаётся **NO-GO** до закрытия hosted Auth/Data API, safeguarding, legal, alerting, SMTP, backup/restore и acceptance gates.
