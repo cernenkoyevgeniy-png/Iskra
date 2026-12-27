@@ -59,6 +59,14 @@ BEGIN
   UPDATE private.event_safety_config
   SET operator_user_id = v_moderator, operator_verified = true
   WHERE singleton = true;
+
+  INSERT INTO private.safety_staff_assignments (
+    staff_role, user_id, verification_note, appointed_by_db_role
+  ) VALUES (
+    'operator', v_moderator,
+    'SQL fixture: verified adult operator for report moderation.',
+    'postgres'
+  );
   PERFORM set_config('iskra.audit.session_reporter', v_session_reporter::text, true);
   PERFORM set_config('iskra.audit.session_moderator', v_session_moderator::text, true);
 END;
