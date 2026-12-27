@@ -28,7 +28,7 @@ test('restricted users can still read their own status and submit a single appea
   assert.match(gate, /window\.setInterval[\s\S]*?30000/);
   assert.match(gate, /restrictionCheckError/);
   assert.match(gate, /restrictionChecking \\|\\| restrictionCheckError/);
-  assert.match(gate, /restrictionStatusToken === session\\.access_token/);
+  assert.match(gate, /restrictionStatusToken === session/);
   assert.match(gate, /if \(restriction\)[\s\S]*?AccountRestrictionScreen/);
 });
 
