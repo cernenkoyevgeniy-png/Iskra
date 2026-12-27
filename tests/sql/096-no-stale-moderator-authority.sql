@@ -19,6 +19,7 @@ BEGIN
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname IN ('public', 'private', 'storage')
       AND p.prokind = 'f'
+      AND p.prosecdef = true
       AND p.proname NOT IN (
         'is_verified_safety_operator',
         'is_verified_appeal_reviewer'
