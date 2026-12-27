@@ -206,3 +206,46 @@ Tested PR HEAD: `349d63578750c604e754fb3759680b26a0b5fed4`.
 - Preview branch deployment is READY and SSO protected; PR #12 remains Draft/unmerged. No Production migration or `main` branch modification.
 
 Keep public registration and event/match publishing closed. The connected hosted Auth `disable_signup` setting, hosted Data API Exposed Schemas, adult verification/appointments, legal/guardian/privacy approvals, production region, SMTP, separate staging, external alert receiver/on-call and backup/restore remain release blockers. Local CI success is not hosted acceptance.
+
+
+## Итоговая проверка актуальной головы — 27 декабря 2026 (CI #1019)
+
+**Проверенная голова PR #12:** `d7bc659f6c81ca44786c4bd4bc67f1584c038231`.
+
+- GitHub Actions [CI #1019](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52133750101): **SUCCESS** на точной текущей голове.
+- `verify`: **SUCCESS** — unit tests, TypeScript, lint, полный inventory dependency advisories, production dependency audit и production build.
+- `local-database`: **SUCCESS** — изолированный локальный Supabase stack, полная цепочка миграций с пустой БД, каждый `tests/sql/*.sql` regression suite (включая 091 и 092), затем локальный двухаккаунтный Auth/PostgREST runner из CI workflow; сценарий выполняется в том же bash step и при ошибке завершает job с ошибкой.
+- `staging-integration`: **SKIPPED** — отдельный disposable hosted staging project и его secrets отсутствуют. Это не успешный hosted acceptance.
+- PR #12 остаётся **OPEN / DRAFT / UNMERGED**. Production, `main` и подключённая облачная БД не изменялись. PR migrations в hosted project не применялись.
+
+### Повторная read-only проверка подключённого Supabase
+
+Проект `exvtakhkwvfqhdsuajzk` доступен (`ACTIVE_HEALTHY`), PostgreSQL 17.11, регион `eu-west-1`. Последняя миграция, видимая в подключённой облачной БД, — `20261226211929`; ветка PR в неё не развёрнута.
+
+- Security Advisor продолжает показывать `auth_leaked_password_protection` как disabled. Проект на Free plan; тариф не менялся.
+- 17 таблиц с RLS и без политик остаются deny-by-default: browser-role table grants отсутствуют. Не добавлять к ним blanket policies для удаления информационного предупреждения.
+- 38 `unused_index` рекомендаций не являются доказательством ненужных индексов; удаление без query plans/workload не выполнялось.
+- Read-only SQL попытка прочитать `pgrst.db_schemas` и Auth signup-параметры через PostgreSQL вернула `NULL` для этих session settings. Это ожидаемо не доказывает облачную конфигурацию: Dashboard allow-list и GoTrue Auth settings нельзя подтвердить SQL-каталогом.
+- Внешняя доставка moderation alerts не настроена; в подключённом проекте из ранее проверенного inventory активна только `delete-account`. Новая `dispatch-moderation-alerts` не развёрнута.
+
+### Что действительно закрыто в пределах репозитория
+
+- CI подтверждает unit/type/lint/dependency/build.
+- Полная локальная migration chain и SQL-регрессии 091/092 проходят.
+- Локальная двухаккаунтная интеграция остаётся частью CI local-database step.
+- Локальный Supabase config закрывает публичную регистрацию и исключает `private` из локальных exposed schemas; тест проверяет Auth `disable_signup=true`, отказ signup endpoint и PGRST106 для private relation/RPC.
+- Документы безопасности исправлены, включая ошибочное описание moderator exemption; регрессия разделения safety roles и публикационного gate включена.
+
+### Не закрыто — нужны внешние полномочия / решения / доказательства
+
+1. Managed Supabase Auth: подтвердить `disable_signup=true` и отказ прямого signup на подключённом hosted project.
+2. Managed Supabase Data API: подтвердить отсутствие `private` в Exposed Schemas и выполнить hosted negative REST/RPC probes для anon и authenticated.
+3. Safeguarding: независимо проверить личности, возраст 18+, согласие, учётные записи, обязанности и покрытие двух взрослых; до этого никого не назначать.
+4. Legal/privacy: утвердить возрастную/guardian-модель, правовые основания, согласия, privacy/community docs, регион и сроки хранения.
+5. Email/recovery: домен владельца, DNS/SMTP, OTP и recovery E2E.
+6. Alerting/operations: relay, secret, schedule, retry/deduplication, мониторинг и staffed on-call.
+7. Operations: отдельный hosted staging, backup/restore rehearsal, browser/mobile/accessibility acceptance и account-deletion partial-failure E2E.
+8. Leaked Password Protection требует решения о поддерживаемом тарифе/настройке; никаких платежей без явного согласия.
+9. Текущий Preview deployment для точной головы `d7bc659f6c81ca44786c4bd4bc67f1584c038231` отдельно не подтверждён; имеющийся старый Preview не выдаётся за свежую проверку этой головы.
+
+**Решение:** внутренние кодовые и локальные CI-задачи, которые можно подтвердить без облачных/правовых полномочий, закрыты. Все остальные остаются release gates. Не открывать регистрацию, публикацию матчей/мероприятий и не переводить PR в Ready/Merge до независимого закрытия P0 и соответствующих P1 доказательствами.
