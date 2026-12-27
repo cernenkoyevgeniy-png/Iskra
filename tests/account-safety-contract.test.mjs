@@ -94,6 +94,8 @@ test('safety staff appointments are owner-only, distinct, auditable and safely r
   assert.match(staffMigration, /REVOKE ALL ON FUNCTION private\.iskra_admin_assign_safety_team[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/);
   assert.match(staffMigration, /REVOKE ALL ON FUNCTION private\.iskra_admin_revoke_safety_role[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/);
   assert.match(staffMigration, /CREATE OR REPLACE FUNCTION public\.get_my_safety_role/);
+  assert.match(staffMigration, /CREATE OR REPLACE FUNCTION private\.is_verified_safety_operator\(\)[\s\S]*?private\.is_current_user_active\(\)/);
+  assert.match(staffMigration, /CREATE OR REPLACE FUNCTION private\.is_verified_appeal_reviewer\(\)[\s\S]*?private\.is_current_user_active\(\)/);
 });
 
 test('operator and independent reviewer have separate server and UI capabilities', () => {
