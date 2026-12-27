@@ -221,6 +221,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
   SELECT auth.uid() IS NOT NULL
+    AND private.is_current_user_active()
     AND COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'moderator'
     AND EXISTS (
       SELECT 1
@@ -246,6 +247,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
   SELECT auth.uid() IS NOT NULL
+    AND private.is_current_user_active()
     AND COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'moderator'
     AND EXISTS (
       SELECT 1
