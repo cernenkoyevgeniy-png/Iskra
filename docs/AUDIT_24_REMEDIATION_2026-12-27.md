@@ -156,3 +156,15 @@ Supabase Security Advisor currently reports **Leaked Password Protection Disable
 7. Complete backup/restore, mobile/accessibility, rate-limit and incident-response acceptance. Supabase leaked-password protection remains unavailable on the connected Free plan; enabling it requires Pro+ and explicit cost approval.
 
 Public signup, event/match publishing and registration remain closed. Public launch remains **NO-GO** until these independent gates have evidence and release approval.
+
+## Дополнительное закрытие двух найденных edge cases — 27 декабря 2026
+
+### Полный deny-by-default контроль для PostgreSQL 17
+
+Тест `tests/sql/090-no-policy-tables-have-no-browser-grants.sql` расширен привилегией `MAINTAIN`, доступной в PostgreSQL 17. Повторный read-only запрос к 17 RLS-enabled таблицам без политик в подключённом тестовом проекте подтвердил `anon_maintain=false` и `authenticated_maintain=false` для всех строк. Новая версия теста теперь охватывает SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER/MAINTAIN. Это каталожная проверка тестовой БД, не изменение grants.
+
+### Устаревший moderator metadata claim не должен обходить санкции
+
+В исходной реализации `apply_account_enforcement` исключала из санкций любую учётную запись с `raw_app_meta_data.role = moderator`, даже если старое назначение давно отозвано. Это создавало риск бессрочного исключения для устаревших moderator-аккаунтов. Проверка изменена на фактическое состояние: текущая подтверждённая запись Safety Operator в `private.event_safety_config` либо включённый independent reviewer в закрытом allow-list. Добавлен поведенческий сценарий в SQL test 088: обычный тестовый пользователь с устаревшей moderator-меткой, но без активного staff appointment, должен быть ограничен действующим оператором. Действующие назначения по-прежнему защищены от санкций.
+
+Этот edge-case фикс уже внесён в рабочую ветку; считать его проверенным можно только после успешного CI на новом commit SHA.
