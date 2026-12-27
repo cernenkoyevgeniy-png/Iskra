@@ -84,27 +84,27 @@ BEGIN
   SELECT (public.create_group('SQL safety triage fixture', '', true)).id INTO v_group;
   EXECUTE 'RESET ROLE';
 
-  PERFORM set_config('iskra.088.operator', v_operator::text, true);
-  PERFORM set_config('iskra.088.target', v_target::text, true);
-  PERFORM set_config('iskra.088.recipient', v_recipient::text, true);
-  PERFORM set_config('iskra.088.reviewer', v_reviewer::text, true);
-  PERFORM set_config('iskra.088.group', v_group::text, true);
-  PERFORM set_config('iskra.088.operator_session', v_operator_session::text, true);
-  PERFORM set_config('iskra.088.target_session', v_target_session::text, true);
-  PERFORM set_config('iskra.088.reviewer_session', v_reviewer_session::text, true);
+  PERFORM set_config('iskra.audit_088.operator', v_operator::text, true);
+  PERFORM set_config('iskra.audit_088.target', v_target::text, true);
+  PERFORM set_config('iskra.audit_088.recipient', v_recipient::text, true);
+  PERFORM set_config('iskra.audit_088.reviewer', v_reviewer::text, true);
+  PERFORM set_config('iskra.audit_088.group', v_group::text, true);
+  PERFORM set_config('iskra.audit_088.operator_session', v_operator_session::text, true);
+  PERFORM set_config('iskra.audit_088.target_session', v_target_session::text, true);
+  PERFORM set_config('iskra.audit_088.reviewer_session', v_reviewer_session::text, true);
 END;
 $fixtures$;
 
 DO $test$
 DECLARE
-  v_operator uuid := current_setting('iskra.088.operator')::uuid;
-  v_target uuid := current_setting('iskra.088.target')::uuid;
-  v_recipient uuid := current_setting('iskra.088.recipient')::uuid;
-  v_reviewer uuid := current_setting('iskra.088.reviewer')::uuid;
-  v_group uuid := current_setting('iskra.088.group')::uuid;
-  v_operator_session uuid := current_setting('iskra.088.operator_session')::uuid;
-  v_target_session uuid := current_setting('iskra.088.target_session')::uuid;
-  v_reviewer_session uuid := current_setting('iskra.088.reviewer_session')::uuid;
+  v_operator uuid := current_setting('iskra.audit_088.operator')::uuid;
+  v_target uuid := current_setting('iskra.audit_088.target')::uuid;
+  v_recipient uuid := current_setting('iskra.audit_088.recipient')::uuid;
+  v_reviewer uuid := current_setting('iskra.audit_088.reviewer')::uuid;
+  v_group uuid := current_setting('iskra.audit_088.group')::uuid;
+  v_operator_session uuid := current_setting('iskra.audit_088.operator_session')::uuid;
+  v_target_session uuid := current_setting('iskra.audit_088.target_session')::uuid;
+  v_reviewer_session uuid := current_setting('iskra.audit_088.reviewer_session')::uuid;
   v_enforcement_id uuid;
   v_appeal_id uuid;
   v_dm_id uuid;
@@ -127,7 +127,7 @@ BEGIN
     v_target, 'suspension', 24, 'safety',
     'Ограничение после проверки обращения.'
   );
-  PERFORM set_config('iskra.088.enforcement', v_enforcement_id::text, true);
+  PERFORM set_config('iskra.audit_088.enforcement', v_enforcement_id::text, true);
   EXECUTE 'RESET ROLE';
 
   -- The restricted account can inspect its own case and appeal, but its
@@ -150,7 +150,7 @@ BEGIN
     v_enforcement_id,
     'Прошу пересмотреть ограничение: исходное сообщение было понято вне контекста.'
   );
-  PERFORM set_config('iskra.088.appeal', v_appeal_id::text, true);
+  PERFORM set_config('iskra.audit_088.appeal', v_appeal_id::text, true);
 
   BEGIN
     PERFORM public.create_account_enforcement_appeal(
