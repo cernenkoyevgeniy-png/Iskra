@@ -90,6 +90,7 @@ test('safety staff appointments are owner-only, distinct, auditable and safely r
   assert.match(staffMigration, /p_operator_user_id = p_reviewer_user_id/);
   assert.match(staffMigration, /previous_app_role/);
   assert.match(staffMigration, /revocation_note/);
+  assert.match(staffMigration, /DELETE FROM auth\.sessions s[\s\S]*?WHERE s\.user_id = v_assignment\.user_id/);
   assert.match(staffMigration, /publishing_enabled = false/);
   assert.match(staffMigration, /REVOKE ALL ON FUNCTION private\.iskra_admin_assign_safety_team[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/);
   assert.match(staffMigration, /REVOKE ALL ON FUNCTION private\.iskra_admin_revoke_safety_role[\s\S]*?FROM PUBLIC, anon, authenticated, service_role/);
@@ -106,6 +107,9 @@ test('operator and independent reviewer have separate server and UI capabilities
   assert.match(safetyPanel, /staffRole === 'appeal_reviewer'/);
   assert.match(moderationPage, /staffRole !== 'operator'/);
   assert.match(moderationPage, /staffRole === 'appeal_reviewer'/);
+  assert.match(moderationPage, /window\.setInterval[\s\S]*?15000/);
+  assert.match(safetyPanel, /window\.setInterval[\s\S]*?15000/);
+  assert.match(gate, /AppShell key=\{user\?\.id/);
   assert.match(gate, /safetyRole !== 'operator'/);
 });
 
