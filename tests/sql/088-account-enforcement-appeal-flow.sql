@@ -74,10 +74,15 @@ BEGIN
   INSERT INTO private.account_safety_reviewers (user_id, enabled, appointed_by)
   VALUES (v_operator, true, v_operator), (v_reviewer, true, v_operator);
 
-  INSERT INTO public.groups (id, name, created_by)
-  VALUES (v_group, 'SQL safety triage fixture', v_operator);
-  INSERT INTO public.group_members (group_id, user_id, is_admin)
-  VALUES (v_group, v_target, true);
+  -- Create the group as its authenticated owner so the database's
+  -- group-create and membership rate-limit triggers validate the real actor.
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', v_operator, 'role', 'authenticated', 'session_id', v_operator_session,
+    'app_metadata', jsonb_build_object('role', 'moderator')
+  )::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  SELECT (public.create_group('SQL safety triage fixture', '', true)).id INTO v_group;
+  EXECUTE 'RESET ROLE';
 
   PERFORM set_config('iskra.088.operator', v_operator::text, true);
   PERFORM set_config('iskra.088.target', v_target::text, true);
@@ -208,6 +213,9 @@ BEGIN
   IF NOT v_still_restricted THEN
     RAISE EXCEPTION 'Accepted appeal did not restore ordinary account access';
   END IF;
+
+  -- Join the public fixture group through the authenticated membership RPC.
+  PERFORM public.join_group(v_group);
 
   -- Exercise the real INSERT triggers (not just the classifier function).
   INSERT INTO public.direct_messages (sender_id, recipient_id, body)
