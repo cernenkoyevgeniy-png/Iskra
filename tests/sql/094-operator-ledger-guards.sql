@@ -43,7 +43,7 @@ BEGIN
   v_error:=NULL;
   BEGIN SELECT count(*) INTO v_count FROM public.list_pending_match_comment_images();
   EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
-  IF v_error IS DISTINCT FROM 'Доступ только для модераторов' THEN
+  IF v_error IS DISTINCT FROM 'Доступ только для активных модераторов' THEN
     RAISE EXCEPTION 'Pending image queue returned the wrong authorization result: %', COALESCE(v_error,'no error');
   END IF;
 
@@ -115,6 +115,20 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
   IF v_error IS DISTINCT FROM 'Решение может принять только назначенный взрослый оператор' THEN
     RAISE EXCEPTION 'Message report review returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
+
+  v_error:=NULL;
+  BEGIN SELECT count(*) INTO v_count FROM public.list_rejected_match_image_cleanup();
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Очередь очистки доступна только назначенному взрослому оператору' THEN
+    RAISE EXCEPTION 'Rejected-image cleanup queue returned the wrong authorization result: %', COALESCE(v_error,'no error');
+  END IF;
+
+  v_error:=NULL;
+  BEGIN PERFORM public.mark_rejected_match_image_cleaned('synthetic/stale/rejected-image.jpg');
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
+  IF v_error IS DISTINCT FROM 'Отметить очистку может только назначенный взрослый оператор' THEN
+    RAISE EXCEPTION 'Rejected-image cleanup acknowledgement returned the wrong authorization result: %', COALESCE(v_error,'no error');
   END IF;
 
   EXECUTE 'RESET ROLE';
