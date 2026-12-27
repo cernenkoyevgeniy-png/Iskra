@@ -110,6 +110,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
           "content-type": "application/json",
           "x-iskra-signature": signature,
           "x-iskra-event": "chat-safety-alert",
+          // The database outbox retries interrupted deliveries; the receiver
+          // must deduplicate by this stable event identifier.
+          "idempotency-key": alert.alert_id,
         },
         body,
       });
