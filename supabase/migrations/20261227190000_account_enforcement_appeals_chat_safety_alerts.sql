@@ -452,10 +452,14 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_target_user_id AND u.deleted_at IS NULL) THEN
     RAISE EXCEPTION 'Аккаунт не найден';
   END IF;
+  -- Exempt only currently appointed safety staff. A stale legacy
+  -- app_metadata.role='moderator' claim is not an active appointment and must
+  -- not permanently exempt an ordinary account from server-enforced sanctions.
   IF EXISTS (
-    SELECT 1 FROM auth.users u
-    WHERE u.id = p_target_user_id
-      AND COALESCE(u.raw_app_meta_data ->> 'role', '') = 'moderator'
+    SELECT 1 FROM private.event_safety_config c
+    WHERE c.singleton = true
+      AND c.operator_user_id = p_target_user_id
+      AND c.operator_verified = true
   ) OR EXISTS (
     SELECT 1 FROM private.account_safety_reviewers r
     WHERE r.user_id = p_target_user_id AND r.enabled = true
