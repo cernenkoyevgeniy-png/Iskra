@@ -38,23 +38,49 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       },
     });
 
-  if (remoteIntegrationEnabled) {
-    const authSettingsResponse = await fetch(new URL('/auth/v1/settings', url), {
-      headers: { apikey: anonKey, Accept: 'application/json' },
-      signal: AbortSignal.timeout(15000),
-    });
-    assert.equal(
-      authSettingsResponse.status,
-      200,
-      'Hosted Supabase Auth settings must be readable before staging acceptance',
-    );
-    const authSettings = await authSettingsResponse.json().catch(() => null);
-    assert.equal(
-      authSettings?.disable_signup,
-      true,
-      'Hosted staging must disable public signup at the Auth service; a closed frontend button is not sufficient',
-    );
-  }
+  const authSettingsResponse = await fetch(new URL('/auth/v1/settings', url), {
+    headers: { apikey: anonKey, Accept: 'application/json' },
+    signal: AbortSignal.timeout(15000),
+  });
+  assert.equal(
+    authSettingsResponse.status,
+    200,
+    'Supabase Auth settings must be readable before security acceptance',
+  );
+  const authSettings = await authSettingsResponse.json().catch(() => null);
+  assert.equal(
+    authSettings?.disable_signup,
+    true,
+    remoteIntegrationEnabled
+      ? 'Hosted staging must disable public signup at the Auth service; a closed frontend button is not sufficient'
+      : 'Local CI must disable public signup at the Auth service; a closed frontend button is not sufficient',
+  );
+
+  // Verify the actual public Auth endpoint rejects registration, not just
+  // that the settings payload advertises the disabled state.
+  const signupProbe = await fetch(new URL('/auth/v1/signup', url), {
+    method: 'POST',
+    headers: {
+      apikey: anonKey,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      email: `iskra-signup-disabled-${randomUUID()}@example.invalid`,
+      password: `CI-disabled-signup-${randomUUID()}-Aa9!`,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const signupProbePayload = await signupProbe.json().catch(() => null);
+  assert.ok(
+    signupProbe.status >= 400 && signupProbe.status < 500,
+    `Public Auth signup must be rejected with a client error (received HTTP ${signupProbe.status})`,
+  );
+  assert.equal(
+    signupProbePayload?.access_token ?? null,
+    null,
+    'Disabled public signup must never issue an access token',
+  );
 
   const accountA = makeClient();
   const accountB = makeClient();
