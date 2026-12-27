@@ -836,6 +836,9 @@ AS $function$
   WHERE signals.matched;
 $function$;
 
+-- The classifier is an internal trigger helper, not a client-callable RPC.
+REVOKE ALL ON FUNCTION private.iskra_classify_chat_content(text) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION private.iskra_rpc_triage_new_chat_message()
 RETURNS trigger
 LANGUAGE plpgsql
