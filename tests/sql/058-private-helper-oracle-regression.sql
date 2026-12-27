@@ -45,6 +45,8 @@ BEGIN
     (v_session_actor, v_actor, now(), now()),
     (v_session_other, v_other, now(), now());
 
+  PERFORM set_config('iskra.helper.user_actor', v_actor::text, true);
+  PERFORM set_config('iskra.helper.user_other', v_other::text, true);
   PERFORM set_config('iskra.helper.session_actor', v_session_actor::text, true);
   PERFORM set_config('iskra.helper.session_other', v_session_other::text, true);
 END;
@@ -52,15 +54,13 @@ $fixtures$;
 
 DO $$
 DECLARE
-  v_actor uuid;
-  v_other uuid;
+  v_actor uuid := current_setting('iskra.helper.user_actor')::uuid;
+  v_other uuid := current_setting('iskra.helper.user_other')::uuid;
   v_session_actor uuid := current_setting('iskra.helper.session_actor')::uuid;
   v_session_other uuid := current_setting('iskra.helper.session_other')::uuid;
   v_policy text;
   v_definition text;
 BEGIN
-  SELECT id INTO v_actor FROM auth.users ORDER BY id LIMIT 1;
-  SELECT id INTO v_other FROM auth.users WHERE id <> v_actor ORDER BY id LIMIT 1;
   IF v_actor IS NULL OR v_other IS NULL THEN
     RAISE EXCEPTION 'two disposable auth users are required';
   END IF;
@@ -138,35 +138,16 @@ $$;
 
 DO $$
 DECLARE
-  v_actor uuid;
-  v_recipient uuid;
+  v_actor uuid := current_setting('iskra.helper.user_actor')::uuid;
+  v_recipient uuid := current_setting('iskra.helper.user_other')::uuid;
+  v_session_actor uuid := current_setting('iskra.helper.session_actor')::uuid;
+  v_session_other uuid := current_setting('iskra.helper.session_other')::uuid;
   v_user_a uuid;
   v_user_b uuid;
 BEGIN
-  SELECT a.id, b.id
-  INTO v_actor, v_recipient
-  FROM auth.users a
-  JOIN auth.users b ON a.id <> b.id
-  WHERE NOT EXISTS (
-    SELECT 1 FROM public.blocks x
-    WHERE (x.blocker_id=a.id AND x.blocked_id=b.id)
-       OR (x.blocker_id=b.id AND x.blocked_id=a.id)
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM public.matches m
-    WHERE (m.user_a=a.id AND m.user_b=b.id)
-       OR (m.user_a=b.id AND m.user_b=a.id)
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM public.direct_messages d
-    WHERE (d.sender_id=a.id AND d.recipient_id=b.id)
-       OR (d.sender_id=b.id AND d.recipient_id=a.id)
-  )
-  ORDER BY a.id,b.id
-  LIMIT 1;
-
-  IF v_actor IS NULL OR v_recipient IS NULL THEN
-    RAISE EXCEPTION 'No clean test user pair available';
+  IF v_actor IS NULL OR v_recipient IS NULL
+     OR v_session_actor IS NULL OR v_session_other IS NULL THEN
+    RAISE EXCEPTION 'The exact disposable user/session pair is required';
   END IF;
 
   v_user_a := LEAST(v_actor,v_recipient);
