@@ -184,6 +184,11 @@ BEGIN
     RAISE EXCEPTION 'Chat-safety review must reject closed-flag repeats and NULL status input';
   END IF;
 
+  IF has_function_privilege('anon', 'private.iskra_classify_chat_content(text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.iskra_classify_chat_content(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Internal chat classifier must not be directly executable by client roles';
+  END IF;
+
   IF EXISTS (
     SELECT 1
     FROM information_schema.columns
