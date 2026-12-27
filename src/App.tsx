@@ -48,6 +48,11 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       if (inFlight) return;
       inFlight = true;
       try {
+        const { data: safetyRole, error: roleError } = await supabase.rpc('get_my_safety_role');
+        if (roleError || safetyRole !== 'operator') {
+          if (active) setNewReportCount(0);
+          return;
+        }
         const { data, error } = await supabase.rpc('count_new_reports');
         if (active && !error) {
           const count = Number(data);
