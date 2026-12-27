@@ -13,7 +13,7 @@ DECLARE
     'private.iskra_rpc_join_event(uuid)',
     'private.iskra_rpc_review_event(uuid,text,text,boolean,boolean)',
     'private.iskra_rpc_list_matches(text,text,integer)',
-    'private.iskra_rpc_list_match_comments(uuid,integer)',
+    'private.iskra_rpc_list_match_comments(uuid,integer,timestamptz,uuid)',
     'private.iskra_rpc_add_match_comment(uuid,text)',
     'private.iskra_rpc_list_match_interest_votes(uuid[])',
     'private.iskra_rpc_set_match_interest_vote(uuid,smallint)',
