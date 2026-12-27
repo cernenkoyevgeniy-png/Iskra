@@ -129,3 +129,7 @@ URL проверяется по точному hostname, HTTPS, отсутств
 - Назначить совершеннолетнего оператора и подготовить модерацию, эскалацию и процесс работы с жалобами.
 
 **Не включай публичную регистрацию, публикацию матчей или комментарии до завершения внешней правовой и safeguarding-проверки.**
+
+## Hosted Auth signup gate
+
+The hosted two-account integration (`ISKRA_RUN_INTEGRATION_TESTS=true`) first reads `GET /auth/v1/settings` using the project's publishable/anon key and requires `disable_signup === true`. Local two-account CI deliberately skips this remote-only assertion because its disposable accounts are created through the local Auth Admin API. A hosted staging run therefore cannot pass while public signup is enabled. This check is evidence for the declared staging project only; verify the connected test project's Auth setting separately in its Dashboard / Auth settings endpoint.
