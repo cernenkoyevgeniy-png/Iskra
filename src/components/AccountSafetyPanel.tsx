@@ -100,7 +100,10 @@ export default function AccountSafetyPanel() {
 
   useEffect(() => {
     let active = true;
-    void (async () => {
+    let inFlight = false;
+    const refreshStaffRole = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
       try {
         const { data, error: roleError } = await supabase.rpc('get_my_safety_role');
         if (roleError) throw roleError;
@@ -112,16 +115,39 @@ export default function AccountSafetyPanel() {
         setStaffRole('none');
         setError(errorText(cause, 'Не удалось проверить полномочия сотрудника безопасности.'));
       } finally {
+        inFlight = false;
         if (active) setStaffRoleLoading(false);
       }
-    })();
-    return () => { active = false; };
+    };
+
+    void refreshStaffRole();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refreshStaffRole();
+    }, 15000);
+    window.addEventListener('focus', refreshStaffRole);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshStaffRole);
+    };
   }, []);
 
   useEffect(() => {
     if (staffRole === 'appeal_reviewer') setTab('appeals');
     else if (staffRole === 'operator' && tab === 'appeals') setTab('accounts');
   }, [staffRole, tab]);
+
+  useEffect(() => {
+    if (staffRole === 'operator') {
+      setAppeals([]);
+      return;
+    }
+    setAccounts([]);
+    setSelected(null);
+    setFlags([]);
+    setErrors([]);
+    setAlertSummary(null);
+  }, [staffRole]);
 
   const loadAppeals = useCallback(async () => {
     const { data, error: rpcError } = await supabase.rpc('list_account_enforcement_appeals');
