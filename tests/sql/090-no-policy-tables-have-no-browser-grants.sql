@@ -17,7 +17,7 @@ DECLARE
   v_roles text[] := ARRAY['anon', 'authenticated'];
   v_privileges text[] := ARRAY[
     'SELECT', 'INSERT', 'UPDATE', 'DELETE',
-    'TRUNCATE', 'REFERENCES', 'TRIGGER'
+    'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN'
   ];
 BEGIN
   FOR v_table IN
