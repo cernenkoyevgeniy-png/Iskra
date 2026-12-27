@@ -169,7 +169,10 @@ COMMENT ON TABLE private.client_error_events IS
 -- Account enforcement is checked by every existing active-account guard.
 -- Existing issued JWTs cannot be retroactively revoked, so every request that
 -- relies on RLS or a guarded RPC is denied while an enforcement is active.
-CREATE OR REPLACE FUNCTION private.is_current_user_active()
+-- Validate the signed-in identity/session independently from account
+-- enforcement. This is reserved for the narrow restriction-status and appeal
+-- paths, which must remain available while ordinary account access is blocked.
+CREATE OR REPLACE FUNCTION private.is_current_auth_session_valid()
 RETURNS boolean
 LANGUAGE plpgsql
 STABLE
@@ -195,16 +198,8 @@ BEGIN
     RETURN false;
   END IF;
 
-  IF EXISTS (
-    SELECT 1
-    FROM private.account_enforcements e
-    WHERE e.target_user_id = v_user_id
-      AND e.revoked_at IS NULL
-      AND (e.ends_at IS NULL OR e.ends_at > now())
-  ) THEN
-    RETURN false;
-  END IF;
-
+  -- Older signed tokens may not contain session_id. Preserve the existing
+  -- compatibility behavior while validating every token that does carry it.
   IF v_session_claim IS NULL THEN
     RETURN true;
   END IF;
@@ -221,6 +216,32 @@ BEGIN
     WHERE s.id = v_session_id
       AND s.user_id = v_user_id
       AND (s.not_after IS NULL OR s.not_after > now())
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.is_current_auth_session_valid() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION private.is_current_user_active()
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_user_id uuid := auth.uid();
+BEGIN
+  IF v_user_id IS NULL OR NOT private.is_current_auth_session_valid() THEN
+    RETURN false;
+  END IF;
+
+  RETURN NOT EXISTS (
+    SELECT 1
+    FROM private.account_enforcements e
+    WHERE e.target_user_id = v_user_id
+      AND e.revoked_at IS NULL
+      AND (e.ends_at IS NULL OR e.ends_at > now())
   );
 END;
 $function$;
@@ -449,8 +470,8 @@ DECLARE
   v_enforcement record;
   v_appeal record;
 BEGIN
-  IF me IS NULL THEN
-    RAISE EXCEPTION 'Не авторизован';
+  IF me IS NULL OR NOT private.is_current_auth_session_valid() THEN
+    RAISE EXCEPTION 'Сессия недействительна или пользователь не авторизован';
   END IF;
 
   SELECT e.id, e.enforcement_type, e.public_message, e.ends_at, e.created_at
@@ -507,8 +528,8 @@ DECLARE
   v_statement text := btrim(COALESCE(p_statement, ''));
   v_appeal_id uuid;
 BEGIN
-  IF me IS NULL THEN
-    RAISE EXCEPTION 'Не авторизован';
+  IF me IS NULL OR NOT private.is_current_auth_session_valid() THEN
+    RAISE EXCEPTION 'Сессия недействительна или пользователь не авторизован';
   END IF;
   IF char_length(v_statement) NOT BETWEEN 30 AND 2000 THEN
     RAISE EXCEPTION 'Объяснение должно содержать от 30 до 2000 символов';
@@ -568,8 +589,8 @@ AS $function$
 DECLARE
   me uuid := auth.uid();
 BEGIN
-  IF me IS NULL THEN
-    RAISE EXCEPTION 'Не авторизован';
+  IF me IS NULL OR NOT private.is_current_auth_session_valid() THEN
+    RAISE EXCEPTION 'Сессия недействительна или пользователь не авторизован';
   END IF;
 
   RETURN QUERY
@@ -921,8 +942,8 @@ DECLARE
   );
   v_count integer;
 BEGIN
-  IF me IS NULL THEN
-    RAISE EXCEPTION 'Не авторизован';
+  IF me IS NULL OR NOT private.is_current_auth_session_valid() THEN
+    RAISE EXCEPTION 'Сессия недействительна или пользователь не авторизован';
   END IF;
   IF v_category NOT IN ('render', 'runtime', 'promise') THEN
     RAISE EXCEPTION 'Недопустимая категория события';
