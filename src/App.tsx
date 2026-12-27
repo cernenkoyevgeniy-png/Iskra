@@ -184,6 +184,7 @@ function Gate() {
   const [restriction, setRestriction] = useState<AccountRestriction | null>(null);
   const [restrictionChecking, setRestrictionChecking] = useState(false);
   const [restrictionCheckError, setRestrictionCheckError] = useState(false);
+  const [restrictionStatusToken, setRestrictionStatusToken] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -195,6 +196,7 @@ function Gate() {
       setRestriction(null);
       setRestrictionChecking(false);
       setRestrictionCheckError(false);
+      setRestrictionStatusToken(null);
       return () => { active = false; };
     }
 
@@ -210,11 +212,15 @@ function Gate() {
         if (active) {
           setRestriction(value);
           setRestrictionCheckError(false);
+          setRestrictionStatusToken(session.access_token);
         }
       } catch {
         // Fail closed in the UI when restriction state cannot be verified.
         // RLS and guarded RPCs independently enforce the server-side decision.
-        if (active) setRestrictionCheckError(true);
+        if (active) {
+          setRestrictionCheckError(true);
+          setRestrictionStatusToken(null);
+        }
       } finally {
         checkInFlight = false;
         if (active && firstCheck) setRestrictionChecking(false);
@@ -242,9 +248,11 @@ function Gate() {
       const currentRestriction = await getMyAccountEnforcementStatus();
       setRestriction(currentRestriction);
       setRestrictionCheckError(false);
+      setRestrictionStatusToken(session.access_token);
       if (!currentRestriction) await refreshProfile();
     } catch (error) {
       setRestrictionCheckError(true);
+      setRestrictionStatusToken(null);
       throw error;
     } finally {
       setRestrictionChecking(false);
@@ -275,7 +283,11 @@ function Gate() {
 
   // Never render ordinary app sections until the restriction status has been
   // confirmed. A failed status RPC is an unknown state, not "unrestricted".
-  if (restrictionChecking || restrictionCheckError) {
+  const restrictionStatusVerified = Boolean(
+    session.access_token && restrictionStatusToken === session.access_token
+  );
+
+  if (restrictionChecking || restrictionCheckError || !restrictionStatusVerified) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-ink-950 px-5 text-white">
         <section className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center">
