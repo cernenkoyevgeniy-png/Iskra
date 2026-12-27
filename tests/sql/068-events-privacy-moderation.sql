@@ -36,6 +36,13 @@ BEGIN
     now()
   );
 
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES (
+    '00000000-0000-4000-8000-000000000209'::uuid,
+    '00000000-0000-4000-8000-000000000099'::uuid,
+    now(), now()
+  );
+
   IF v_public_list IS NULL OR v_private_list IS NULL
      OR v_public_create IS NULL OR v_private_create IS NULL
      OR v_public_review IS NULL OR v_private_review IS NULL THEN
@@ -125,6 +132,7 @@ BEGIN
     json_build_object(
       'sub', '00000000-0000-4000-8000-000000000099',
       'role', 'authenticated',
+      'session_id', '00000000-0000-4000-8000-000000000209',
       'app_metadata', json_build_object('role', 'user')
     )::text,
     true
