@@ -41,6 +41,42 @@ BEGIN
   END IF;
 
   v_error:=NULL;
+  BEGIN
+    SELECT count(*) INTO v_count
+    FROM public.list_reports('__iskra_pentest_no_matching_status__');
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+  IF v_error IS DISTINCT FROM 'Доступ только для назначенного взрослого оператора' THEN
+    RAISE EXCEPTION 'Legacy user-report queue accepted stale moderator metadata: %',
+      COALESCE(v_error,'no error');
+  END IF;
+
+  v_error:=NULL;
+  BEGIN
+    PERFORM public.update_report_status(
+      gen_random_uuid(), 'resolved', 'Synthetic stale-role denial check.'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+  IF v_error IS DISTINCT FROM 'Доступ только для назначенного взрослого оператора' THEN
+    RAISE EXCEPTION 'Legacy user-report decision accepted stale moderator metadata: %',
+      COALESCE(v_error,'no error');
+  END IF;
+
+  v_error:=NULL;
+  BEGIN
+    PERFORM public.count_new_reports();
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+  IF v_error IS DISTINCT FROM 'Доступ только для назначенного взрослого оператора' THEN
+    RAISE EXCEPTION 'Legacy report count accepted stale moderator metadata: %',
+      COALESCE(v_error,'no error');
+  END IF;
+
+  v_error:=NULL;
   BEGIN SELECT count(*) INTO v_count FROM public.list_pending_match_comment_images();
   EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT; END;
   IF v_error IS DISTINCT FROM 'Доступ только для активных модераторов' THEN
@@ -146,6 +182,42 @@ BEGIN
   EXECUTE 'SET LOCAL ROLE authenticated';
   IF NOT private.is_verified_safety_operator() THEN
     RAISE EXCEPTION 'A current owner-controlled staff appointment was not accepted';
+  END IF;
+
+  v_error:=NULL;
+  BEGIN
+    SELECT count(*) INTO v_count
+    FROM public.list_reports('__iskra_pentest_no_matching_status__');
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+  IF v_error IS NOT NULL OR v_count <> 0 THEN
+    RAISE EXCEPTION 'Appointed operator could not safely query an empty user-report filter: % / %',
+      COALESCE(v_error,'no error'), v_count;
+  END IF;
+
+  v_error:=NULL;
+  BEGIN
+    PERFORM public.update_report_status(
+      gen_random_uuid(), 'resolved', 'Synthetic active-operator positive control.'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+  IF v_error IS DISTINCT FROM 'Жалоба не найдена' THEN
+    RAISE EXCEPTION 'Active operator did not reach the nonexistent-report guard: %',
+      COALESCE(v_error,'no error');
+  END IF;
+
+  v_error:=NULL;
+  BEGIN
+    SELECT public.count_new_reports() INTO v_count;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+  IF v_error IS NOT NULL OR v_count < 0 THEN
+    RAISE EXCEPTION 'Active operator report counter failed its positive control: %',
+      COALESCE(v_error,'no error');
   END IF;
   EXECUTE 'RESET ROLE';
 END;

@@ -285,3 +285,8 @@ GitHub Actions [CI #1005](https://github.com/cernenkoyevgeniy-png/Iskra/actions/
 9. Текущий Preview deployment для точной головы `d7bc659f6c81ca44786c4bd4bc67f1584c038231` отдельно не подтверждён; имеющийся старый Preview не выдаётся за свежую проверку этой головы.
 
 **Решение:** внутренние кодовые и локальные CI-задачи, которые можно подтвердить без облачных/правовых полномочий, закрыты. Все остальные остаются release gates. Не открывать регистрацию, публикацию матчей/мероприятий и не переводить PR в Ready/Merge до независимого закрытия P0 и соответствующих P1 доказательствами.
+
+
+## Confirmed hosted authorization finding — 27 December 2026 pentest
+
+The authorized synthetic transaction probe found three legacy user-report RPCs in the connected hosted test project that trust stale moderator metadata instead of the active owner-controlled safety assignment: `list_reports`, `update_report_status`, and `count_new_reports`. The probe read no report rows and rolled back its synthetic account/session. Remediation is now added to the working branch in migration `20261227242000_harden_legacy_user_report_rpcs.sql`; test 094 covers both stale-role denial and active-operator positive controls. Hosted migration not applied. See [pentest report](PENTEST_2026-12-27.md).

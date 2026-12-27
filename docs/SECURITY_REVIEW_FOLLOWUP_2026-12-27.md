@@ -162,3 +162,10 @@ No production DB, connected hosted DB, hosted Auth settings, managed Data API se
 9. Текущий Preview deployment для точной головы `d7bc659f6c81ca44786c4bd4bc67f1584c038231` отдельно не подтверждён; имеющийся старый Preview не выдаётся за свежую проверку этой головы.
 
 **Решение:** внутренние кодовые и локальные CI-задачи, которые можно подтвердить без облачных/правовых полномочий, закрыты. Все остальные остаются release gates. Не открывать регистрацию, публикацию матчей/мероприятий и не переводить PR в Ready/Merge до независимого закрытия P0 и соответствующих P1 доказательствами.
+
+
+## Confirmed hosted test-project finding — authorized pentest, 27 December 2026
+
+A synthetic account/transaction probe confirmed that the connected hosted test project's legacy `public.list_reports` and `public.update_report_status` RPCs still trust an active session plus `app_metadata.role = moderator`, without requiring the current owner-controlled safety-staff appointment. The probe used an impossible report filter and a random nonexistent report UUID, returned no report content, made no persistent changes, and rolled back the synthetic Auth user/session. `public.count_new_reports` had the same stale-role authorization condition in its catalog definition.
+
+The exact finding, scope, evidence and remediation are documented in [`docs/PENTEST_2026-12-27.md`](PENTEST_2026-12-27.md). The earlier owner-ledger migration set did not yet replace these three legacy user-report RPC implementations; this is corrected by migration `20261227242000_harden_legacy_user_report_rpcs.sql` plus expanded test 094 in the working branch. Do not treat the hosted project as fixed: its migration head is still `20261226211929`, and the remediation has not been applied there. Public release remains **NO-GO**.
