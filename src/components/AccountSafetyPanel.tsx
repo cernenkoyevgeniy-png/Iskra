@@ -100,19 +100,21 @@ export default function AccountSafetyPanel() {
 
   useEffect(() => {
     let active = true;
-    void supabase.rpc('get_my_safety_role')
-      .then(({ data, error: roleError }) => {
-        if (!active) return;
+    void (async () => {
+      try {
+        const { data, error: roleError } = await supabase.rpc('get_my_safety_role');
         if (roleError) throw roleError;
+        if (!active) return;
         const role = data as StaffRole;
         setStaffRole(role === 'operator' || role === 'appeal_reviewer' || role === 'conflict' ? role : 'none');
-      })
-      .catch((cause) => {
+      } catch (cause: unknown) {
         if (!active) return;
         setStaffRole('none');
         setError(errorText(cause, 'Не удалось проверить полномочия сотрудника безопасности.'));
-      })
-      .finally(() => { if (active) setStaffRoleLoading(false); });
+      } finally {
+        if (active) setStaffRoleLoading(false);
+      }
+    })();
     return () => { active = false; };
   }, []);
 
