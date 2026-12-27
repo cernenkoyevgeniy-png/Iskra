@@ -98,6 +98,14 @@ The local CI result does not establish hosted staging or production acceptance. 
 - Исправление test fixture 089: синтетические аккаунты теперь включают те же версии Правил сообщества и согласий, которые требует signup trigger. Проверки согласий не отключались и не ослаблялись.
 - `staging-integration`: **SKIPPED** — отдельный staging project и disposable credentials не настроены; это не hosted acceptance.
 - Vercel Preview на том же commit: **READY**, [открыть Preview](https://iskra-audit-preview-9cc6b11em-iskra15.vercel.app/).
-- PR #12 остаётся **DRAFT / UNMERGED**. `main`, Production и подключённая тестовая Supabase-БД не изменялись; миграция не применялась к удалённой БД.
+- PR #12 остаётся **DRAFT / UNMERGED**. Код `main`, production deployment artifact и подключённая тестовая Supabase-БД не изменялись; миграция не применялась к удалённой БД. Отдельно включена Vercel SSO-защита для всех deployment targets (`ssoProtection.deploymentType=all`), чтобы ограничить доступ к устаревшему production deployment и Preview участниками команды.
 
 **Решение о запуске остаётся NO-GO.** CI подтверждает код и локальные тесты, но не закрывает возрастную/guardian-модель, офлайн-проверку и назначение взрослых, юридическое утверждение документов, регион Production, SMTP и реальную доставку писем, Exposed Schemas + negative REST tests, hosted browser acceptance, внешние alert webhook/on-call, backup/restore и Production rollout approval. Публичная регистрация и публикация матчей должны оставаться закрытыми.
+
+
+## Временное ограничение доступа — 27 декабря 2026
+
+- Vercel project `iskra-audit-preview` имел `ssoProtection.enabled=true`, но режим `all_except_custom_domains`; его домен `iskra-audit-preview.vercel.app` исключался из общей SSO-защиты.
+- Режим изменён на `all`. Повторное чтение настроек подтвердило `ssoProtection.enabled=true` и `deploymentType=all`; проектный домен, deployment URLs, Production и Preview требуют входа Vercel и членства в команде.
+- Старый production target остаётся на SHA `0b9ec7907cfe6b953e48156cff8c9a64e1223c93` (`main`, 13 декабря 2026); он не обновлялся и не удалялся. Доступ временно ограничен SSO до отдельного решения по запуску.
+- Изменение доступа не открывает регистрацию, не меняет код, не меняет БД и не разрешает публикацию матчей.
