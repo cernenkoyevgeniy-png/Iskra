@@ -34,6 +34,14 @@ BEGIN
   SET operator_user_id = '00000000-0000-4000-8000-000000000099'::uuid,
       operator_verified = true
   WHERE singleton = true;
+
+  INSERT INTO private.safety_staff_assignments (
+    staff_role, user_id, verification_note, appointed_by_db_role
+  ) VALUES (
+    'operator', '00000000-0000-4000-8000-000000000099'::uuid,
+    'SQL fixture: verified adult operator for moderator count test.',
+    'postgres'
+  );
 END;
 $fixture$;
 
