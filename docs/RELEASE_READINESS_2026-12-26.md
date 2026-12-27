@@ -179,3 +179,9 @@ This section supersedes earlier follow-up branch statuses above for current HEAD
 - Vercel Preview for this exact commit: [iskra-audit-preview-hq0v94rwu-iskra15.vercel.app](https://iskra-audit-preview-hq0v94rwu-iskra15.vercel.app/) — **READY**, with team SSO protection. This is not Production.
 
 PR #12 remains Draft and unmerged. The connected hosted test project's `private` Exposed Schemas setting, adult identity/role verification, legal/guardian/retention approval, approved data region, SMTP, separate hosted staging, external alert delivery/on-call, backup/restore and browser/accessibility acceptance remain open. No production migration/deployment was performed. Keep registration and public in-person event publishing disabled; release decision remains **NO-GO**.
+
+## Дополнительная security-регрессия — 27 декабря 2026 (ожидает CI нового HEAD)
+
+- Test 090 теперь проверяет также PostgreSQL 17 `MAINTAIN`; read-only каталоговый запрос к подключённому тестовому проекту показал отсутствие этой привилегии для anon/authenticated на всех 17 RLS-enabled таблицах без политик.
+- Исправлено избыточное исключение из account enforcement: устаревший `app_metadata.role=moderator` без действующего назначения больше не должен обходить ограничения аккаунта. Добавлен поведенческий сценарий в test 088; назначенный оператор и independent reviewer остаются защищёнными.
+- Эти изменения уже в рабочей ветке, но ждут полного CI на новом HEAD. Не ссылаться на CI #992 как на доказательство этих последних правок.
