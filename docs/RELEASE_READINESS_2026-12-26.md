@@ -152,6 +152,11 @@ The PR remains **DRAFT / UNMERGED**. No production migration or deployment was p
 - Test 089 использует синтетические аккаунты с обязательными versioned consent/rules metadata; production signup guard не ослаблялся.
 - Hosted `staging-integration`: **SKIPPED** — отдельная staging-БД и одноразовые тестовые credentials отсутствуют.
 - Vercel Preview для commit `d35d471...`: **READY** — [iskra-audit-preview-9cc6b11em-iskra15.vercel.app](https://iskra-audit-preview-9cc6b11em-iskra15.vercel.app/). Это Preview, не Production.
-- PR #12 остаётся Draft и не объединён. `main`, Production и удалённая тестовая БД не изменялись.
+- PR #12 остаётся Draft и не объединён. `main`, production deployment artifact и удалённая тестовая БД не изменялись. Vercel SSO-защита отдельно переведена на `deploymentType=all` для всех deployment targets; это ограничение доступа, не production release.
 
 **Публичный запуск по-прежнему NO-GO.** Зелёный CI не заменяет hosted browser acceptance, юридическое и safeguarding approval, подтверждение взрослых, возрастную/guardian-модель, SMTP, PostgREST Exposed Schemas + negative tests, внешние alert delivery/on-call, backup/restore и Production approval. Публичную регистрацию и публикацию офлайн-матчей не открывать до независимого закрытия этих требований.
+
+
+## Temporary deployment access containment — 27 December 2026
+
+The Vercel project previously had SSO enabled for `all_except_custom_domains`, while its stable project alias `iskra-audit-preview.vercel.app` was the project domain. The protection mode has now been changed to `all`; a fresh project read confirms `ssoProtection.enabled=true` and `deploymentType=all`. This requires Vercel team access for both the stale Production target and Preview deployments. The existing Production deployment still points to old `main` SHA `0b9ec7907cfe6b953e48156cff8c9a64e1223c93` (13 December 2026) and was not redeployed. This is an access-control containment change only; it does not change application code, database state, registration settings, or match-publication gates.
