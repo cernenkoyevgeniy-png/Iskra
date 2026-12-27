@@ -278,6 +278,12 @@ BEGIN
   END IF;
   EXECUTE 'RESET ROLE';
 
+  -- Simulate publication being enabled only after all external gates had
+  -- been closed. Revoking either adult must turn it off again.
+  UPDATE private.event_safety_config
+  SET publishing_enabled = true
+  WHERE singleton = true;
+
   -- Restore fresh Auth sessions after the stale-JWT test so revocation itself
   -- can prove that it invalidates every active session for the affected adult.
   INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
@@ -298,6 +304,12 @@ BEGIN
     WHERE user_id = v_reviewer AND enabled = true
   ) THEN
     RAISE EXCEPTION 'Revoked reviewer remains enabled';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM private.event_safety_config
+    WHERE singleton = true AND publishing_enabled = true
+  ) THEN
+    RAISE EXCEPTION 'Revoking the independent reviewer did not close public event publication';
   END IF;
   IF EXISTS (SELECT 1 FROM auth.sessions WHERE user_id = v_reviewer) THEN
     RAISE EXCEPTION 'Revoking reviewer access did not invalidate existing Auth sessions';
