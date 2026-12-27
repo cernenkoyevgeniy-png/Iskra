@@ -54,6 +54,8 @@ type AlertSummary = {
   dispatch_configured?: boolean;
 };
 
+type StaffRole = 'operator' | 'appeal_reviewer' | 'none' | 'conflict';
+
 const reasonLabels: Record<string, string> = {
   harassment: 'Травля или преследование',
   threats: 'Угрозы',
@@ -77,6 +79,8 @@ function errorText(error: unknown, fallback: string): string {
 
 export default function AccountSafetyPanel() {
   const [tab, setTab] = useState<'accounts' | 'appeals' | 'chat' | 'monitoring'>('accounts');
+  const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
+  const [staffRoleLoading, setStaffRoleLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   const [selected, setSelected] = useState<AccountRow | null>(null);
@@ -93,6 +97,29 @@ export default function AccountSafetyPanel() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void supabase.rpc('get_my_safety_role')
+      .then(({ data, error: roleError }) => {
+        if (!active) return;
+        if (roleError) throw roleError;
+        const role = data as StaffRole;
+        setStaffRole(role === 'operator' || role === 'appeal_reviewer' || role === 'conflict' ? role : 'none');
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setStaffRole('none');
+        setError(errorText(cause, 'Не удалось проверить полномочия сотрудника безопасности.'));
+      })
+      .finally(() => { if (active) setStaffRoleLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (staffRole === 'appeal_reviewer') setTab('appeals');
+    else if (staffRole === 'operator' && tab === 'appeals') setTab('accounts');
+  }, [staffRole, tab]);
 
   const loadAppeals = useCallback(async () => {
     const { data, error: rpcError } = await supabase.rpc('list_account_enforcement_appeals');
@@ -118,6 +145,9 @@ export default function AccountSafetyPanel() {
   }, []);
 
   const refreshActiveTab = async () => {
+    if (staffRoleLoading || staffRole === 'none' || staffRole === 'conflict' || staffRole === null) return;
+    if (staffRole === 'operator' && tab === 'appeals') return;
+    if (staffRole === 'appeal_reviewer' && tab !== 'appeals') return;
     setLoading(true);
     setError(null);
     try {
@@ -132,6 +162,9 @@ export default function AccountSafetyPanel() {
   };
 
   useEffect(() => {
+    if (staffRoleLoading || staffRole === null || staffRole === 'none' || staffRole === 'conflict') return;
+    if (staffRole === 'operator' && tab === 'appeals') return;
+    if (staffRole === 'appeal_reviewer' && tab !== 'appeals') return;
     let active = true;
     setLoading(true);
     setError(null);
@@ -146,7 +179,7 @@ export default function AccountSafetyPanel() {
       .catch((cause) => { if (active) setError(errorText(cause, 'Не удалось загрузить данные безопасности.')); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [tab, loadAppeals, loadFlags, loadMonitoring]);
+  }, [tab, loadAppeals, loadFlags, loadMonitoring, staffRole, staffRoleLoading]);
 
   const search = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -239,6 +272,27 @@ export default function AccountSafetyPanel() {
     }
   };
 
+  if (staffRoleLoading) {
+    return (
+      <section className="mt-6 rounded-3xl border border-white/10 bg-ink-900/50 p-5 sm:p-6">
+        <div className="flex items-center gap-3 text-sm text-white/60"><Loader2 className="h-4 w-4 animate-spin" /> Проверяем полномочия сотрудника безопасности…</div>
+      </section>
+    );
+  }
+
+  if (staffRole !== 'operator' && staffRole !== 'appeal_reviewer') {
+    return (
+      <section className="mt-6 rounded-3xl border border-white/10 bg-ink-900/50 p-5 sm:p-6">
+        <h2 className="font-display text-xl font-bold">Доступ к инструментам безопасности закрыт</h2>
+        <p className="mt-2 text-sm leading-6 text-white/50">
+          {staffRole === 'conflict'
+            ? 'У аккаунта обнаружены несовместимые роли. Владелец базы должен исправить назначения.'
+            : 'Для этого аккаунта не найдено действующее назначение взрослого сотрудника безопасности.'}
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section className="mt-6 rounded-3xl border border-white/10 bg-ink-900/50 p-5 sm:p-6">
       <div className="flex items-start gap-3">
@@ -246,7 +300,9 @@ export default function AccountSafetyPanel() {
         <div>
           <h2 className="font-display text-xl font-bold">Безопасность аккаунтов и чатов</h2>
           <p className="mt-1 text-sm leading-6 text-white/50">
-            Все меры применяются только уполномоченными взрослыми сотрудниками. Автоматические сигналы требуют человеческой проверки.
+            {staffRole === 'operator'
+              ? 'Роль: оператор безопасности. Доступны жалобы, сигналы и ограничения аккаунтов.'
+              : 'Роль: независимый рецензент. Доступны только апелляции; исходный оператор не может рассмотреть собственное решение.'}
           </p>
         </div>
         <button type="button" onClick={() => void refreshActiveTab()} disabled={loading || tab === 'accounts'} className="ml-auto inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-2 text-xs text-white/70 disabled:opacity-40">
@@ -255,12 +311,9 @@ export default function AccountSafetyPanel() {
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Инструменты безопасности">
-        {([
-          ['accounts', 'Аккаунты'],
-          ['appeals', 'Апелляции'],
-          ['chat', 'Сигналы чатов'],
-          ['monitoring', 'Мониторинг'],
-        ] as const).map(([key, label]) => (
+        {(staffRole === 'operator'
+          ? ([['accounts', 'Аккаунты'], ['chat', 'Сигналы чатов'], ['monitoring', 'Мониторинг']] as const)
+          : ([['appeals', 'Апелляции']] as const)).map(([key, label]) => (
           <button
             key={key}
             type="button"
