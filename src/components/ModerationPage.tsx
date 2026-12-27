@@ -130,6 +130,7 @@ export default function ModerationPage() {
   const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports' | 'match_reports' | 'message_reports' | 'account_safety'>('reports');
   const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
   const [staffRoleLoading, setStaffRoleLoading] = useState(true);
+  const [staffRoleCheckFailed, setStaffRoleCheckFailed] = useState(false);
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [history, setHistory] = useState<ModerationLogRow[]>([]);
   const [matchImages, setMatchImages] = useState<MatchImageReviewRow[]>([]);
@@ -176,8 +177,12 @@ export default function ModerationPage() {
         if (!active) return;
         const role = data as StaffRole;
         setStaffRole(role === 'operator' || role === 'appeal_reviewer' || role === 'conflict' ? role : 'none');
+        setStaffRoleCheckFailed(false);
       } catch {
-        if (active) setStaffRole('none');
+        if (active) {
+          setStaffRoleCheckFailed(true);
+          setStaffRole('none');
+        }
       } finally {
         inFlight = false;
         if (active) setStaffRoleLoading(false);
@@ -606,10 +611,12 @@ export default function ModerationPage() {
     return (
       <section className="iskra-page mx-auto max-w-5xl px-5 py-8 sm:px-6">
         <h1 className="font-display text-2xl font-extrabold">Доступ к модерации закрыт</h1>
-        <p className="mt-2 text-sm text-white/50">
+        <p role={staffRoleCheckFailed ? 'alert' : 'status'} className="mt-2 text-sm text-white/50">
           {staffRole === 'conflict'
             ? 'У аккаунта обнаружены несовместимые роли. Владелец базы должен исправить назначения.'
-            : 'Для аккаунта не найдено действующее назначение взрослого сотрудника безопасности.'}
+            : staffRoleCheckFailed
+              ? 'Не удалось подтвердить полномочия на сервере. Доступ остаётся закрытым; проверка автоматически повторится при возвращении на вкладку и через 15 секунд.'
+              : 'Для аккаунта не найдено действующее назначение взрослого сотрудника безопасности.'}
         </p>
       </section>
     );
