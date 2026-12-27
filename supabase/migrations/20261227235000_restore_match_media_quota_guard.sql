@@ -23,12 +23,7 @@ BEGIN
      OR parts[1] <> me::text
      OR p_mime <> 'image/jpeg'
      OR COALESCE(p_size, 0) NOT BETWEEN 1 AND 2097152
-     OR parts[4] !~ '^[0-9a-fA-F-]{36}[.]jpg
-REVOKE ALL ON FUNCTION private.iskra_match_media_can_insert(text, text, bigint) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.iskra_match_media_can_insert(text, text, bigint) TO authenticated, service_role;
-NOTIFY pgrst, 'reload schema';
-COMMIT;
- THEN
+     OR parts[4] !~ '^[0-9a-fA-F-]{36}[.]jpg$' THEN
     RETURN false;
   END IF;
 
@@ -48,12 +43,7 @@ COMMIT;
 
   SELECT COALESCE(sum(
     CASE
-      WHEN COALESCE(o.metadata ->> 'size', '') ~ '^[0-9]+
-REVOKE ALL ON FUNCTION private.iskra_match_media_can_insert(text, text, bigint) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.iskra_match_media_can_insert(text, text, bigint) TO authenticated, service_role;
-NOTIFY pgrst, 'reload schema';
-COMMIT;
-
+      WHEN COALESCE(o.metadata ->> 'size', '') ~ '^[0-9]+$'
         THEN (o.metadata ->> 'size')::bigint
       ELSE 0
     END
