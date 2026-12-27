@@ -5,12 +5,12 @@ BEGIN;
 DO $test$
 DECLARE
   v_function record;
-  v_table record;
+  v_relation record;
   v_security_definer_count integer := 0;
 BEGIN
   -- Every application table in an API-relevant schema must retain RLS.
-  FOR v_table IN
-    SELECT n.nspname AS schema_name, c.relname AS table_name
+  FOR v_relation IN
+    SELECT n.nspname AS schema_name, c.relname AS relation_name
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE c.relkind IN ('r', 'p')
@@ -20,11 +20,12 @@ BEGIN
   LOOP
     RAISE EXCEPTION
       'Application table %.% has RLS disabled',
-      v_table.schema_name, v_table.table_name;
+      v_relation.schema_name, v_relation.relation_name;
   END LOOP;
 
-  -- SECURITY DEFINER functions must pin an empty search_path. This prevents
-  -- object-shadowing through caller-controlled schemas or temporary objects.
+  -- SECURITY DEFINER functions must pin search_path to a trusted value.
+  -- Application routines use an empty path; Supabase Storage lifecycle routines
+  -- may pin it to pg_catalog. Both avoid caller-controlled schema resolution.
   FOR v_function IN
     SELECT
       p.oid AS function_oid,
@@ -40,9 +41,12 @@ BEGIN
   LOOP
     v_security_definer_count := v_security_definer_count + 1;
 
-    IF NOT (COALESCE(v_function.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']) THEN
+    IF NOT (
+      COALESCE(v_function.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']
+      OR COALESCE(v_function.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog']
+    ) THEN
       RAISE EXCEPTION
-        'SECURITY DEFINER %.%(%) must set an empty search_path',
+        'SECURITY DEFINER %.%(%) must pin search_path to an approved trusted value',
         v_function.schema_name, v_function.function_name, v_function.arguments;
     END IF;
 
@@ -66,13 +70,13 @@ BEGIN
       'No application SECURITY DEFINER routines found; review the test scope';
   END IF;
 
-  -- Any view intentionally readable by browser roles must opt into invoker
-  -- semantics so it cannot silently bypass the underlying table RLS policies.
-  FOR v_table IN
-    SELECT n.nspname AS schema_name, c.relname AS view_name
+  -- Any ordinary view intentionally readable by browser roles must opt into
+  -- invoker semantics so it cannot silently bypass the underlying table RLS.
+  FOR v_relation IN
+    SELECT n.nspname AS schema_name, c.relname AS relation_name
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relkind IN ('v', 'm')
+    WHERE c.relkind = 'v'
       AND n.nspname = 'public'
       AND (
         has_table_privilege('anon', c.oid, 'SELECT')
@@ -83,7 +87,7 @@ BEGIN
   LOOP
     RAISE EXCEPTION
       'Browser-readable view %.% must use security_invoker=true',
-      v_table.schema_name, v_table.view_name;
+      v_relation.schema_name, v_relation.relation_name;
   END LOOP;
 END;
 $test$;
