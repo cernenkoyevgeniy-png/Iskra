@@ -77,7 +77,7 @@ BEGIN
     id, event_id, author_id, body, image_path, image_status
   ) VALUES (
     v_comment, v_public_match, v_creator, 'Synthetic image evidence fixture',
-    v_comment_image, 'rejected'
+    v_comment_image, 'pending'
   );
 
   INSERT INTO public.match_comment_image_moderation_logs (
