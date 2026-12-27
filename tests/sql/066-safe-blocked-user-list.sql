@@ -29,6 +29,12 @@ BEGIN
     now()
   );
 
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES (
+    '00000000-0000-4000-8000-000000000199'::uuid,
+    v_actor, now(), now()
+  );
+
   IF v_private IS NULL OR v_public IS NULL THEN
     RAISE EXCEPTION 'Blocked-user RPCs are missing';
   END IF;
@@ -61,6 +67,7 @@ BEGIN
     json_build_object(
       'sub', v_actor,
       'role', 'authenticated',
+      'session_id', '00000000-0000-4000-8000-000000000199'::uuid,
       'app_metadata', '{}'::json
     )::text,
     true
