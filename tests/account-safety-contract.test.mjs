@@ -26,6 +26,8 @@ test('restricted users can still read their own status and submit a single appea
   assert.match(gate, /getMyAccountEnforcementStatus/);
   assert.match(gate, /AccountRestrictionScreen/);
   assert.match(gate, /window\.setInterval[\s\S]*?30000/);
+  assert.match(gate, /restrictionCheckError/);
+  assert.match(gate, /Never render ordinary app sections until the restriction status has been confirmed/);
   assert.match(gate, /if \(restriction\)[\s\S]*?AccountRestrictionScreen/);
 });
 
@@ -60,6 +62,7 @@ test('emergency webhook dispatcher requires service role and signs metadata-only
   assert.match(dispatcher, /MODERATION_ALERT_WEBHOOK_SECRET/);
   assert.match(dispatcher, /webhookSecret\.length < 32/);
   assert.match(dispatcher, /x-iskra-signature/);
+  assert.match(dispatcher, /idempotency-key.*alert\.alert_id/i);
   assert.match(dispatcher, /redirect: "error"/);
   assert.match(dispatcher, /message content remains in the restricted in-app moderation queue/i);
   assert.doesNotMatch(dispatcher, /message_body|author_nickname|user_email|profile_data/);
