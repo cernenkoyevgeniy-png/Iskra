@@ -11,6 +11,7 @@ const safetyPanel = await readFile(new URL('../src/components/AccountSafetyPanel
 const moderationPage = await readFile(new URL('../src/components/ModerationPage.tsx', import.meta.url), 'utf8');
 const telemetry = await readFile(new URL('../src/lib/errorTelemetry.ts', import.meta.url), 'utf8');
 const dispatcher = await readFile(new URL('../supabase/functions/dispatch-moderation-alerts/index.ts', import.meta.url), 'utf8');
+const webhookValidator = await readFile(new URL('../supabase/functions/dispatch-moderation-alerts/webhook-url-allowlist.mjs', import.meta.url), 'utf8');
 
 test('account restrictions are enforced server-side and target trusted safety staff is protected', () => {
   assert.match(migration, /private\.account_enforcements/);
@@ -72,7 +73,12 @@ test('emergency webhook dispatcher requires service role and signs metadata-only
   assert.match(dispatcher, /MODERATION_ALERT_WEBHOOK_URL/);
   assert.match(dispatcher, /MODERATION_ALERT_WEBHOOK_SECRET/);
   assert.match(dispatcher, /MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS/);
-  assert.match(dispatcher, /allowedHosts[.]has[(]host[)]/);
+  assert.match(webhookValidator, /allowedHosts[.]has[(]host[)]/);
+  assert.match(webhookValidator, /url[.]protocol !== 'https:'/);
+  assert.match(webhookValidator, /url[.]port/);
+  assert.match(webhookValidator, /url[.]username/);
+  assert.match(webhookValidator, /url[.]search/);
+  assert.match(webhookValidator, /url[.]hash/);
   assert.match(dispatcher, /webhookSecret\.length < 32/);
   assert.match(dispatcher, /x-iskra-signature/);
   assert.match(dispatcher, /x-iskra-timestamp/);
