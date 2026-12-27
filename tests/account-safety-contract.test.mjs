@@ -66,6 +66,7 @@ test('emergency webhook dispatcher requires service role and signs metadata-only
   assert.match(dispatcher, /allowedHosts[.]has[(]host[)]/);
   assert.match(dispatcher, /webhookSecret\.length < 32/);
   assert.match(dispatcher, /x-iskra-signature/);
+  assert.match(dispatcher, /x-iskra-timestamp/);
   assert.match(dispatcher, /idempotency-key.*alert\.alert_id/i);
   assert.match(dispatcher, /redirect: "error"/);
   assert.match(dispatcher, /message content remains in the restricted in-app moderation queue/i);
