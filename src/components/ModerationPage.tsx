@@ -611,7 +611,8 @@ export default function ModerationPage() {
         )}
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Раздел модерации">        {staffRole === 'operator' && (
+      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Раздел модерации">
+        {staffRole === 'operator' && (
           <>
 
         <button
