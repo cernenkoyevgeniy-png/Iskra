@@ -1,0 +1,117 @@
+-- ISKRA 094: legacy moderation queues reject stale moderator claims
+-- even when the singleton event-safety row still references the account.
+BEGIN;
+DO $test$
+DECLARE
+  v_user uuid := gen_random_uuid();
+  v_session uuid := gen_random_uuid();
+  v_denied boolean;
+  v_count integer;
+BEGIN
+  INSERT INTO auth.users (id,aud,role,email,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+  VALUES (
+    v_user,'authenticated','authenticated',
+    'legacy-moderator-'||v_user::text||'@example.invalid',
+    '{"role":"moderator"}'::jsonb,
+    jsonb_build_object('nickname','legacy_moderator_'||substr(v_user::text,1,8),
+      'accepted_community_rules_version','1.0',
+      'accepted_personal_data_consent_version','1.0',
+      'accepted_privacy_policy_version','0.1'),
+    now(),now()
+  );
+  INSERT INTO auth.sessions(id,user_id,created_at,updated_at)
+  VALUES(v_session,v_user,now(),now());
+
+  UPDATE private.event_safety_config
+  SET operator_user_id=v_user,operator_verified=true,publishing_enabled=false,updated_at=now()
+  WHERE singleton=true;
+
+  IF EXISTS(SELECT 1 FROM private.safety_staff_assignments WHERE user_id=v_user AND is_active=true) THEN
+    RAISE EXCEPTION 'Synthetic stale moderator unexpectedly has an active appointment';
+  END IF;
+
+  PERFORM set_config('request.jwt.claims',jsonb_build_object(
+    'sub',v_user,'role','authenticated','session_id',v_session,
+    'app_metadata',jsonb_build_object('role','moderator')
+  )::text,true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+
+  IF private.is_verified_safety_operator() THEN
+    RAISE EXCEPTION 'Stale moderator claim passed the owner-controlled operator predicate';
+  END IF;
+
+  v_denied:=false;
+  BEGIN SELECT count(*) INTO v_count FROM public.list_pending_match_comment_images();
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read pending match-image queue'; END IF;
+
+  v_denied:=false;
+  BEGIN SELECT count(*) INTO v_count FROM public.list_match_comment_reports(NULL);
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read match-comment report queue'; END IF;
+
+  v_denied:=false;
+  BEGIN SELECT count(*) INTO v_count FROM public.list_match_comment_report_logs();
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read match-comment report audit history'; END IF;
+
+  v_denied:=false;
+  BEGIN PERFORM public.review_match_comment_image(gen_random_uuid(),'rejected','Synthetic denial check');
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can review match images'; END IF;
+
+  v_denied:=false;
+  BEGIN PERFORM public.review_match_comment_report(gen_random_uuid(),'dismissed','Synthetic denial check',false);
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can review match-comment reports'; END IF;
+
+  v_denied:=false;
+  BEGIN PERFORM public.mark_match_comment_report_image_cleaned(gen_random_uuid());
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can acknowledge image cleanup'; END IF;
+
+  v_denied:=false;
+  BEGIN SELECT count(*) INTO v_count FROM public.list_match_reports(NULL);
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read match report queue'; END IF;
+
+  v_denied:=false;
+  BEGIN PERFORM public.review_match_report(gen_random_uuid(),'dismissed','Synthetic denial check',false);
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can review match reports'; END IF;
+
+  v_denied:=false;
+  BEGIN SELECT count(*) INTO v_count FROM public.list_match_report_logs();
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read match report audit history'; END IF;
+
+  v_denied:=false;
+  BEGIN SELECT count(*) INTO v_count FROM public.list_message_reports(NULL);
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can read direct/group message report queue'; END IF;
+
+  v_denied:=false;
+  BEGIN PERFORM public.review_message_report(gen_random_uuid(),'dismissed','Synthetic denial check',false);
+  EXCEPTION WHEN OTHERS THEN v_denied:=true; END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'Stale moderator can review direct/group message reports'; END IF;
+
+  EXECUTE 'RESET ROLE';
+  INSERT INTO private.safety_staff_assignments(
+    staff_role,user_id,previous_app_role,verification_note,appointed_by_db_role
+  ) VALUES(
+    'operator',v_user,'moderator',
+    'Synthetic appointment fixture for the active operator positive control.',
+    'postgres'
+  );
+  PERFORM set_config('request.jwt.claims',jsonb_build_object(
+    'sub',v_user,'role','authenticated','session_id',v_session,
+    'app_metadata',jsonb_build_object('role','moderator')
+  )::text,true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  IF NOT private.is_verified_safety_operator() THEN
+    RAISE EXCEPTION 'A current owner-controlled staff appointment was not accepted';
+  END IF;
+  EXECUTE 'RESET ROLE';
+END;
+$test$;
+ROLLBACK;
