@@ -195,3 +195,14 @@ CI #998 on code HEAD `cd1bf44ed463b8ebd43805535adb72413d164a07`: **SUCCESS** (`v
 - **Signup is not yet proven closed at the Auth service.** The connected test database has an `AFTER INSERT auth.users` trigger that checks consent versions but not the Auth `disable_signup` setting. Before release, verify `disable_signup=true` via Supabase Auth Settings / `/auth/v1/settings` and run a negative direct API signup test. UI closure alone is insufficient evidence. Registration remains closed in client UI.
 
 - Hosted staging integration now has a preflight that asserts Supabase Auth `/settings` reports `disable_signup=true`; this assertion runs only when a separate hosted staging target is enabled. The connected test project's hosted Auth setting still requires manual Dashboard/API verification.
+
+## Final CI verification — 27 December 2026 (CI #1002)
+
+Tested PR HEAD: `349d63578750c604e754fb3759680b26a0b5fed4`.
+
+- [CI #1002: SUCCESS](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52111081568). `verify` and full `local-database` succeeded; `staging-integration` skipped because no separate hosted staging project and credentials are configured.
+- Full migrations from an empty local DB, SQL suites 088/090, local PostgREST private-schema isolation probes and local two-account groups/DM/privacy/block integration passed; disposable accounts were deleted.
+- Hosted staging test code now preflights Auth `/settings` and requires `disable_signup=true`, but it has not executed because hosted staging is absent.
+- Preview branch deployment is READY and SSO protected; PR #12 remains Draft/unmerged. No Production migration or `main` branch modification.
+
+Keep public registration and event/match publishing closed. The connected hosted Auth `disable_signup` setting, hosted Data API Exposed Schemas, adult verification/appointments, legal/guardian/privacy approvals, production region, SMTP, separate staging, external alert receiver/on-call and backup/restore remain release blockers. Local CI success is not hosted acceptance.
