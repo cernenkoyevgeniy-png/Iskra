@@ -1,0 +1,22 @@
+#:schema https://supabase.com/schemas/config/v1.json
+
+# Local development and CI safety defaults.
+# These settings do not configure the hosted Supabase project.
+project_id = "iskra"
+
+[api]
+enabled = true
+# Never expose the internal private schema through local PostgREST.
+schemas = ["public", "graphql_public"]
+
+[auth]
+enabled = true
+# Public account creation remains closed in local development and CI.
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = false
+
+[auth.sms]
+enable_signup = false
