@@ -193,3 +193,5 @@ CI #998 on code HEAD `cd1bf44ed463b8ebd43805535adb72413d164a07`: **SUCCESS** (`v
 - Test 090 includes PostgreSQL 17 `MAINTAIN`; the read-only catalog check found no such privilege for anon/authenticated on all 17 no-policy RLS tables.
 - Test 088 covers active staff assignment as the source of truth for sanction exemptions, including allow-list drift and stale moderator metadata; passed in the full SQL suite.
 - **Signup is not yet proven closed at the Auth service.** The connected test database has an `AFTER INSERT auth.users` trigger that checks consent versions but not the Auth `disable_signup` setting. Before release, verify `disable_signup=true` via Supabase Auth Settings / `/auth/v1/settings` and run a negative direct API signup test. UI closure alone is insufficient evidence. Registration remains closed in client UI.
+
+- Hosted staging integration now has a preflight that asserts Supabase Auth `/settings` reports `disable_signup=true`; this assertion runs only when a separate hosted staging target is enabled. The connected test project's hosted Auth setting still requires manual Dashboard/API verification.
