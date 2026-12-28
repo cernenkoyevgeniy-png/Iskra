@@ -58,7 +58,7 @@ Add these exact names:
 |---|---|
 | `SUPABASE_ACCESS_TOKEN` | A project-scoped Supabase access token with only the permissions needed to link and deploy migrations to Iskra-staging. Do not use an unrestricted organization-wide token. |
 | `ISKRA_STAGING_DB_PASSWORD` | The database password for Iskra-staging. Reset it in the staging project's Dashboard first if the original value is unavailable. |
-| `ISKRA_TEST_SUPABASE_ANON_KEY` | The staging project's public anon key from API settings. Keep it scoped to the staging URL; it is not a service-role key. |
+| `ISKRA_TEST_SUPABASE_ANON_KEY` | The staging project's modern public publishable key (`sb_publishable_...`) from API settings. The config-audit job reuses this secret. Never use a `service_role` or secret key. |
 | `ISKRA_TEST_USER_A_EMAIL` | Email for disposable staging test account A. |
 | `ISKRA_TEST_USER_A_PASSWORD` | Password for disposable staging test account A. |
 | `ISKRA_TEST_USER_B_EMAIL` | Email for disposable staging test account B. |
@@ -111,18 +111,12 @@ A project owner must complete the one-time setup in section 3 before hosted CI c
 The shared project and Production remain untouched. Keep PR #12 Draft/unmerged and public launch **NO-GO** until hosted staging checks, adult safeguarding and legal gates are independently completed.
 
 
-## Required read-only configuration audit variable
+## Required read-only configuration audit key
 
-The workflow now has a separate `staging-config-audit` job that runs after local CI on every branch update. It performs only GET requests to the fixed staging URL and requires:
+The workflow's `staging-config-audit` job reuses the existing `ISKRA_TEST_SUPABASE_ANON_KEY` repository secret. Do not create a second publishable-key variable.
 
-- Auth `GET /auth/v1/settings` to return `disable_signup: true`.
-- PostgREST `Accept-Profile: private` to return HTTP 406 / `PGRST106`.
+The value must be the **modern publishable key** for **Iskra-staging**, beginning `sb_publishable_`. It is public by design and is used only as an API key for read-only GET requests. It must not be a `service_role` key, a secret key, or a key from the connected shared project or Production.
 
-It does not create accounts, mutate settings, write database rows or access Production. The staging publishable key is public by design and is used only as an API key for these GET requests.
+The same secret is used by the two-account client integration suite. Keep all test accounts and database access secrets separate and staging-only.
 
-Add this GitHub Actions repository variable under **Settings → Secrets and variables → Actions → Variables**:
-
-- Name: `ISKRA_STAGING_PUBLISHABLE_KEY`
-- Value: the `sb_publishable_...` key from the **Iskra-staging** project (never a `service_role` key).
-
-Until the variable exists and both managed settings are correct, `staging-config-audit` intentionally fails instead of silently appearing as skipped. The state is a release blocker, not a local code-test failure.
+Until this key exists and both managed settings pass, `staging-config-audit` intentionally fails rather than silently appearing as skipped. This is a release blocker, not a local code-test failure.
