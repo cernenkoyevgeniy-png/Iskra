@@ -7,6 +7,7 @@ const staffMigration = await readFile(new URL('../supabase/migrations/2026122720
 const legacyReportRls = await readFile(new URL('../supabase/migrations/20261227210000_operator_only_legacy_report_rls.sql', import.meta.url), 'utf8');
 const restrictionScreen = await readFile(new URL('../src/components/AccountRestrictionScreen.tsx', import.meta.url), 'utf8');
 const gate = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const authProvider = await readFile(new URL('../src/lib/auth.tsx', import.meta.url), 'utf8');
 const safetyPanel = await readFile(new URL('../src/components/AccountSafetyPanel.tsx', import.meta.url), 'utf8');
 const moderationPage = await readFile(new URL('../src/components/ModerationPage.tsx', import.meta.url), 'utf8');
 const telemetry = await readFile(new URL('../src/lib/errorTelemetry.ts', import.meta.url), 'utf8');
@@ -135,4 +136,12 @@ test('restricted appeal screen never exposes raw backend errors and handles sign
   assert.match(restrictionScreen, /handleSignOut/);
   assert.match(restrictionScreen, /Не удалось завершить сеанс/);
   assert.match(restrictionScreen, /disabled=\\{signingOut\\}/);
+});
+
+
+test('AuthProvider never exposes or logs raw Supabase profile/session errors', () => {
+  assert.match(authProvider, /Не удалось загрузить профиль\\. Проверь подключение и повтори попытку/);
+  assert.doesNotMatch(authProvider, /setProfileError\\(error\\.message\\)/);
+  assert.doesNotMatch(authProvider, /setProfileError\\(error instanceof Error/);
+  assert.doesNotMatch(authProvider, /console\\.error\\([^)]*,\\s*error\\)/);
 });
