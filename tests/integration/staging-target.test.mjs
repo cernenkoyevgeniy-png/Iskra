@@ -17,7 +17,14 @@ test('local integration accepts only the default loopback Supabase API', () => {
   assert.equal(isAllowedLocalSupabaseTarget('http://127.0.0.1.evil:54321'), false);
 });
 
-test('remote integration rejects the connected production project', () => {
+test('remote integration accepts only the created Iskra-staging project', () => {
+  assert.equal(
+    isAllowedStagingSupabaseTarget(
+      'https://gukdrvrqjcffgtyzaqpn.supabase.co',
+      'gukdrvrqjcffgtyzaqpn',
+    ),
+    true,
+  );
   assert.equal(
     isAllowedStagingSupabaseTarget(
       'https://exvtakhkwvfqhdsuajzk.supabase.co',
@@ -30,6 +37,13 @@ test('remote integration rejects the connected production project', () => {
       'https://abcdefghijklmnopqrst.supabase.co',
       'abcdefghijklmnopqrst',
     ),
-    true,
+    false,
+  );
+  assert.equal(
+    isAllowedStagingSupabaseTarget(
+      'https://gukdrvrqjcffgtyzaqpn.supabase.co',
+      'abcdefghijklmnopqrst',
+    ),
+    false,
   );
 });
