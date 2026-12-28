@@ -58,7 +58,6 @@ Add these exact names:
 |---|---|
 | `SUPABASE_ACCESS_TOKEN` | A project-scoped Supabase access token with only the permissions needed to link and deploy migrations to Iskra-staging. Do not use an unrestricted organization-wide token. |
 | `ISKRA_STAGING_DB_PASSWORD` | The database password for Iskra-staging. Reset it in the staging project's Dashboard first if the original value is unavailable. |
-| `ISKRA_TEST_SUPABASE_ANON_KEY` | The staging project's modern public publishable key (`sb_publishable_...`) from API settings. The config-audit job reuses this secret. Never use a `service_role` or secret key. |
 | `ISKRA_TEST_USER_A_EMAIL` | Email for disposable staging test account A. |
 | `ISKRA_TEST_USER_A_PASSWORD` | Password for disposable staging test account A. |
 | `ISKRA_TEST_USER_B_EMAIL` | Email for disposable staging test account B. |
@@ -66,7 +65,19 @@ Add these exact names:
 
 Never add a `service_role` key to client code or expose it in logs. The workflow does not require the service-role key.
 
-### 4. Enable the hosted job
+### 4. Add the public staging key as a repository variable
+
+In GitHub: **Iskra → Settings → Secrets and variables → Actions → Variables → New repository variable**.
+
+Add:
+
+| Variable name | Value |
+|---|---|
+| `ISKRA_STAGING_PUBLISHABLE_KEY` | The modern Iskra-staging public publishable key (`sb_publishable_...`) from API settings. |
+
+This key is intentionally public and is not a service-role or secret key. Store it as a repository **variable**, not as a secret. CI maps it to the runtime variable `ISKRA_TEST_SUPABASE_ANON_KEY` for the Supabase client integration tests. Never use a key from the connected shared project or Production.
+
+### 5. Enable the hosted job
 
 In **Settings → Secrets and variables → Actions → Variables**, add repository variable:
 
@@ -113,10 +124,10 @@ The shared project and Production remain untouched. Keep PR #12 Draft/unmerged a
 
 ## Required read-only configuration audit key
 
-The workflow's `staging-config-audit` job reuses the existing `ISKRA_TEST_SUPABASE_ANON_KEY` repository secret. Do not create a second publishable-key variable.
+The workflow's `staging-config-audit` job uses the `ISKRA_STAGING_PUBLISHABLE_KEY` repository variable. This is a public publishable key, not a credential secret.
 
 The value must be the **modern publishable key** for **Iskra-staging**, beginning `sb_publishable_`. It is public by design and is used only as an API key for read-only GET requests. It must not be a `service_role` key, a secret key, or a key from the connected shared project or Production.
 
 The same secret is used by the two-account client integration suite. Keep all test accounts and database access secrets separate and staging-only.
 
-Until this key exists and both managed settings pass, `staging-config-audit` intentionally fails rather than silently appearing as skipped. This is a release blocker, not a local code-test failure.
+Until this variable exists and both managed settings pass, `staging-config-audit` intentionally fails rather than silently appearing as skipped. This is a release blocker, not a local code-test failure.
