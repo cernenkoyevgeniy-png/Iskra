@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/authContext';
@@ -29,7 +30,7 @@ export default function ResetPasswordScreen() {
       if (err) throw err;
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось изменить пароль');
+      setError(safeErrorMessage(err, 'Не удалось изменить пароль.'))
     } finally {
       setLoading(false);
     }
