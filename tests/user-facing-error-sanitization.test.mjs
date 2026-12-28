@@ -8,8 +8,10 @@ const moderation = await readFile(new URL('../src/components/ModerationPage.tsx'
 const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const protectedScreenPaths = [
   '../src/components/AuthScreen.tsx',
+  '../src/components/ResetPasswordScreen.tsx',
   '../src/components/ProfilePage.tsx',
   '../src/components/MatchesPage.tsx',
+  '../src/components/MatchPage.tsx',
   '../src/components/MatchPage.tsx',
   '../src/components/EventsPage.tsx',
   '../src/components/ChatsPage.tsx',
