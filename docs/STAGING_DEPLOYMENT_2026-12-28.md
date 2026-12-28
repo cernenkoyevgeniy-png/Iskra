@@ -1,0 +1,92 @@
+# Iskra-staging deployment and hosted acceptance — 28 December 2026
+
+## Fixed target
+
+The dedicated staging project was created on 28 December 2026:
+
+- Name: `Iskra-staging`
+- Project ref: `gukdrvrqjcffgtyzaqpn`
+- Region: `eu-west-1`
+- API URL: `https://gukdrvrqjcffgtyzaqpn.supabase.co`
+- Initial status: `ACTIVE_HEALTHY`
+
+The connected shared project `exvtakhkwvfqhdsuajzk` is forbidden as a test or deployment target. The integration guard accepts only the fixed Iskra-staging project ref and URL.
+
+The new staging project was initially empty: no migrations, application tables or Edge Functions. No migration has yet been applied to it. Do not use the MCP `apply_migration` action for the repository's migration files: it generates server-side migration versions that do not match the repository timestamps. Use the pinned Supabase CLI workflow below.
+
+## What CI now does
+
+The `staging-integration` job in `.github/workflows/ci.yml` is opt-in. When repository variable `ISKRA_RUN_INTEGRATION_TESTS` is exactly `true`, and all required secrets exist, CI:
+
+1. Validates the exact staging URL and project ref, and rejects the connected shared project or any other project.
+2. Links the Supabase CLI v2 to the fixed staging project.
+3. Runs `supabase db push --linked --yes` to apply the timestamped migration chain from the repository.
+4. Prints `supabase migration list --linked` for the deployment record.
+5. Runs the existing hosted two-account integration suite.
+
+The hosted suite checks Auth `disable_signup=true`, verifies that a direct public signup attempt is rejected, and expects direct `private`-schema PostgREST relation/RPC requests to fail with `PGRST106` for anon and both authenticated test users. It also exercises the existing group, DM, privacy and block-filtering flows.
+
+The CLI is deliberately pinned to `v2.stable`; do not silently upgrade it to v3 in this workflow. Supabase documents CLI v3 target and confirmation changes here: https://supabase.com/docs/guides/local-development/cli/migrating-to-v3.
+
+## One-time adult-owner setup
+
+A responsible adult who controls the Supabase and GitHub project accounts must complete these steps. Do not send passwords, access tokens, test-account credentials, or identity documents in this chat or commit them to the repository.
+
+### 1. Configure staging-only security settings
+
+In the Supabase Dashboard, select **Iskra-staging** (verify the project ref above):
+
+- In Auth settings, disable public signups so `GET /auth/v1/settings` reports `disable_signup: true`.
+- In **Project → Integrations → Data API → Exposed schemas**, ensure `private` is absent. Keep the exposed list limited to reviewed public schemas (currently `public` and `graphql_public`).
+- Do not change the connected shared project or Production.
+
+The integration suite is designed to fail if either setting is wrong; a closed registration button in the frontend is not sufficient.
+
+### 2. Create two disposable staging test accounts
+
+Create two separate accounts in the **Iskra-staging** Auth user administration interface. They must be disposable, controlled by the responsible adult, and contain no real personal data. Public signup must remain disabled. Do not reuse a founder, adult safety operator, reviewer, or real end-user account.
+
+Record their sign-in email addresses and passwords privately for GitHub Actions secrets. The tests sign in as both accounts and exercise temporary groups/DM/privacy operations; do not use personal accounts.
+
+### 3. Add GitHub Actions repository secrets
+
+In GitHub: **Iskra → Settings → Secrets and variables → Actions → New repository secret**.
+
+Add these exact names:
+
+| Secret name | Value |
+|---|---|
+| `SUPABASE_ACCESS_TOKEN` | A project-scoped Supabase access token with only the permissions needed to link and deploy migrations to Iskra-staging. Do not use an unrestricted organization-wide token. |
+| `ISKRA_STAGING_DB_PASSWORD` | The database password for Iskra-staging. Reset it in the staging project's Dashboard first if the original value is unavailable. |
+| `ISKRA_TEST_SUPABASE_ANON_KEY` | The staging project's public anon key from API settings. Keep it scoped to the staging URL; it is not a service-role key. |
+| `ISKRA_TEST_USER_A_EMAIL` | Email for disposable staging test account A. |
+| `ISKRA_TEST_USER_A_PASSWORD` | Password for disposable staging test account A. |
+| `ISKRA_TEST_USER_B_EMAIL` | Email for disposable staging test account B. |
+| `ISKRA_TEST_USER_B_PASSWORD` | Password for disposable staging test account B. |
+
+Never add a `service_role` key to client code or expose it in logs. The workflow does not require the service-role key.
+
+### 4. Enable the hosted job
+
+In **Settings → Secrets and variables → Actions → Variables**, add repository variable:
+
+- Name: `ISKRA_RUN_INTEGRATION_TESTS`
+- Value: `true`
+
+After those settings and secrets are in place, the next update to PR #12's branch triggers CI. The staging job first deploys migrations and then runs hosted tests. Review the complete job log and verify that both deployment and integration steps pass.
+
+## Current status at creation time
+
+- CI #1049 completed successfully for `verify` and `local-database`.
+- CI #1049's `staging-integration` job was **SKIPPED** because the opt-in hosted integration configuration was not enabled.
+- The staging project is created and healthy, but its database is still empty.
+- Hosted Auth and Exposed Schemas have not yet been independently verified.
+- PR #12 remains Draft/unmerged. Do not merge it until the hosted staging job passes and the independent adult-safety and legal gates are approved.
+- Public signup, event/match publication and production deployment remain closed.
+
+## Safe operating rules
+
+- This workflow is restricted by code to the one staging project ref. Do not weaken that target check.
+- Never point it at `exvtakhkwvfqhdsuajzk` or any Production project.
+- Do not set public signup or match/event publishing to enabled as part of staging setup.
+- A successful hosted integration job is technical staging evidence only; it is not legal approval, adult safeguarding approval, or production release approval.
