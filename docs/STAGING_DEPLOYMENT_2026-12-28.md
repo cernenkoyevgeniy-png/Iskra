@@ -109,3 +109,20 @@ The unit-test fixture with a placeholder staging ref was corrected to the actual
 A project owner must complete the one-time setup in section 3 before hosted CI can run: set staging Auth `disable_signup=true`, exclude `private` from managed Exposed Schemas, create two disposable test accounts, add the staging-only GitHub Actions secrets, and enable the opt-in repository variable. No passwords, access tokens or account credentials should be sent in chat.
 
 The shared project and Production remain untouched. Keep PR #12 Draft/unmerged and public launch **NO-GO** until hosted staging checks, adult safeguarding and legal gates are independently completed.
+
+
+## Required read-only configuration audit variable
+
+The workflow now has a separate `staging-config-audit` job that runs after local CI on every branch update. It performs only GET requests to the fixed staging URL and requires:
+
+- Auth `GET /auth/v1/settings` to return `disable_signup: true`.
+- PostgREST `Accept-Profile: private` to return HTTP 406 / `PGRST106`.
+
+It does not create accounts, mutate settings, write database rows or access Production. The staging publishable key is public by design and is used only as an API key for these GET requests.
+
+Add this GitHub Actions repository variable under **Settings → Secrets and variables → Actions → Variables**:
+
+- Name: `ISKRA_STAGING_PUBLISHABLE_KEY`
+- Value: the `sb_publishable_...` key from the **Iskra-staging** project (never a `service_role` key).
+
+Until the variable exists and both managed settings are correct, `staging-config-audit` intentionally fails instead of silently appearing as skipped. The state is a release blocker, not a local code-test failure.
