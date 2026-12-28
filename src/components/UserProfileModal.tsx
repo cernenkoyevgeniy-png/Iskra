@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { getProfileVisible, isBlocked, blockUser, unblockUser, reportUser } from '@/lib/profiles';
@@ -69,7 +70,7 @@ export default function UserProfileModal({
       else await blockUser(userId);
       setBlocked((v) => !v);
     } catch (error) {
-      setErr(error instanceof Error ? error.message : 'Не удалось изменить блокировку');
+      setErr(safeErrorMessage(error, 'Не удалось изменить блокировку'));
     } finally {
       setBlocking(false);
     }
@@ -86,7 +87,7 @@ export default function UserProfileModal({
       setReportOpen(false);
       setReason('');
     } catch (error) {
-      setErr(error instanceof Error ? error.message : 'Не удалось отправить жалобу');
+      setErr(safeErrorMessage(error, 'Не удалось отправить жалобу'));
     } finally {
       setReporting(false);
     }
