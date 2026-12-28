@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
@@ -60,7 +61,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       setConversationsError(null);
     } catch (error) {
       if (requestId === conversationsRequestId.current) {
-        setConversationsError(error instanceof Error ? error.message : 'Не удалось обновить список чатов');
+        setConversationsError(safeErrorMessage(error, 'Не удалось обновить список чатов'));
       }
     }
   }, []);
@@ -134,7 +135,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setInitialProfileError(error instanceof Error ? error.message : 'Не удалось открыть диалог.');
+          setInitialProfileError(safeErrorMessage(error, 'Не удалось открыть диалог.'));
         }
       })
       .finally(() => {
@@ -295,7 +296,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         void markConversationRead(other.id).catch(() => undefined);
       } catch (error) {
         if (active && requestId === refreshRequestId.current) {
-          setErr(error instanceof Error ? error.message : 'Не удалось обновить сообщения.');
+          setErr(safeErrorMessage(error, 'Не удалось обновить сообщения.'));
         }
       }
     };
@@ -337,7 +338,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
               return [...prev, m];
             });
             void markConversationRead(other.id).catch((error: unknown) => {
-              setErr(error instanceof Error ? error.message : 'Не удалось отметить сообщения прочитанными.');
+              setErr(safeErrorMessage(error, 'Не удалось отметить сообщения прочитанными.'));
             });
           }
         },
