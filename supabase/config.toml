@@ -14,3 +14,10 @@ enabled = true
 # Disable public account creation without disabling sign-in for existing users.
 enable_signup = false
 enable_anonymous_sign_ins = false
+
+# Keep platform JWT verification enabled for both reviewed functions.
+[functions.delete-account]
+verify_jwt = true
+
+[functions.dispatch-moderation-alerts]
+verify_jwt = true
