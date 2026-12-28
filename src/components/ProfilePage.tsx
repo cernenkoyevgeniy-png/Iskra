@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
@@ -59,7 +60,7 @@ export default function ProfilePage() {
     void listMyReports()
       .then((items) => { if (active) setMyReports(items); })
       .catch((error: unknown) => {
-        if (active) setReportsError(error instanceof Error ? error.message : 'Не удалось загрузить жалобы');
+        if (active) setReportsError(safeErrorMessage(error, 'Не удалось загрузить жалобы'));
       })
       .finally(() => { if (active) setReportsLoading(false); });
     return () => { active = false; };
@@ -71,7 +72,7 @@ export default function ProfilePage() {
     try {
       setMyReports(await listMyReports());
     } catch (error) {
-      setReportsError(error instanceof Error ? error.message : 'Не удалось обновить жалобы');
+      setReportsError(safeErrorMessage(error, 'Не удалось обновить жалобы'));
     } finally {
       setReportsLoading(false);
     }
@@ -181,7 +182,7 @@ export default function ProfilePage() {
         const pageSize = 500;
         for (let offset = 0; offset < 25000; offset += pageSize) {
           const { data, error } = await queryPage(offset, offset + pageSize - 1);
-          if (error) throw new Error(error.message);
+          if (error) throw new Error('Не удалось подготовить экспорт данных.');
           const page = data ?? [];
           rows.push(...page);
           if (page.length < pageSize) return rows;
@@ -283,7 +284,7 @@ export default function ProfilePage() {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      setExportError(error instanceof Error ? error.message : 'Не удалось подготовить экспорт данных.');
+      setExportError(safeErrorMessage(error, 'Не удалось подготовить экспорт данных.'));
     } finally {
       setExporting(false);
     }
