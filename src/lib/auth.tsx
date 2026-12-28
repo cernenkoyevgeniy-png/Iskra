@@ -65,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const done = () => setLoading(false);
       if (uid) {
         loadProfile(uid)
-          .catch((error) => {
+          .catch(() => {
             console.error('profile load failed');
             if (mounted) {
               setProfile(null);
@@ -77,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         done();
       }
-    }).catch((error) => {
+    }).catch(() => {
       console.error('session load failed');
       if (mounted && !authStateChanged) {
         setSession(null);
@@ -122,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setProfile(null);
               setProfileError(null);
             }
-          } catch (error) {
+          } catch {
             console.error('profile load failed after auth change');
             setProfile(null);
           } finally {
