@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   isAllowedStagingSupabaseTarget,
   CONNECTED_ISKRA_PROJECT_REF,
@@ -7,6 +8,7 @@ import {
 } from './integration/staging-target.mjs';
 
 const STAGING_REF = REQUIRED_STAGING_PROJECT_REF;
+const workflow = await readFile(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
 
 test('accepts only the exact HTTPS URL for a separately identified staging project', () => {
   assert.equal(
@@ -52,4 +54,15 @@ test('rejects missing or malformed project references', () => {
       false,
     );
   }
+});
+
+
+test('hosted staging config audit is read-only and blocks missing Auth/schema protections', () => {
+  assert.match(workflow, /staging-config-audit:[\\s\\S]*?needs: \\[verify, local-database\\]/);
+  assert.match(workflow, /ISKRA_STAGING_PUBLISHABLE_KEY: \\$\\{\\{ vars\\.ISKRA_STAGING_PUBLISHABLE_KEY \\}\\}/);
+  assert.match(workflow, /new URL\\('\\/auth\\/v1\\/settings', baseUrl\\)/);
+  assert.match(workflow, /authSettings\\?\\.disable_signup !== true/);
+  assert.match(workflow, /Accept-Profile': 'private'/);
+  assert.match(workflow, /schemaResponse\\.status !== 406 \\|\\| schemaPayload\\?\\.code !== 'PGRST106'/);
+  assert.match(workflow, /staging-integration:[\\s\\S]*?needs: \\[verify, local-database, staging-config-audit\\]/);
 });
