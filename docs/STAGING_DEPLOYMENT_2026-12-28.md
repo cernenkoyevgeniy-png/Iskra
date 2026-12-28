@@ -22,7 +22,8 @@ The `staging-integration` job in `.github/workflows/ci.yml` is opt-in. When repo
 2. Links the Supabase CLI v2 to the fixed staging project.
 3. Runs `supabase db push --linked --yes` to apply the timestamped migration chain from the repository.
 4. Prints `supabase migration list --linked` for the deployment record.
-5. Runs the existing hosted two-account integration suite.
+5. Deploys only the reviewed `delete-account` and `dispatch-moderation-alerts` Edge Functions to the same fixed staging ref, then lists deployed functions. JWT verification remains enabled; the workflow never uses `--prune`.
+6. Runs the existing hosted two-account integration suite.
 
 The hosted suite checks Auth `disable_signup=true`, verifies that a direct public signup attempt is rejected, and expects direct `private`-schema PostgREST relation/RPC requests to fail with `PGRST106` for anon and both authenticated test users. It also exercises the existing group, DM, privacy and block-filtering flows.
 
@@ -42,13 +43,20 @@ In the Supabase Dashboard, select **Iskra-staging** (verify the project ref abov
 
 The integration suite is designed to fail if either setting is wrong; a closed registration button in the frontend is not sufficient.
 
-### 2. Create two disposable staging test accounts
+
+### 2. Configure staging-only Edge Function settings
+
+After the staging Preview origin is confirmed, set the Edge Function secret `APP_ALLOWED_ORIGINS` in **Iskra-staging only** to the exact HTTPS origin(s) that must call `delete-account`. Do not use wildcards. If this setting is empty, the function intentionally rejects browser-origin requests.
+
+The moderation alert sender is deployed as code but remains inert until a responsible adult has approved and configured a dedicated staging receiver. Its required function secrets are `MODERATION_ALERT_WEBHOOK_URL`, `MODERATION_ALERT_WEBHOOK_SECRET` (at least 32 characters), and `MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS` (exact DNS hostnames only). Keep these secrets unset until the receiver, signature verification, idempotency handling and test route are ready; the function returns HTTP 503 rather than dispatching when configuration is incomplete. Do not point staging alerts at a real-user or production receiver.
+
+### 3. Create two disposable staging test accounts
 
 Create two separate accounts in the **Iskra-staging** Auth user administration interface. They must be disposable, controlled by the responsible adult, and contain no real personal data. Public signup must remain disabled. Do not reuse a founder, adult safety operator, reviewer, or real end-user account.
 
 Record their sign-in email addresses and passwords privately for GitHub Actions secrets. The tests sign in as both accounts and exercise temporary groups/DM/privacy operations; do not use personal accounts.
 
-### 3. Add GitHub Actions repository secrets
+### 4. Add GitHub Actions repository secrets
 
 In GitHub: **Iskra → Settings → Secrets and variables → Actions → New repository secret**.
 
@@ -65,7 +73,7 @@ Add these exact names:
 
 Never add a `service_role` key to client code or expose it in logs. The workflow does not require the service-role key.
 
-### 4. Add the public staging key as a repository variable
+### 5. Add the public staging key as a repository variable
 
 In GitHub: **Iskra → Settings → Secrets and variables → Actions → Variables → New repository variable**.
 
@@ -77,7 +85,7 @@ Add:
 
 This key is intentionally public and is not a service-role or secret key. Store it as a repository **variable**, not as a secret. CI maps it to the runtime variable `ISKRA_TEST_SUPABASE_ANON_KEY` for the Supabase client integration tests. Never use a key from the connected shared project or Production.
 
-### 5. Enable the hosted job
+### 6. Enable the hosted job
 
 In **Settings → Secrets and variables → Actions → Variables**, add repository variable:
 
