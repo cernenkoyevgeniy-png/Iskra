@@ -40,7 +40,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       if (requestId === conversationsRequestId.current) setConversations(items);
     } catch (e) {
       if (requestId === conversationsRequestId.current) {
-        setConversationsError(e instanceof Error ? e.message : 'Не удалось загрузить список чатов');
+        setConversationsError(safeErrorMessage(e, 'Не удалось загрузить список чатов.'));
       }
     } finally {
       if (requestId === conversationsRequestId.current) setLoading(false);
@@ -253,7 +253,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       setHasOlder(list.length === 50);
       await markConversationRead(other.id);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка загрузки');
+      setErr(safeErrorMessage(e, 'Не удалось загрузить сообщения.'));
     } finally {
       setLoading(false);
     }
@@ -269,7 +269,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       setMessages((prev) => [...older, ...prev]);
       setHasOlder(older.length === 50);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось загрузить старые сообщения');
+      setErr(safeErrorMessage(e, 'Не удалось загрузить предыдущие сообщения.'));
     } finally {
       setLoadingOlder(false);
     }
@@ -430,7 +430,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       });
       setText('');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось отправить');
+      setErr(safeErrorMessage(e, 'Не удалось отправить сообщение.'));
     } finally {
       setSending(false);
     }
@@ -449,7 +449,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       );
       setConfirmDeleteId(null);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось удалить сообщение');
+      setErr(safeErrorMessage(e, 'Не удалось удалить сообщение.'));
     } finally {
       setDeleting(false);
     }
