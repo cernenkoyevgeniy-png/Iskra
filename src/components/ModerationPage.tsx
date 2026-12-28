@@ -409,7 +409,7 @@ export default function ModerationPage() {
   };
 
   const removeRejectedImageAndConfirm = async (path: string) => {
-    const { error: storageError } = await supabase.storage.from('match-media').remove([path]);
+    await supabase.storage.from('match-media').remove([path]);
     // The confirmation RPC checks storage.objects itself. This also handles an
     // ambiguous network failure where Storage deleted the object but the response
     // was lost: it can mark the item only when the object is truly absent.
@@ -477,7 +477,7 @@ export default function ModerationPage() {
       if (rpcError) throw rpcError;
 
       if (removeComment && report.comment_image_path) {
-        const { error: storageError } = await supabase.storage
+        await supabase.storage
           .from('match-media')
           .remove([report.comment_image_path]);
         const { error: markError } = await supabase.rpc('mark_match_comment_report_image_cleaned', {
@@ -503,7 +503,7 @@ export default function ModerationPage() {
     setSaving(report.report_id);
     setMatchCommentReportsError(null);
     try {
-      const { error: storageError } = await supabase.storage
+      await supabase.storage
         .from('match-media')
         .remove([report.comment_image_path]);
 
