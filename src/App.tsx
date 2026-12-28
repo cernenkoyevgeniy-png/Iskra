@@ -31,7 +31,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number | null>(null);
-  const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState(0);
+  const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState<number | null>(null);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
   // A lightweight in-app reminder for signed-in moderators. This is not a
@@ -105,7 +105,9 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   }, [user?.id]);
 
   useEffect(() => {
-    setUnreadMatchNotificationsCount(0);
+    // null means the server count is not known yet (or the request failed).
+    // Never present an unavailable count as a misleading zero.
+    setUnreadMatchNotificationsCount(null);
     if (!user?.id) return;
 
     let active = true;

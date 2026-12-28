@@ -832,7 +832,7 @@ function MembersPanel({
       await removeGroupMember(group.id, uid);
       await onRefresh();
     } catch (error) {
-      setActionError(getErrorMessage(error, 'Не удалось удалить участника.'));
+      setActionError(getErrorMessage(error, 'Не удалось удалить участника. Возможно, он уже вышел или является создателем сообщества.'));
     } finally {
       setBusyAction(null);
     }
@@ -907,7 +907,14 @@ function MembersPanel({
                   <button onClick={() => void handleToggleAdmin(m.user_id, !m.is_admin)} disabled={busyAction !== null} className="rounded-full p-1 text-white/55 hover:text-white disabled:opacity-40" title="Админ">
                     <Shield className="h-4 w-4" />
                   </button>
-                  <button onClick={() => void handleRemove(m.user_id)} disabled={busyAction !== null} className="rounded-full p-1 text-white/55 hover:text-rose-300 disabled:opacity-40" title="Удалить">
+                  <button
+                    type="button"
+                    onClick={() => void handleRemove(m.user_id)}
+                    disabled={busyAction !== null || m.user_id === group.created_by}
+                    aria-label={m.user_id === group.created_by ? 'Нельзя исключить создателя сообщества' : 'Исключить участника'}
+                    className="rounded-full p-1 text-white/55 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
+                    title={m.user_id === group.created_by ? 'Создателя нельзя исключить — он может покинуть сообщество сам' : 'Исключить участника'}
+                  >
                     <UserMinus className="h-4 w-4" />
                   </button>
                 </>

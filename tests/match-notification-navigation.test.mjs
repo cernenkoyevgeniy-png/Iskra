@@ -13,14 +13,18 @@ test('unread match notices refresh per signed-in user and count only unread noti
   assert.match(app, /await countMyUnreadMatchNotifications\(\)/);
   assert.doesNotMatch(app, /listMyMatchNotifications/);
   assert.match(app, /setInterval\(\(\) => \{ void refreshMatchNotificationCount\(\); \}, 30000\)/);
-  assert.match(app, /setUnreadMatchNotificationsCount\(0\);\s*if \(!user\?\.id\) return;/);
+  assert.match(app, /useState<number \| null>\(null\)/);
+  assert.match(app, /setUnreadMatchNotificationsCount\(null\);\s*if \(!user\?\.id\) return;/);
 });
 
 test('desktop and mobile navigation show an accessible badge on the Matches tab', () => {
   assert.match(app, /unreadMatchNotificationsCount=\{unreadMatchNotificationsCount\}/);
-  assert.match(nav, /unreadMatchNotificationsCount\?: number/);
+  assert.match(nav, /unreadMatchNotificationsCount\?: number \| null/);
   assert.match(nav, /Матчи, новых уведомлений:/);
-  assert.match(nav, /if \(key === 'matches' && unreadMatchNotificationsCount > 0\)/);
+  assert.match(nav, /if \(key === 'matches' && unreadMatchNotificationsCount === null\)/);
+  assert.match(nav, /Матчи, количество непрочитанных уведомлений временно недоступно/);
+  assert.match(nav, /if \(key === 'matches' && typeof unreadMatchNotificationsCount === 'number' && unreadMatchNotificationsCount > 0\)/);
+  assert.match(nav, /Не удалось загрузить количество непрочитанных уведомлений/);
   assert.match(nav, /renderBadge\(item\.key\)/);
   assert.match(nav, /renderBadge\(item\.key, true\)/);
   assert.match(nav, /value > 99 \? '99\+' : String\(value\)/);

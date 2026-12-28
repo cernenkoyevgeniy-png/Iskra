@@ -13,14 +13,14 @@ function countLabel(value: number): string {
 }
 
 export default function AppNav({
-  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0, unreadMatchNotificationsCount = 0,
+  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0, unreadMatchNotificationsCount = null,
 }: {
   tab: Tab;
   onChange: (t: Tab) => void;
   isModerator?: boolean;
   newReportsCount?: number;
   unreadMessagesCount?: number | null;
-  unreadMatchNotificationsCount?: number;
+  unreadMatchNotificationsCount?: number | null;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
@@ -61,7 +61,10 @@ export default function AppNav({
     if (key === 'chats' && typeof unreadMessagesCount === 'number' && unreadMessagesCount > 0) {
       return `Чаты, непрочитанных сообщений: ${unreadMessagesCount}`;
     }
-    if (key === 'matches' && unreadMatchNotificationsCount > 0) return `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}`;
+    if (key === 'matches' && unreadMatchNotificationsCount === null) return 'Матчи, количество непрочитанных уведомлений временно недоступно';
+    if (key === 'matches' && typeof unreadMatchNotificationsCount === 'number' && unreadMatchNotificationsCount > 0) {
+      return `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}`;
+    }
     return undefined;
   };
 
@@ -107,7 +110,20 @@ export default function AppNav({
         </span>
       );
     }
-    if (key === 'matches' && unreadMatchNotificationsCount > 0) {
+    if (key === 'matches' && unreadMatchNotificationsCount === null) {
+      return (
+        <span
+          title="Не удалось загрузить количество непрочитанных уведомлений"
+          aria-hidden="true"
+          className={mobile
+            ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold leading-none text-ink-950'
+            : 'rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold leading-none text-ink-950'}
+        >
+          ?
+        </span>
+      );
+    }
+    if (key === 'matches' && typeof unreadMatchNotificationsCount === 'number' && unreadMatchNotificationsCount > 0) {
       return (
         <span className={mobile
           ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-sky-500 px-1 text-[9px] font-bold leading-none text-white'

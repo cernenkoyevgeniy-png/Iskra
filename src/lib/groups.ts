@@ -122,12 +122,17 @@ export async function declineInvitation(invitationId: string): Promise<void> {
 }
 
 export async function removeGroupMember(groupId: string, userId: string): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('group_members')
     .delete()
     .eq('group_id', groupId)
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .select('user_id')
+    .maybeSingle();
   if (error) throw error;
+  if (!data) {
+    throw new Error('Участника уже нет в сообществе или его нельзя исключить.');
+  }
 }
 
 export async function setGroupAdmin(groupId: string, userId: string, isAdmin: boolean): Promise<void> {
