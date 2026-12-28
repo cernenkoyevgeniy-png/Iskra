@@ -57,8 +57,8 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
           const count = Number(data);
           setNewReportCount(Number.isFinite(count) ? Math.max(0, count) : 0);
         }
-      } catch (error) {
-        console.warn('Could not refresh the moderator report counter', error);
+      } catch {
+        console.warn('Could not refresh the moderator report counter');
       } finally {
         inFlight = false;
       }
@@ -89,8 +89,8 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       try {
         const count = await getUnreadTotal();
         if (active) setUnreadMessagesCount(count);
-      } catch (error) {
-        console.warn('Could not refresh the unread message counter', error);
+      } catch {
+        console.warn('Could not refresh the unread message counter');
       } finally {
         inFlight = false;
       }
@@ -116,8 +116,8 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       try {
         const count = await countMyUnreadMatchNotifications();
         if (active) setUnreadMatchNotificationsCount(count);
-      } catch (error) {
-        console.warn('Could not refresh the unread match notification counter', error);
+      } catch {
+        console.warn('Could not refresh the unread match notification counter');
       } finally {
         inFlight = false;
       }
