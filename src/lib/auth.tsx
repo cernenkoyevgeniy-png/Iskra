@@ -23,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (requestId !== profileRequestId.current) return;
     if (error) {
       setProfile(null);
-      setProfileError(error.message);
+      setProfileError('Не удалось загрузить профиль. Проверь подключение и повтори попытку.');
       throw error;
     }
     if (!data) {
@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error('profile load failed', error);
             if (mounted) {
               setProfile(null);
-              setProfileError(error instanceof Error ? error.message : 'Не удалось загрузить профиль');
+              setProfileError('Не удалось загрузить профиль. Проверь подключение и повтори попытку.');
             }
           })
           .finally(() => { if (mounted) done(); });
