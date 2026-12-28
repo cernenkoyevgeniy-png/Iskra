@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useEffect, useRef, useState } from 'react';
 import { searchProfiles, listRecommended } from '@/lib/profiles';
 import type { Profile } from '@/lib/types';
@@ -34,7 +35,7 @@ export default function PeoplePage({ onOpenChat, initialSport = null }: { onOpen
       const list = await searchProfiles({ query, interests: picked, city: profile?.city?.trim() || LAUNCH_CITY });
       if (currentRequest === requestId.current) setResults(list.filter((p) => p.id !== user?.id));
     } catch (e) {
-      if (currentRequest === requestId.current) setErr(e instanceof Error ? e.message : 'Ошибка поиска');
+      if (currentRequest === requestId.current) setErr(safeErrorMessage(e, 'Не удалось выполнить поиск пользователей.'));
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
@@ -48,7 +49,7 @@ export default function PeoplePage({ onOpenChat, initialSport = null }: { onOpen
       const list = await listRecommended(24, profile?.city?.trim() || LAUNCH_CITY);
       if (currentRequest === requestId.current) setRecommended(list as unknown as Profile[]);
     } catch (e) {
-      if (currentRequest === requestId.current) setErr(e instanceof Error ? e.message : 'Ошибка загрузки рекомендаций');
+      if (currentRequest === requestId.current) setErr(safeErrorMessage(e, 'Не удалось загрузить рекомендации.'));
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
