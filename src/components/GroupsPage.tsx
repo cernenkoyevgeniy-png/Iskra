@@ -329,7 +329,7 @@ function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }
       }
     } catch (e) {
       if (currentRequest === requestId.current) {
-        setErr(e instanceof Error ? e.message : 'Ошибка поиска');
+        setErr(getErrorMessage(e, 'Не удалось выполнить поиск групп.'));
       }
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
@@ -352,7 +352,7 @@ function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }
       setResults((prev) => prev.map((g) => g.id === groupId ? { ...g, is_member: true, member_count: g.member_count + 1 } : g));
       onJoined();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось вступить');
+      setErr(getErrorMessage(e, 'Не удалось вступить в группу. Попробуй позже.'));
     } finally {
       setJoining(null);
     }
@@ -522,7 +522,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       setMessages((prev) => [...older.map((m) => ({ ...m, sender_nickname: names.get(m.sender_id) ?? 'Участник' })), ...prev]);
       setHasOlder(older.length === 50);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось загрузить старые сообщения');
+      setErr(getErrorMessage(e, 'Не удалось загрузить старые сообщения группы.'));
     } finally {
       setLoadingOlder(false);
     }
@@ -637,7 +637,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       });
       setText('');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось отправить');
+      setErr(getErrorMessage(e, 'Не удалось отправить сообщение. Проверь подключение.'));
     } finally {
       setSending(false);
     }
@@ -1007,7 +1007,7 @@ function InvitationsView({
       await acceptInvitation(id);
       onRespond();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка');
+      setErr(getErrorMessage(e, 'Не удалось обработать приглашение. Попробуй позже.'));
     } finally {
       setBusy(null);
     }
@@ -1020,7 +1020,7 @@ function InvitationsView({
       await declineInvitation(id);
       onRespond();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка');
+      setErr(getErrorMessage(e, 'Не удалось обработать приглашение. Попробуй позже.'));
     } finally {
       setBusy(null);
     }
