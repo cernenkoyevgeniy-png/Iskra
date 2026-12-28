@@ -117,3 +117,16 @@ This section supersedes earlier statements in this checklist saying that no sepa
 - Auth `disable_signup=true` and hosted Data API Exposed Schemas must be configured on Iskra-staging before the hosted acceptance run; the tests fail closed if either check fails.
 
 The staging migration deployment and hosted integration test are **not yet passed**. Keep the overall release decision **NO-GO** and PR #12 Draft/unmerged until those tests and independent adult-safety/legal approvals are complete.
+
+
+## Latest CI evidence — 28 December 2026
+
+CI [#1052](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52346054999) completed successfully for branch head `515e1d2b4a06a91ee759c50ed4b97c49a823b0f2`:
+
+- `verify`: **SUCCESS** — 128 tests, 127 passed, 1 intentionally skipped, no failures; typecheck, lint, dependency checks and production build passed.
+- `local-database`: **SUCCESS** — all 116 repository migrations applied from an empty isolated database, all 46 SQL regression suites passed, and the disposable two-account integration passed.
+- `staging-integration`: **SKIPPED** — the one-time owner-controlled staging settings, test accounts, GitHub Actions secrets and opt-in variable are not yet configured.
+
+The real staging project has been provisioned and the CI workflow is pinned to it. Its hosted DB remains empty until the owner completes the setup in [STAGING_DEPLOYMENT_2026-12-28.md](STAGING_DEPLOYMENT_2026-12-28.md). The settings `disable_signup=true` and exclusion of `private` from Exposed Schemas have not yet been verified.
+
+Do not mark hosted staging, adult staffing, legal review, alerts/on-call, backup/restore or production acceptance as passed based on local CI. Overall release remains **NO-GO**.
