@@ -20,6 +20,7 @@ export default function AccountRestrictionScreen({ restriction, onRefresh, onSig
   const [statement, setStatement] = useState('');
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const appeal = restriction.appeal;
@@ -32,8 +33,9 @@ export default function AccountRestrictionScreen({ restriction, onRefresh, onSig
     try {
       await createAccountEnforcementAppeal(restriction.enforcement_id, statement);
       setSent(true);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось отправить апелляцию.');
+    } catch {
+      // Do not expose raw PostgREST/Postgres errors to a restricted user.
+      setError('Не удалось отправить апелляцию. Проверь подключение и повтори попытку.');
     } finally {
       setSending(false);
     }
@@ -44,10 +46,23 @@ export default function AccountRestrictionScreen({ restriction, onRefresh, onSig
     setError(null);
     try {
       await onRefresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Доступ пока не восстановлен.');
+    } catch {
+      setError('Не удалось проверить восстановление доступа. Повтори попытку позже.');
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    setError(null);
+    try {
+      await onSignOut();
+    } catch {
+      setError('Не удалось завершить сеанс. Повтори попытку.');
+    } finally {
+      setSigningOut(false);
     }
   };
 
@@ -145,8 +160,9 @@ export default function AccountRestrictionScreen({ restriction, onRefresh, onSig
 
         <button
           type="button"
-          onClick={() => void onSignOut()}
-          className="mt-6 inline-flex items-center gap-2 text-sm text-white/50 hover:text-white"
+          onClick={() => void handleSignOut()}
+          disabled={signingOut}
+          className="mt-6 inline-flex items-center gap-2 text-sm text-white/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           <LogOut className="h-4 w-4" /> Выйти из аккаунта
         </button>
