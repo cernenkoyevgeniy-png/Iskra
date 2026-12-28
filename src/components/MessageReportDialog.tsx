@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useState, type FormEvent } from 'react';
 import { AlertCircle, Flag, Loader2, X } from 'lucide-react';
 import { reportChatMessage, type ChatMessageReportReason, type ChatMessageType } from '@/lib/messages';
@@ -37,7 +38,7 @@ export default function MessageReportDialog({
       onSubmitted();
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось отправить жалобу.');
+      setError(safeErrorMessage(cause, 'Не удалось отправить жалобу.'));
     } finally {
       setSending(false);
     }
