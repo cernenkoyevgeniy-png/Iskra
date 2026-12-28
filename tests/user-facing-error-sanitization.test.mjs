@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const groups = await readFile(new URL('../src/components/GroupsPage.tsx', import.meta.url), 'utf8');
+const safetyPanel = await readFile(new URL('../src/components/AccountSafetyPanel.tsx', import.meta.url), 'utf8');
+const moderation = await readFile(new URL('../src/components/ModerationPage.tsx', import.meta.url), 'utf8');
+const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+
+test('groups and safety panel use operation-specific fallback copy instead of raw provider errors', () => {
+  assert.ok(groups.includes('return fallback;'));
+  assert.equal(groups.includes('return error.message'), false);
+  assert.equal(groups.includes('return message;'), false);
+  assert.ok(safetyPanel.includes('return fallback;'));
+  assert.equal(safetyPanel.includes('return error.message'), false);
+});
+
+test('moderation queues never expose raw Postgres/PostgREST exception text', () => {
+  assert.equal(moderation.includes('cause.message'), false);
+  assert.equal(moderation.includes('cause instanceof Error'), false);
+  assert.ok(moderation.includes('Не удалось загрузить жалобы.'));
+  assert.ok(moderation.includes('Очередь сообщений доступна только назначенному взрослому оператору.'));
+  assert.ok(moderation.includes('Проверь очередь очистки позднее.'));
+});
+
+test('background counter failures do not print raw error objects to the browser console', () => {
+  assert.equal(app.includes("console.warn('Could not refresh the moderator report counter', error)"), false);
+  assert.equal(app.includes("console.warn('Could not refresh the unread message counter', error)"), false);
+  assert.equal(app.includes("console.warn('Could not refresh the unread match notification counter', error)"), false);
+});
