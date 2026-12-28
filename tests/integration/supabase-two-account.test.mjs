@@ -237,6 +237,28 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     ensureNoError(membership.error, 'Read accepted group membership');
     assert.ok(membership.data, 'Invitee must become a group member after accepting');
 
+    // Verify that the application’s column-scoped role update works with
+    // PostgREST RETURNING and confirms the affected membership row.
+    const promoteGroupMember = await accountA
+      .from('group_members')
+      .update({ is_admin: true })
+      .eq('group_id', groupId)
+      .eq('user_id', userB.id)
+      .select('user_id')
+      .maybeSingle();
+    ensureNoError(promoteGroupMember.error, 'Promote group member');
+    assert.equal(promoteGroupMember.data?.user_id, userB.id);
+
+    const demoteGroupMember = await accountA
+      .from('group_members')
+      .update({ is_admin: false })
+      .eq('group_id', groupId)
+      .eq('user_id', userB.id)
+      .select('user_id')
+      .maybeSingle();
+    ensureNoError(demoteGroupMember.error, 'Demote group member');
+    assert.equal(demoteGroupMember.data?.user_id, userB.id);
+
     const groupClientMessageId = randomUUID();
     const groupMessagePayload = {
       group_id: groupId,
@@ -294,6 +316,46 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .single();
     ensureNoError(persistedGroupMessage.error, 'Reload group message history');
     assert.equal(persistedGroupMessage.data.body, 'integration group message');
+
+    // An admin can remove a regular member. The affected row must be returned,
+    // a system event must be recorded, and the removed account must lose chat access.
+    const removedMember = await accountA
+      .from('group_members')
+      .delete()
+      .eq('group_id', groupId)
+      .eq('user_id', userB.id)
+      .select('user_id')
+      .maybeSingle();
+    ensureNoError(removedMember.error, 'Remove group member');
+    assert.equal(removedMember.data?.user_id, userB.id);
+
+    const removalEvent = await accountA
+      .from('group_messages')
+      .select('id,message_type')
+      .eq('group_id', groupId)
+      .eq('message_type', 'system')
+      .maybeSingle();
+    ensureNoError(removalEvent.error, 'Read group member removal event');
+    assert.equal(removalEvent.data?.message_type, 'system');
+
+    const removedMemberHistory = await accountB
+      .from('group_messages')
+      .select('id')
+      .eq('group_id', groupId);
+    ensureNoError(removedMemberHistory.error, 'Check removed member chat visibility');
+    assert.equal(removedMemberHistory.data?.length ?? 0, 0, 'Removed member must lose group history access');
+
+    const removedMemberSend = await accountB
+      .from('group_messages')
+      .insert({
+        group_id: groupId,
+        sender_id: userB.id,
+        body: 'must be denied after removal',
+        client_message_id: randomUUID(),
+      })
+      .select('id')
+      .maybeSingle();
+    assert.ok(removedMemberSend.error, 'A removed member must not send into the group');
 
     const clientMessageId = randomUUID();
     const directMessagePayload = {
