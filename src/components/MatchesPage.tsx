@@ -814,7 +814,7 @@ function MyMatches({
     </div>
   );
 }
-export default function MatchesPage() {
+export default function MatchesPage({ onNotificationRead }: { onNotificationRead?: () => void }) {
   const { user } = useAuth();
   const [view, setView] = useState<View>('browse');
   const [filter, setFilter] = useState('');
@@ -1044,6 +1044,7 @@ export default function MatchesPage() {
       setMatchNotifications((current) => current.map((item) => item.notification_id === notificationId
         ? { ...item, read_at: new Date().toISOString() }
         : item));
+      onNotificationRead?.();
     } catch (cause) {
       setError(safeErrorMessage(cause, 'Не удалось отметить уведомление прочитанным.'));
     } finally {

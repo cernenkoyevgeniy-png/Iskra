@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const nav = await readFile(new URL('../src/components/AppNav.tsx', import.meta.url), 'utf8');
 const matches = await readFile(new URL('../src/lib/matches.ts', import.meta.url), 'utf8');
+const matchesPage = await readFile(new URL('../src/components/MatchesPage.tsx', import.meta.url), 'utf8');
 
 test('unread match notices refresh per signed-in user and count only unread notices', () => {
   assert.match(matches, /export async function countMyUnreadMatchNotifications\(/);
@@ -36,4 +37,11 @@ test('desktop and mobile navigation show an accessible badge on the Matches tab'
   assert.match(nav, /moreTriggerRef\.current\?\.focus\(\)/);
   assert.match(nav, /aria-expanded=\{moreOpen\}/);
   assert.match(nav, /aria-controls="iskra-mobile-more-menu"/);
+});
+
+
+test('marking a match notification read immediately updates the navigation badge', () => {
+  assert.match(app, /onNotificationRead=\{\(\) => setUnreadMatchNotificationsCount/);
+  assert.match(matchesPage, /onNotificationRead\?: \(\) => void/);
+  assert.match(matchesPage, /setMatchNotifications\([\s\S]*?onNotificationRead\?\.\(\)/);
 });

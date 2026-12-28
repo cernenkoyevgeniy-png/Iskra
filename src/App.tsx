@@ -164,7 +164,13 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
         }>
           {tab === 'home' && <HomePage onNavigate={navigateTo} onOpenChat={openChat} onSelectSport={selectSport} />}
           {tab === 'match' && <MatchPage onOpenChat={openChat} />}
-          {tab === 'matches' && <MatchesPage />}
+          {tab === 'matches' && (
+            <MatchesPage
+              onNotificationRead={() => setUnreadMatchNotificationsCount((current) =>
+                current === null ? null : Math.max(0, current - 1)
+              )}
+            />
+          )}
           {tab === 'people' && <PeoplePage onOpenChat={openChat} initialSport={peopleInitialSport} />}
           {tab === 'chats' && (
             <ChatsPage

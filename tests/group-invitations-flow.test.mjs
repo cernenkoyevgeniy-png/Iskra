@@ -23,3 +23,10 @@ test('joining a discovered group refreshes the authoritative server count', () =
   assert.match(discover, /await joinGroup\(groupId\);\s*\/\/ Re-read server state[\s\S]*?await search\(\);/);
   assert.equal(discover.includes('member_count: g.member_count + 1'), false);
 });
+
+test('async group refresh callbacks complete before their action handler finishes', () => {
+  assert.match(component, /onJoined: \(\) => Promise<void> \| void/);
+  assert.match(component, /await onJoined\(\)/);
+  assert.match(component, /onRefresh: \(\) => Promise<void> \| void/);
+  assert.match(component, /onInvited: \(\) => Promise<void> \| void/);
+});

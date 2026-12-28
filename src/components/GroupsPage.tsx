@@ -305,7 +305,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   );
 }
 
-function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }) {
+function DiscoverView({ onJoined, city }: { onJoined: () => Promise<void> | void; city: string }) {
   const [query, setQuery] = useState('');
   const [sportFilter, setSportFilter] = useState('all');
   const [results, setResults] = useState<PublicGroup[]>([]);
@@ -352,7 +352,7 @@ function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }
       // Re-read server state instead of guessing the member count. Another
       // tab/session may have joined this group at the same time.
       await search();
-      onJoined();
+      await onJoined();
     } catch (e) {
       setErr(getErrorMessage(e, 'Не удалось вступить в группу. Попробуй позже.'));
     } finally {
@@ -818,7 +818,7 @@ function MembersPanel({
   meId: string;
   onClose: () => void;
   onInvite: () => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<void> | void;
   onLeave: () => void;
 }) {
   const [actionError, setActionError] = useState<string | null>(null);
@@ -845,7 +845,7 @@ function MembersPanel({
       await setGroupAdmin(group.id, uid, val);
       await onRefresh();
     } catch (error) {
-      setActionError(getErrorMessage(error, 'Не удалось изменить права участника.'));
+      setActionError(getErrorMessage(error, 'Не удалось изменить права участника. Возможно, он уже покинул сообщество.'));
     } finally {
       setBusyAction(null);
     }
@@ -936,7 +936,7 @@ function InviteModal({
   group: Group;
   existingIds: Set<string>;
   onClose: () => void;
-  onInvited: () => void;
+  onInvited: () => Promise<void> | void;
 }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Profile[]>([]);

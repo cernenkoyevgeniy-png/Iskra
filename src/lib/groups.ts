@@ -136,12 +136,17 @@ export async function removeGroupMember(groupId: string, userId: string): Promis
 }
 
 export async function setGroupAdmin(groupId: string, userId: string, isAdmin: boolean): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('group_members')
     .update({ is_admin: isAdmin })
     .eq('group_id', groupId)
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .select('user_id')
+    .maybeSingle();
   if (error) throw error;
+  if (!data) {
+    throw new Error('Права участника не изменены: возможно, состав сообщества уже изменился.');
+  }
 }
 
 export async function leaveGroup(groupId: string): Promise<void> {

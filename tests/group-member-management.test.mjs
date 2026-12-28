@@ -20,6 +20,12 @@ test('group UI disables the action that database policy forbids for the creator'
   assert.match(component, /m\.user_id === group\.created_by \? 'Нельзя исключить создателя сообщества'/);
 });
 
+test('admin-role changes confirm that a membership row was actually updated', () => {
+  const update = service.slice(service.indexOf('export async function setGroupAdmin'), service.indexOf('export async function leaveGroup'));
+  assert.match(update, /\.update\(\{ is_admin: isAdmin \}\)[\s\S]*?\.select\('user_id'\)\s*\.maybeSingle\(\)/);
+  assert.match(update, /if \(!data\)[\s\S]*throw new Error/);
+});
+
 test('database RLS explicitly protects the group creator from direct member removal', () => {
   assert.match(policy, /CREATE POLICY gm_delete_self_or_admin/);
   assert.match(policy, /g\.created_by = group_members\.user_id/);
