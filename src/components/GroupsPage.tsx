@@ -19,11 +19,8 @@ import MessageReportDialog from './MessageReportDialog';
 type GroupMemberLite = { user_id: string; is_admin: boolean };
 
 function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'object' && error !== null && 'message' in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === 'string' && message.trim()) return message;
-  }
+  // Database/provider details are diagnostic information, not user-facing copy.
+  void error;
   return fallback;
 }
 
