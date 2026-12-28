@@ -239,17 +239,17 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           >
             <Search className="h-4 w-4" /> Поиск
           </button>
-          {invitations.length > 0 && (
-            <button
-              onClick={() => setView('invites')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-                view === 'invites' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
-              }`}
-            >
-              <Mail className="h-4 w-4" /> Приглашения
+          <button
+            onClick={() => setView('invites')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
+              view === 'invites' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
+            }`}
+          >
+            <Mail className="h-4 w-4" /> Приглашения
+            {invitations.length > 0 && (
               <span className="rounded-full bg-spark-500 px-1.5 text-[10px] font-bold text-white">{invitations.length}</span>
-            </button>
-          )}
+            )}
+          </button>
         </div>
       )}
 
@@ -349,7 +349,9 @@ function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }
     setErr(null);
     try {
       await joinGroup(groupId);
-      setResults((prev) => prev.map((g) => g.id === groupId ? { ...g, is_member: true, member_count: g.member_count + 1 } : g));
+      // Re-read server state instead of guessing the member count. Another
+      // tab/session may have joined this group at the same time.
+      await search();
       onJoined();
     } catch (e) {
       setErr(getErrorMessage(e, 'Не удалось вступить в группу. Попробуй позже.'));
@@ -1021,7 +1023,7 @@ function InvitationsView({
   onRespond,
 }: {
   invitations: GroupInvitation[];
-  onRespond: () => void;
+  onRespond: () => Promise<void> | void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -1031,7 +1033,7 @@ function InvitationsView({
     setErr(null);
     try {
       await acceptInvitation(id);
-      onRespond();
+      await onRespond();
     } catch (e) {
       setErr(getErrorMessage(e, 'Не удалось обработать приглашение. Попробуй позже.'));
     } finally {
@@ -1044,7 +1046,7 @@ function InvitationsView({
     setErr(null);
     try {
       await declineInvitation(id);
-      onRespond();
+      await onRespond();
     } catch (e) {
       setErr(getErrorMessage(e, 'Не удалось обработать приглашение. Попробуй позже.'));
     } finally {
@@ -1081,7 +1083,7 @@ function InvitationsView({
           </div>
           <button
             onClick={() => handleDecline(inv.id)}
-            disabled={busy === inv.id}
+            disabled={busy !== null}
             className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/70 hover:text-white disabled:opacity-50"
           >
             {busy === inv.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
@@ -1089,7 +1091,7 @@ function InvitationsView({
           </button>
           <button
             onClick={() => handleAccept(inv.id)}
-            disabled={busy === inv.id}
+            disabled={busy !== null}
             className="inline-flex items-center gap-1 rounded-full bg-spark-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
             {busy === inv.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
