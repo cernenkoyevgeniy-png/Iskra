@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { LAUNCH_CITY } from '@/lib/types';
@@ -47,7 +48,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
     try {
       setMatches(await listMyMatches());
     } catch (error) {
-      setMatchesError(error instanceof Error ? error.message : 'Не удалось загрузить список партнёров');
+      setMatchesError(safeErrorMessage(error, 'Не удалось загрузить список партнёров'));
     } finally {
       setMatchesLoading(false);
     }
