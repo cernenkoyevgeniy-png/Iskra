@@ -279,6 +279,15 @@ jobs:
           supabase link --project-ref "$ISKRA_STAGING_SUPABASE_PROJECT_REF"
           supabase db push --linked --yes
           supabase migration list --linked
+
+          # Deploy only the reviewed Edge Functions to this fixed staging target.
+          # Do not use --prune: unrelated hosted functions must never be deleted.
+          for function_name in delete-account dispatch-moderation-alerts; do
+            supabase functions deploy "$function_name" \
+              --project-ref "$ISKRA_STAGING_SUPABASE_PROJECT_REF" \
+              --use-api
+          done
+          supabase functions list --project-ref "$ISKRA_STAGING_SUPABASE_PROJECT_REF"
       - name: Run isolated two-account integration tests
         env:
           ISKRA_RUN_INTEGRATION_TESTS: "true"
