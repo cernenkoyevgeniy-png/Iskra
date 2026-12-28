@@ -136,7 +136,11 @@ test('rejected comment images have durable adult-gated cleanup and Storage error
   assert.match(moderationUi, /list_rejected_match_image_cleanup/);
   assert.match(moderationUi, /mark_rejected_match_image_cleaned/);
   assert.match(moderationUi, /Повторить очистку/);
-  assert.match(moderationUi, /const \{ error: storageError \} = await supabase\.storage/);
+  assert.ok(moderationUi.includes("await supabase.storage.from('match-media').remove([path])"));
+  assert.ok(moderationUi.includes("await supabase.rpc('mark_rejected_match_image_cleaned'"));
+  assert.ok(moderationUi.includes('Проверь очередь очистки позднее.'));
+  assert.equal(moderationUi.includes('storageError.message'), false);
+  assert.equal(moderationUi.includes('markError.message'), false);
   assert.match(matchesUi, /pathToClean/);
   assert.match(matchesApi, /class MatchMediaCleanupError/);
   assert.match(matchesApi, /await deleteMatchMediaObject\(path\)/);
