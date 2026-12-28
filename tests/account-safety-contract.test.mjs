@@ -126,3 +126,13 @@ test('legacy report and audit table RLS policies are restricted to the assigned 
   assert.match(legacyReportRls, /ON public\.report_logs[\s\S]*?FOR SELECT[\s\S]*?USING \(private\.is_current_user_active\(\) AND private\.is_verified_safety_operator\(\)\)/);
   assert.match(legacyReportRls, /ON public\.report_logs[\s\S]*?FOR INSERT[\s\S]*?WITH CHECK \(private\.is_current_user_active\(\) AND private\.is_verified_safety_operator\(\)\)/);
 });
+
+
+test('restricted appeal screen never exposes raw backend errors and handles sign-out failures', () => {
+  assert.doesNotMatch(restrictionScreen, /cause\\.message/);
+  assert.match(restrictionScreen, /Не удалось отправить апелляцию\\. Проверь подключение и повтори попытку/);
+  assert.match(restrictionScreen, /Не удалось проверить восстановление доступа/);
+  assert.match(restrictionScreen, /handleSignOut/);
+  assert.match(restrictionScreen, /Не удалось завершить сеанс/);
+  assert.match(restrictionScreen, /disabled=\\{signingOut\\}/);
+});
