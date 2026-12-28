@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
@@ -122,7 +123,7 @@ function MatchCard({
       setComments(rows);
       setHasOlderComments(rows.length === 50);
     } catch (cause) {
-      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось загрузить комментарии.');
+      setCommentsError(safeErrorMessage(cause, 'Не удалось загрузить комментарии.'));
     } finally {
       setCommentsLoading(false);
     }
@@ -144,7 +145,7 @@ function MatchCard({
         );
       });
     } catch (cause) {
-      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось загрузить предыдущие комментарии.');
+      setCommentsError(safeErrorMessage(cause, 'Не удалось загрузить предыдущие комментарии.'));
     } finally {
       setLoadingOlderComments(false);
     }
@@ -191,7 +192,7 @@ function MatchCard({
       setCommentImageError(null);
       await refreshComments();
     } catch (cause) {
-      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось отправить комментарий.');
+      setCommentsError(safeErrorMessage(cause, 'Не удалось отправить комментарий.'));
     } finally {
       sendInFlight.current = false;
       setSending(false);
@@ -220,7 +221,7 @@ function MatchCard({
         setCommentsError('Комментарий удалён. Фото осталось закрытым в хранилище; очистку можно повторить ниже.');
       }
     } catch (cause) {
-      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось удалить комментарий.');
+      setCommentsError(safeErrorMessage(cause, 'Не удалось удалить комментарий.'));
     } finally {
       setDeleting(null);
     }
@@ -239,7 +240,7 @@ function MatchCard({
       setMatchReportDetails('');
       setReportNotice('Жалоба на матч отправлена назначенному модератору.');
     } catch (cause) {
-      setMatchReportError(cause instanceof Error ? cause.message : 'Не удалось отправить жалобу на матч.');
+      setMatchReportError(safeErrorMessage(cause, 'Не удалось отправить жалобу на матч.'));
     } finally {
       setMatchReportSaving(false);
     }
@@ -258,7 +259,7 @@ function MatchCard({
       setReportDetails('');
       setReportNotice('Жалоба отправлена. Её рассмотрит назначенный модератор.');
     } catch (cause) {
-      setCommentsError(cause instanceof Error ? cause.message : 'Не удалось отправить жалобу.');
+      setCommentsError(safeErrorMessage(cause, 'Не удалось отправить жалобу.'));
     } finally {
       setReportSaving(null);
     }
@@ -459,7 +460,7 @@ function MatchCard({
                     setCommentImageBlob(blob);
                     setCommentImagePreview(URL.createObjectURL(blob));
                   } catch (cause) {
-                    setCommentImageError(cause instanceof Error ? cause.message : 'Не удалось обработать фото.');
+                    setCommentImageError(safeErrorMessage(cause, 'Не удалось обработать фото.'));
                   }
                 }} />
               </label>
@@ -522,7 +523,7 @@ function MatchSubmissionForm({
       setError(null);
       if (pendingSubmissionCompletion) onSubmitted(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось очистить временное фото.');
+      setError(safeErrorMessage(cause, 'Не удалось очистить временное фото.'));
     } finally {
       setCoverCleanupBusy(false);
     }
@@ -583,16 +584,16 @@ function MatchSubmissionForm({
               await onOrphanedPhotoAdded(cause.path);
               setPendingSubmissionCompletion(true);
               cleanupMustBeRetried = true;
-              setError(cause.message);
+              setError(safeErrorMessage(cause, 'Не удалось выполнить действие.'));
             } else {
-              setError(cause instanceof Error ? 'Матч создан, но фото не загрузилось: ' + cause.message : 'Матч создан, но фото не удалось загрузить.');
+              setError(safeErrorMessage(cause, 'Матч создан, но фото не удалось загрузить.'));
             }
           }
         }
       }
       if (!cleanupMustBeRetried) onSubmitted(imageAttached);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось отправить матч на проверку.');
+      setError(safeErrorMessage(cause, 'Не удалось отправить матч на проверку.'));
     } finally {
       submissionInFlight.current = false;
       setSaving(false);
@@ -679,7 +680,7 @@ function MatchSubmissionForm({
                 setCoverImageBlob(blob);
                 setCoverImagePreview(URL.createObjectURL(blob));
               } catch (cause) {
-                setCoverImageError(cause instanceof Error ? cause.message : 'Не удалось обработать фото.');
+                setCoverImageError(safeErrorMessage(cause, 'Не удалось обработать фото.'));
               }
             }} />
           </label>
@@ -880,7 +881,7 @@ export default function MatchesPage() {
       }
     } catch (cause) {
       if (requestId === refreshRequestId.current) {
-        setError(cause instanceof Error ? cause.message : 'Не удалось загрузить матчи.');
+        setError(safeErrorMessage(cause, 'Не удалось загрузить матчи.'));
       }
     } finally {
       if (requestId === refreshRequestId.current) setLoading(false);
@@ -904,7 +905,7 @@ export default function MatchesPage() {
       setOrphanedPhotoError(null);
     } catch (cause) {
       if (requestId === orphanedPhotoRequestId.current) {
-        setOrphanedPhotoError(cause instanceof Error ? cause.message : 'Не удалось загрузить список временных фото.');
+        setOrphanedPhotoError(safeErrorMessage(cause, 'Не удалось загрузить список временных фото.'));
       }
     }
   }, [user?.id]);
@@ -934,7 +935,7 @@ export default function MatchesPage() {
       // Preserve a local retry affordance when the recovery listing itself is
       // temporarily unavailable; the Storage policy remains the final authority.
       setOrphanedPhotoPaths((current) => current.includes(path) ? current : [...current, path]);
-      setOrphanedPhotoError(cause instanceof Error ? cause.message : 'Не удалось проверить статус временного фото.');
+      setOrphanedPhotoError(safeErrorMessage(cause, 'Не удалось проверить статус временного фото.'));
     }
   };
 
@@ -974,7 +975,7 @@ export default function MatchesPage() {
       else await joinEvent(match.id);
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось изменить запись на матч.');
+      setError(safeErrorMessage(cause, 'Не удалось изменить запись на матч.'));
     } finally {
       setBusyMatch(null);
     }
@@ -988,7 +989,7 @@ export default function MatchesPage() {
       const summary = await setMatchInterestVote(matchId, vote);
       setInterestByMatchId((current) => ({ ...current, [matchId]: summary }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось сохранить голос.');
+      setError(safeErrorMessage(cause, 'Не удалось сохранить голос.'));
     } finally {
       setBusyInterestMatchId(null);
     }
@@ -1005,7 +1006,7 @@ export default function MatchesPage() {
       setNotice('Заявка на матч отозвана.');
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось отозвать заявку.');
+      setError(safeErrorMessage(cause, 'Не удалось отозвать заявку.'));
     } finally {
       setBusySubmissionId(null);
     }
@@ -1028,7 +1029,7 @@ export default function MatchesPage() {
       setNotice(`Матч отменён. Уведомления отправлены участникам: ${notified}.`);
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось отменить опубликованный матч.');
+      setError(safeErrorMessage(cause, 'Не удалось отменить опубликованный матч.'));
     } finally {
       setBusySubmissionId(null);
     }
@@ -1044,7 +1045,7 @@ export default function MatchesPage() {
         ? { ...item, read_at: new Date().toISOString() }
         : item));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось отметить уведомление прочитанным.');
+      setError(safeErrorMessage(cause, 'Не удалось отметить уведомление прочитанным.'));
     } finally {
       setNotificationBusyId(null);
     }
