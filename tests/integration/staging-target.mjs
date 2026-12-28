@@ -1,4 +1,5 @@
 export const CONNECTED_ISKRA_PROJECT_REF = 'exvtakhkwvfqhdsuajzk';
+export const REQUIRED_STAGING_PROJECT_REF = 'gukdrvrqjcffgtyzaqpn';
 
 const PROJECT_REF_PATTERN = /^[a-z0-9]{20}$/;
 
@@ -6,7 +7,8 @@ export function isAllowedStagingSupabaseTarget(urlValue, projectRef) {
   if (
     typeof projectRef !== 'string' ||
     !PROJECT_REF_PATTERN.test(projectRef) ||
-    projectRef === CONNECTED_ISKRA_PROJECT_REF
+    projectRef === CONNECTED_ISKRA_PROJECT_REF ||
+    projectRef !== REQUIRED_STAGING_PROJECT_REF
   ) {
     return false;
   }
