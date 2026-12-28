@@ -163,13 +163,13 @@ jobs:
     steps:
       - name: Verify hosted Auth signup lock and private-schema isolation
         env:
-          ISKRA_STAGING_PUBLISHABLE_KEY: ${{ secrets.ISKRA_TEST_SUPABASE_ANON_KEY }}
+          ISKRA_STAGING_PUBLISHABLE_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}
         run: |
           node --input-type=module <<'NODE'
           const baseUrl = 'https://gukdrvrqjcffgtyzaqpn.supabase.co';
           const apiKey = process.env.ISKRA_STAGING_PUBLISHABLE_KEY ?? '';
           if (!apiKey.startsWith('sb_publishable_')) {
-            throw new Error('Missing secret ISKRA_TEST_SUPABASE_ANON_KEY; set it to the Iskra-staging sb_publishable_ key for read-only configuration checks.');
+            throw new Error('Missing repository variable ISKRA_STAGING_PUBLISHABLE_KEY; set it to the Iskra-staging sb_publishable_ key for read-only configuration checks.');
           }
 
           const authResponse = await fetch(new URL('/auth/v1/settings', baseUrl), {
@@ -227,7 +227,7 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.ISKRA_STAGING_DB_PASSWORD }}
           ISKRA_TEST_SUPABASE_URL: https://gukdrvrqjcffgtyzaqpn.supabase.co
           ISKRA_STAGING_SUPABASE_PROJECT_REF: gukdrvrqjcffgtyzaqpn
-          ISKRA_TEST_SUPABASE_ANON_KEY: ${{ secrets.ISKRA_TEST_SUPABASE_ANON_KEY }}
+          ISKRA_TEST_SUPABASE_ANON_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}
           ISKRA_TEST_USER_A_EMAIL: ${{ secrets.ISKRA_TEST_USER_A_EMAIL }}
           ISKRA_TEST_USER_A_PASSWORD: ${{ secrets.ISKRA_TEST_USER_A_PASSWORD }}
           ISKRA_TEST_USER_B_EMAIL: ${{ secrets.ISKRA_TEST_USER_B_EMAIL }}
@@ -284,7 +284,7 @@ jobs:
           ISKRA_RUN_INTEGRATION_TESTS: "true"
           ISKRA_TEST_SUPABASE_URL: https://gukdrvrqjcffgtyzaqpn.supabase.co
           ISKRA_STAGING_SUPABASE_PROJECT_REF: gukdrvrqjcffgtyzaqpn
-          ISKRA_TEST_SUPABASE_ANON_KEY: ${{ secrets.ISKRA_TEST_SUPABASE_ANON_KEY }}
+          ISKRA_TEST_SUPABASE_ANON_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}
           ISKRA_TEST_USER_A_EMAIL: ${{ secrets.ISKRA_TEST_USER_A_EMAIL }}
           ISKRA_TEST_USER_A_PASSWORD: ${{ secrets.ISKRA_TEST_USER_A_PASSWORD }}
           ISKRA_TEST_USER_B_EMAIL: ${{ secrets.ISKRA_TEST_USER_B_EMAIL }}
