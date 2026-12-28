@@ -233,9 +233,9 @@ export default function ModerationPage() {
       } else {
         setReports((data ?? []) as ReportRow[]);
       }
-    } catch (cause) {
+    } catch {
       if (requestId === reportsRequestId.current) {
-        setError(cause instanceof Error ? cause.message : 'Не удалось загрузить жалобы.');
+        setError('Не удалось загрузить жалобы.');
         setReports([]);
       }
     } finally {
@@ -250,8 +250,8 @@ export default function ModerationPage() {
       const { data, error: rpcError } = await supabase.rpc('list_pending_match_comment_images');
       if (rpcError) throw rpcError;
       setMatchImages((data ?? []) as MatchImageReviewRow[]);
-    } catch (cause) {
-      setMatchImagesError(cause instanceof Error ? cause.message : 'Не удалось загрузить фото на проверку.');
+    } catch {
+      setMatchImagesError('Не удалось загрузить фото на проверку.');
       setMatchImages([]);
     } finally {
       setMatchImagesLoading(false);
@@ -265,8 +265,8 @@ export default function ModerationPage() {
       const { data, error: rpcError } = await supabase.rpc('list_rejected_match_image_cleanup');
       if (rpcError) throw rpcError;
       setRejectedImageCleanup((data ?? []) as MatchImageCleanupRow[]);
-    } catch (cause) {
-      setRejectedImageCleanupError(cause instanceof Error ? cause.message : 'Не удалось загрузить очередь очистки фото.');
+    } catch {
+      setRejectedImageCleanupError('Не удалось загрузить очередь очистки фото.');
       setRejectedImageCleanup([]);
     } finally {
       setRejectedImageCleanupLoading(false);
@@ -280,8 +280,8 @@ export default function ModerationPage() {
       const { data, error: rpcError } = await supabase.rpc('list_match_comment_reports', { p_status: null });
       if (rpcError) throw rpcError;
       setMatchCommentReports((data ?? []) as MatchCommentReportRow[]);
-    } catch (cause) {
-      setMatchCommentReportsError(cause instanceof Error ? cause.message : 'Не удалось загрузить жалобы на комментарии.');
+    } catch {
+      setMatchCommentReportsError('Не удалось загрузить жалобы на комментарии.');
       setMatchCommentReports([]);
     } finally {
       setMatchCommentReportsLoading(false);
@@ -295,8 +295,8 @@ export default function ModerationPage() {
       const { data, error: rpcError } = await supabase.rpc('list_match_reports', { p_status: null });
       if (rpcError) throw rpcError;
       setMatchReports((data ?? []) as MatchReportRow[]);
-    } catch (cause) {
-      setMatchReportsError(cause instanceof Error ? cause.message : 'Не удалось загрузить жалобы на матчи.');
+    } catch {
+      setMatchReportsError('Не удалось загрузить жалобы на матчи.');
       setMatchReports([]);
     } finally {
       setMatchReportsLoading(false);
@@ -310,10 +310,8 @@ export default function ModerationPage() {
       const { data, error: rpcError } = await supabase.rpc('list_message_reports', { p_status: null });
       if (rpcError) throw rpcError;
       setMessageReports((data ?? []) as MessageReportRow[]);
-    } catch (cause) {
-      setMessageReportsError(cause instanceof Error
-        ? cause.message
-        : 'Очередь сообщений доступна только назначенному взрослому оператору.');
+    } catch {
+      setMessageReportsError('Очередь сообщений доступна только назначенному взрослому оператору.');
       setMessageReports([]);
     } finally {
       setMessageReportsLoading(false);
@@ -363,9 +361,9 @@ export default function ModerationPage() {
       setHistory([...userLogs, ...commentLogs, ...matchLogs].sort((a, b) =>
         b.created_at.localeCompare(a.created_at)
       ).slice(0, 100));
-    } catch (cause) {
+    } catch {
       if (requestId === historyRequestId.current) {
-        setHistoryError(cause instanceof Error ? cause.message : 'Не удалось загрузить историю модерации.');
+        setHistoryError('Не удалось загрузить историю модерации.');
         setHistory([]);
       }
     } finally {
@@ -431,9 +429,9 @@ export default function ModerationPage() {
     try {
       await removeRejectedImageAndConfirm(row.image_path);
       await loadRejectedImageCleanup();
-    } catch (cause) {
+    } catch {
       await loadRejectedImageCleanup();
-      setRejectedImageCleanupError(cause instanceof Error ? cause.message : 'Не удалось очистить отклонённое фото.');
+      setRejectedImageCleanupError('Не удалось очистить отклонённое фото.');
     } finally {
       setSaving(null);
     }
@@ -453,16 +451,16 @@ export default function ModerationPage() {
         let cleanupFailure: string | null = null;
         try {
           await removeRejectedImageAndConfirm(row.image_path);
-        } catch (cause) {
+        } catch {
           cleanupFailure = 'Фото отклонено; файл добавлен в очередь повторной очистки. ' +
-            (cause instanceof Error ? cause.message : '');
+            ('');
         }
         await loadRejectedImageCleanup();
         if (cleanupFailure) setRejectedImageCleanupError(cleanupFailure);
       }
       await loadMatchImages();
-    } catch (cause) {
-      setMatchImagesError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по фото.');
+    } catch {
+      setMatchImagesError('Не удалось сохранить решение по фото.');
     } finally {
       setSaving(null);
     }
@@ -496,8 +494,8 @@ export default function ModerationPage() {
 
       await loadMatchCommentReports();
       if (view === 'history') await loadHistory();
-    } catch (cause) {
-      setMatchCommentReportsError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по жалобе.');
+    } catch {
+      setMatchCommentReportsError('Не удалось сохранить решение по жалобе.');
     } finally {
       setSaving(null);
     }
@@ -520,8 +518,8 @@ export default function ModerationPage() {
         throw new Error(storageMessage + markError.message);
       }
       await loadMatchCommentReports();
-    } catch (cause) {
-      setMatchCommentReportsError(cause instanceof Error ? cause.message : 'Не удалось очистить фото из хранилища.');
+    } catch {
+      setMatchCommentReportsError('Не удалось очистить фото из хранилища.');
     } finally {
       setSaving(null);
     }
@@ -544,8 +542,8 @@ export default function ModerationPage() {
       });
       if (rpcError) throw rpcError;
       await loadMessageReports();
-    } catch (cause) {
-      setMessageReportsError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по жалобе.');
+    } catch {
+      setMessageReportsError('Не удалось сохранить решение по жалобе.');
     } finally {
       setSaving(null);
     }
@@ -569,8 +567,8 @@ export default function ModerationPage() {
       if (rpcError) throw rpcError;
       await loadMatchReports();
       if (view === 'history') await loadHistory();
-    } catch (cause) {
-      setMatchReportsError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по жалобе на матч.');
+    } catch {
+      setMatchReportsError('Не удалось сохранить решение по жалобе на матч.');
     } finally {
       setSaving(null);
     }
@@ -592,8 +590,8 @@ export default function ModerationPage() {
         // Keep the audit panel fresh when a decision is made from the reports view.
         if (view === 'history') await loadHistory();
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось обновить статус жалобы.');
+    } catch {
+      setError('Не удалось обновить статус жалобы.');
     } finally {
       setSaving(null);
     }
