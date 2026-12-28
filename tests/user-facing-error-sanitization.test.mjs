@@ -6,6 +6,19 @@ const groups = await readFile(new URL('../src/components/GroupsPage.tsx', import
 const safetyPanel = await readFile(new URL('../src/components/AccountSafetyPanel.tsx', import.meta.url), 'utf8');
 const moderation = await readFile(new URL('../src/components/ModerationPage.tsx', import.meta.url), 'utf8');
 const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const protectedScreenPaths = [
+  '../src/components/AuthScreen.tsx',
+  '../src/components/ProfilePage.tsx',
+  '../src/components/MatchesPage.tsx',
+  '../src/components/MatchPage.tsx',
+  '../src/components/EventsPage.tsx',
+  '../src/components/ChatsPage.tsx',
+  '../src/components/MessageReportDialog.tsx',
+  '../src/components/UserProfileModal.tsx',
+];
+const protectedScreens = await Promise.all(
+  protectedScreenPaths.map((path) => readFile(new URL(path, import.meta.url), 'utf8')),
+);
 
 test('groups and safety panel use operation-specific fallback copy instead of raw provider errors', () => {
   assert.ok(groups.includes('return fallback;'));
@@ -34,4 +47,13 @@ test('background counter failures do not print raw error objects to the browser 
   assert.equal(app.includes("console.warn('Could not refresh the unread match notification counter', error)"), false);
   assert.equal(app.includes("console.warn('Could not refresh the moderator report counter', error)"), false);
   assert.equal(app.includes("console.warn('Could not refresh the unread message counter', error)"), false);
+});
+
+
+test('authentication, profile, sports and chat screens use safe backend error copy', () => {
+  for (const screen of protectedScreens) {
+    assert.ok(screen.includes("from '@/lib/safeErrorMessage'"));
+    assert.equal(screen.includes('error.message'), false);
+    assert.equal(screen.includes('cause.message'), false);
+  }
 });
