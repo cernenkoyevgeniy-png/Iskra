@@ -69,3 +69,17 @@ test('hosted staging config audit is read-only and blocks missing Auth/schema pr
   assert.ok(workflow.includes("schemaResponse.status !== 406 || schemaPayload?.code !== 'PGRST106'"));
   assert.ok(workflow.includes('needs: [verify, local-database, staging-config-audit]'));
 });
+
+const supabaseConfig = await readFile(new URL('../supabase/config.toml', import.meta.url), 'utf8');
+
+test('staging deployment applies migrations and deploys only the two reviewed Edge Functions', () => {
+  assert.ok(workflow.includes('supabase db push --linked --yes'));
+  assert.ok(workflow.includes('for function_name in delete-account dispatch-moderation-alerts; do'));
+  assert.ok(workflow.includes('supabase functions deploy "$function_name"'));
+  assert.ok(workflow.includes('--project-ref "$ISKRA_STAGING_SUPABASE_PROJECT_REF"'));
+  assert.ok(workflow.includes('supabase functions list --project-ref "$ISKRA_STAGING_SUPABASE_PROJECT_REF"'));
+  assert.equal(workflow.includes('supabase functions deploy --prune'), false);
+  assert.equal(workflow.includes('supabase functions deploy --no-verify-jwt'), false);
+  assert.match(supabaseConfig, /\[functions\.delete-account\]\s+verify_jwt = true/);
+  assert.match(supabaseConfig, /\[functions\.dispatch-moderation-alerts\]\s+verify_jwt = true/);
+});
