@@ -451,8 +451,7 @@ export default function ModerationPage() {
         try {
           await removeRejectedImageAndConfirm(row.image_path);
         } catch {
-          cleanupFailure = 'Фото отклонено; файл добавлен в очередь повторной очистки. ' +
-            ('');
+          cleanupFailure = 'Фото отклонено; файл добавлен в очередь повторной очистки. Проверь очередь очистки позднее.';
         }
         await loadRejectedImageCleanup();
         if (cleanupFailure) setRejectedImageCleanupError(cleanupFailure);
