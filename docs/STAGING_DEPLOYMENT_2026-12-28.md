@@ -90,3 +90,22 @@ After those settings and secrets are in place, the next update to PR #12's branc
 - Never point it at `exvtakhkwvfqhdsuajzk` or any Production project.
 - Do not set public signup or match/event publishing to enabled as part of staging setup.
 - A successful hosted integration job is technical staging evidence only; it is not legal approval, adult safeguarding approval, or production release approval.
+
+
+## Latest verification — 28 December 2026
+
+CI [#1052](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52346054999) completed for branch head `515e1d2b4a06a91ee759c50ed4b97c49a823b0f2`:
+
+- `verify`: **SUCCESS** — 128 tests, 127 passed, 1 intentionally skipped (hosted two-account test is opt-in); TypeScript, lint, dependency advisory checks, production dependency audit and production build passed.
+- `local-database`: **SUCCESS** — the complete 116-file migration chain applied from an empty local database, all 46 SQL regression files ran, and the isolated two-account Auth/PostgREST test passed. Disposable local accounts were deleted.
+- `staging-integration`: **SKIPPED** — required owner-managed repository variable and secrets are not yet configured. This is not a hosted staging pass.
+
+Staging inventory still reports zero applied repository migrations, zero application tables and zero Edge Functions. Its system schemas (Auth, Storage, Realtime and Vault) are Supabase-managed and are not application tables.
+
+The unit-test fixture with a placeholder staging ref was corrected to the actual dedicated project ref. The exact-target guard now accepts only `gukdrvrqjcffgtyzaqpn` and rejects the connected shared project and all other refs.
+
+## Remaining owner-controlled blockers
+
+A project owner must complete the one-time setup in section 3 before hosted CI can run: set staging Auth `disable_signup=true`, exclude `private` from managed Exposed Schemas, create two disposable test accounts, add the staging-only GitHub Actions secrets, and enable the opt-in repository variable. No passwords, access tokens or account credentials should be sent in chat.
+
+The shared project and Production remain untouched. Keep PR #12 Draft/unmerged and public launch **NO-GO** until hosted staging checks, adult safeguarding and legal gates are independently completed.
