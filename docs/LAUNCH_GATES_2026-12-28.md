@@ -130,3 +130,10 @@ CI [#1052](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/5234605499
 The real staging project has been provisioned and the CI workflow is pinned to it. Its hosted DB remains empty until the owner completes the setup in [STAGING_DEPLOYMENT_2026-12-28.md](STAGING_DEPLOYMENT_2026-12-28.md). The settings `disable_signup=true` and exclusion of `private` from Exposed Schemas have not yet been verified.
 
 Do not mark hosted staging, adult staffing, legal review, alerts/on-call, backup/restore or production acceptance as passed based on local CI. Overall release remains **NO-GO**.
+
+
+## Added release gate: managed staging configuration audit
+
+A new CI job runs read-only checks against the fixed staging project. It requires the managed Auth signup switch to be disabled and PostgREST to reject the private schema with `PGRST106`. Until the publishable key repository variable exists and both settings pass, CI reports this as an explicit failure rather than a silent skip. The hosted two-account suite remains separately opt-in.
+
+Latest fully completed CI evidence before this job was added is #1052; the updated pipeline must pass again before marking implementation verified. Overall release remains **NO-GO**.
