@@ -52,7 +52,11 @@ test('removed comment image paths remain available for verified operator cleanup
   assert.match(migration, /l\.action = 'comment_removed'/);
   assert.match(migration, /operator_user_id = auth\.uid\(\)/);
   assert.match(migration, /operator_verified = true/);
-  assert.match(moderationUi, /supabase\.storage[\s\S]*?remove\(\[report\.comment_image_path\]\)/);
+  assert.ok(moderationUi.includes("await supabase.storage.from('match-media').remove([path])"));
+  assert.ok(moderationUi.includes("await supabase.rpc('mark_rejected_match_image_cleaned'"));
+  assert.ok(moderationUi.includes('Проверь очередь очистки позднее.'));
+  assert.equal(moderationUi.includes('storageError.message'), false);
+  assert.equal(moderationUi.includes('markError.message'), false);
   assert.match(moderationUi, /mark_match_comment_report_image_cleaned/);
   assert.match(moderationUi, /Очистить фото из хранилища/);
   assert.match(matchesUi, /Очистить временные фото|Повторить очистку временного фото/);
