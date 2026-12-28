@@ -164,20 +164,53 @@ export async function fetchGroupMessages(
   return ((data ?? []) as GroupMessage[]).reverse();
 }
 
-export async function sendGroupMessage(groupId: string, body: string): Promise<GroupMessage> {
+export async function sendGroupMessage(
+  groupId: string,
+  body: string,
+  clientMessageId: string,
+): Promise<GroupMessage> {
   const trimmed = normalizeMessageBody(body);
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientMessageId)) {
+    throw new Error('Не удалось подготовить сообщение. Обнови чат и попробуй снова.');
+  }
+
   const { data, error } = await supabase
     .from('group_messages')
-    .insert({ group_id: groupId, sender_id: me.id, body: trimmed })
+    .insert({
+      group_id: groupId,
+      sender_id: me.id,
+      body: trimmed,
+      client_message_id: clientMessageId,
+    })
     .select('*')
     .maybeSingle();
-  if (error) throw error;
-  if (!data) {
-    // Never invent a database ID: follow-up actions and realtime reconciliation
-    // must use the actual row returned by Supabase.
-    throw new Error('Сообщение отправлено, но сервер не вернул его запись. Обнови чат перед повторной отправкой.');
+
+  if (!error && data) return data as GroupMessage;
+
+  // A client timeout can happen after the transaction commits. Look up the
+  // same per-group key before the UI offers a retry.
+  const { data: existing, error: lookupError } = await supabase
+    .from('group_messages')
+    .select('*')
+    .eq('group_id', groupId)
+    .eq('sender_id', me.id)
+    .eq('client_message_id', clientMessageId)
+    .maybeSingle();
+
+  if (lookupError) {
+    if (error) throw error;
+    throw lookupError;
   }
-  return data as GroupMessage;
+
+  if (existing) {
+    if (existing.body !== trimmed) {
+      throw new Error('Идентификатор отправки уже связан с другим сообщением.');
+    }
+    return existing as GroupMessage;
+  }
+
+  if (error) throw error;
+  throw new Error('Не удалось подтвердить отправку сообщения. Повтори попытку.');
 }

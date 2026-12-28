@@ -47,6 +47,15 @@ BEGIN
     RAISE EXCEPTION 'direct-message idempotency key immutability trigger is missing';
   END IF;
 
+  IF NOT has_column_privilege(
+    'authenticated', 'public.direct_messages', 'client_message_id', 'INSERT'
+  ) THEN
+    RAISE EXCEPTION 'authenticated must have INSERT on the new idempotency column';
+  END IF;
+  IF has_table_privilege('authenticated', 'public.direct_messages', 'INSERT') THEN
+    RAISE EXCEPTION 'direct_messages must not regain broad table-level INSERT';
+  END IF;
+
   IF has_function_privilege(
     'authenticated',
     'private.prevent_direct_message_idempotency_key_change()',

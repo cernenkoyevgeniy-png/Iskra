@@ -237,13 +237,55 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     ensureNoError(membership.error, 'Read accepted group membership');
     assert.ok(membership.data, 'Invitee must become a group member after accepting');
 
+    const groupClientMessageId = randomUUID();
+    const groupMessagePayload = {
+      group_id: groupId,
+      sender_id: userB.id,
+      body: 'integration group message',
+      client_message_id: groupClientMessageId,
+    };
     const groupMessage = await accountB
       .from('group_messages')
-      .insert({ group_id: groupId, sender_id: userB.id, body: 'integration group message' })
-      .select('id,body')
+      .insert(groupMessagePayload)
+      .select('id,body,client_message_id')
       .single();
     ensureNoError(groupMessage.error, 'Send group message after joining');
     assert.equal(groupMessage.data.body, 'integration group message');
+    assert.equal(groupMessage.data.client_message_id, groupClientMessageId);
+
+    const groupReplay = await accountB
+      .from('group_messages')
+      .insert(groupMessagePayload)
+      .select('id')
+      .maybeSingle();
+    assert.equal(groupReplay.error?.code, '23505', 'Repeated group-message key must not insert a second message');
+
+    const groupReconciled = await accountB
+      .from('group_messages')
+      .select('id,body')
+      .eq('group_id', groupId)
+      .eq('sender_id', userB.id)
+      .eq('client_message_id', groupClientMessageId)
+      .maybeSingle();
+    ensureNoError(groupReconciled.error, 'Reconcile repeated group-message send');
+    assert.equal(groupReconciled.data?.id, groupMessage.data.id);
+    assert.equal(groupReconciled.data?.body, groupMessagePayload.body);
+
+    const groupDuplicateCount = await accountB
+      .from('group_messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('group_id', groupId)
+      .eq('sender_id', userB.id)
+      .eq('client_message_id', groupClientMessageId);
+    ensureNoError(groupDuplicateCount.error, 'Count rows for the group idempotency key');
+    assert.equal(groupDuplicateCount.count, 1, 'One group send must create exactly one row');
+
+    const groupMismatchedReplay = await accountB
+      .from('group_messages')
+      .insert({ ...groupMessagePayload, body: 'different group message body' })
+      .select('id')
+      .maybeSingle();
+    assert.equal(groupMismatchedReplay.error?.code, '23505', 'The same group key cannot create a different body');
 
     const persistedGroupMessage = await accountA
       .from('group_messages')

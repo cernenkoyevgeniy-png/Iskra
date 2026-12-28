@@ -437,6 +437,18 @@ function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }
   );
 }
 
+function mergeGroupMessage(
+  current: (GroupMessage & { sender_nickname: string })[],
+  incoming: GroupMessage,
+  nickname: string,
+): (GroupMessage & { sender_nickname: string })[] {
+  const merged = new Map(current.map((message) => [message.id, message]));
+  merged.set(incoming.id, { ...incoming, sender_nickname: nickname });
+  return [...merged.values()].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+  );
+}
+
 function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<(GroupMessage & { sender_nickname: string })[]>([]);
@@ -455,6 +467,8 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   const [inviteOpen, setInviteOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const refreshRequestId = useRef(0);
+  const pendingMessageIds = useRef(new Map<string, string>());
+  const sendingRef = useRef(false);
 
   const me = members.find((m) => m.user_id === user?.id);
   const isAdmin = !!me?.is_admin;
@@ -583,12 +597,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         (payload) => {
           const m = payload.new as GroupMessage;
           const nickname = memberNamesRef.current.get(m.sender_id) ?? 'Участник';
-          setMessages((prev) => {
-            if (prev.some((x) => x.id === m.id)) return prev;
-            const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.group_id === m.group_id && x.created_at <= m.created_at);
-            if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? { ...m, sender_nickname: nickname } : x);
-            return [...prev, { ...m, sender_nickname: nickname }];
-          });
+          setMessages((prev) => mergeGroupMessage(prev, m, nickname));
         },
       )
       .on(
@@ -625,20 +634,37 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   }, [messages]);
 
   const handleSend = async () => {
-    if (sending || !text.trim()) return;
+    if (sendingRef.current || sending || !text.trim()) return;
     const body = text.trim();
+    const clientMessageId = pendingMessageIds.current.get(body) ?? crypto.randomUUID();
+    pendingMessageIds.current.set(body, clientMessageId);
+
+    if (messages.some((message) => message.client_message_id === clientMessageId)) {
+      pendingMessageIds.current.delete(body);
+      setText((current) => current === body ? '' : current);
+      setErr(null);
+      return;
+    }
+
+    sendingRef.current = true;
     setSending(true);
     setErr(null);
     try {
-      const m = await sendGroupMessage(group.id, body);
-      setMessages((prev) => {
-        if (prev.some((x) => x.id === m.id)) return prev;
-        return [...prev, { ...m, sender_nickname: 'ты' }];
-      });
-      setText('');
+      const m = await sendGroupMessage(group.id, body, clientMessageId);
+      setMessages((prev) => mergeGroupMessage(prev, m, 'ты'));
+      if (pendingMessageIds.current.get(body) === clientMessageId) {
+        pendingMessageIds.current.delete(body);
+      }
+      // Preserve text typed while the previous request was in flight.
+      setText((current) => current === body ? '' : current);
     } catch (e) {
-      setErr(getErrorMessage(e, 'Не удалось отправить сообщение. Проверь подключение.'));
+      // Keep the draft and idempotency key for a safe retry after a timeout.
+      setErr(getErrorMessage(
+        e,
+        'Не удалось подтвердить отправку. Черновик сохранён. Нажми «Отправить» ещё раз — повтор не создаст копию сообщения.',
+      ));
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
