@@ -163,13 +163,13 @@ jobs:
     steps:
       - name: Verify hosted Auth signup lock and private-schema isolation
         env:
-          ISKRA_STAGING_PUBLISHABLE_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}
+          ISKRA_STAGING_PUBLISHABLE_KEY: ${{ secrets.ISKRA_TEST_SUPABASE_ANON_KEY }}
         run: |
           node --input-type=module <<'NODE'
           const baseUrl = 'https://gukdrvrqjcffgtyzaqpn.supabase.co';
           const apiKey = process.env.ISKRA_STAGING_PUBLISHABLE_KEY ?? '';
           if (!apiKey.startsWith('sb_publishable_')) {
-            throw new Error('Missing repository variable ISKRA_STAGING_PUBLISHABLE_KEY; the public staging publishable key is required for read-only configuration checks.');
+            throw new Error('Missing secret ISKRA_TEST_SUPABASE_ANON_KEY; set it to the Iskra-staging sb_publishable_ key for read-only configuration checks.');
           }
 
           const authResponse = await fetch(new URL('/auth/v1/settings', baseUrl), {
