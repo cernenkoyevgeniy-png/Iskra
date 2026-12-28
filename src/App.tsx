@@ -90,6 +90,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
         const count = await getUnreadTotal();
         if (active) setUnreadMessagesCount(count);
       } catch {
+        if (active) setUnreadMessagesCount(null);
         console.warn('Could not refresh the unread message counter');
       } finally {
         inFlight = false;
@@ -119,6 +120,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
         const count = await countMyUnreadMatchNotifications();
         if (active) setUnreadMatchNotificationsCount(count);
       } catch {
+        if (active) setUnreadMatchNotificationsCount(null);
         console.warn('Could not refresh the unread match notification counter');
       } finally {
         inFlight = false;

@@ -45,3 +45,8 @@ test('marking a match notification read immediately updates the navigation badge
   assert.match(matchesPage, /onNotificationRead\?: \(\) => void/);
   assert.match(matchesPage, /setMatchNotifications\([\s\S]*?onNotificationRead\?\.\(\)/);
 });
+
+test('unread badges return to an unknown state after a later refresh fails', () => {
+  assert.match(app, /if \(active\) setUnreadMessagesCount\(null\)/);
+  assert.match(app, /if \(active\) setUnreadMatchNotificationsCount\(null\)/);
+});
