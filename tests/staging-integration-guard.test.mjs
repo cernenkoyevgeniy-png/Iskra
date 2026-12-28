@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {
   isAllowedStagingSupabaseTarget,
   CONNECTED_ISKRA_PROJECT_REF,
+  REQUIRED_STAGING_PROJECT_REF,
 } from './integration/staging-target.mjs';
 
-const STAGING_REF = 'abcdefghijklmnopqrst';
+const STAGING_REF = REQUIRED_STAGING_PROJECT_REF;
 
 test('accepts only the exact HTTPS URL for a separately identified staging project', () => {
   assert.equal(
