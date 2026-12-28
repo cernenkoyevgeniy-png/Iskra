@@ -253,12 +253,61 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     ensureNoError(persistedGroupMessage.error, 'Reload group message history');
     assert.equal(persistedGroupMessage.data.body, 'integration group message');
 
+    const clientMessageId = randomUUID();
+    const directMessagePayload = {
+      sender_id: userA.id,
+      recipient_id: userB.id,
+      body: 'integration direct message',
+      client_message_id: clientMessageId,
+    };
     const dm = await accountA
       .from('direct_messages')
-      .insert({ sender_id: userA.id, recipient_id: userB.id, body: 'integration direct message' })
-      .select('id,body,deleted_at')
+      .insert(directMessagePayload)
+      .select('id,body,deleted_at,client_message_id')
       .single();
     ensureNoError(dm.error, 'Send direct message');
+    assert.equal(dm.data.client_message_id, clientMessageId);
+
+    // Replaying the same logical send with the same idempotency key must be
+    // rejected by the unique constraint, then reconciled to the original row.
+    const replay = await accountA
+      .from('direct_messages')
+      .insert(directMessagePayload)
+      .select('id')
+      .maybeSingle();
+    assert.equal(replay.error?.code, '23505', 'Repeated idempotency key must not insert a second message');
+
+    const reconciled = await accountA
+      .from('direct_messages')
+      .select('id,body,recipient_id')
+      .eq('sender_id', userA.id)
+      .eq('client_message_id', clientMessageId)
+      .maybeSingle();
+    ensureNoError(reconciled.error, 'Reconcile the repeated direct-message send');
+    assert.equal(reconciled.data?.id, dm.data.id, 'Retry must resolve to the original message row');
+    assert.equal(reconciled.data?.body, directMessagePayload.body);
+    assert.equal(reconciled.data?.recipient_id, userB.id);
+
+    const duplicateCount = await accountA
+      .from('direct_messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('sender_id', userA.id)
+      .eq('client_message_id', clientMessageId);
+    ensureNoError(duplicateCount.error, 'Count rows for the idempotency key');
+    assert.equal(duplicateCount.count, 1, 'One logical send must create exactly one row');
+
+    const mismatchedReplay = await accountA
+      .from('direct_messages')
+      .insert({ ...directMessagePayload, body: 'different message body' })
+      .select('id')
+      .maybeSingle();
+    assert.equal(mismatchedReplay.error?.code, '23505', 'The same idempotency key cannot create a different body');
+
+    const changeIdempotencyKey = await accountA
+      .from('direct_messages')
+      .update({ client_message_id: randomUUID() })
+      .eq('id', dm.data.id);
+    assert.ok(changeIdempotencyKey.error, 'A persisted message idempotency key must be immutable');
 
     const readReceipt = await accountB
       .from('direct_messages')
