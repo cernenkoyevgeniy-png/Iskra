@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import SparkMark from '@/components/SparkMark';
@@ -37,7 +38,7 @@ export default function AuthScreen() {
         throw signInError;
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось войти. Попробуй ещё раз.');
+      setError(safeErrorMessage(cause, 'Не удалось войти. Попробуй ещё раз.'));
     } finally {
       setLoading(false);
     }
