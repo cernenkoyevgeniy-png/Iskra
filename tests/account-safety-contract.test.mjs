@@ -130,18 +130,19 @@ test('legacy report and audit table RLS policies are restricted to the assigned 
 
 
 test('restricted appeal screen never exposes raw backend errors and handles sign-out failures', () => {
-  assert.doesNotMatch(restrictionScreen, /cause\\.message/);
-  assert.match(restrictionScreen, /Не удалось отправить апелляцию\\. Проверь подключение и повтори попытку/);
-  assert.match(restrictionScreen, /Не удалось проверить восстановление доступа/);
-  assert.match(restrictionScreen, /handleSignOut/);
-  assert.match(restrictionScreen, /Не удалось завершить сеанс/);
-  assert.match(restrictionScreen, /disabled=\\{signingOut\\}/);
+  assert.equal(restrictionScreen.includes('cause.message'), false);
+  assert.ok(restrictionScreen.includes('Не удалось отправить апелляцию. Проверь подключение и повтори попытку.'));
+  assert.ok(restrictionScreen.includes('Не удалось проверить восстановление доступа.'));
+  assert.ok(restrictionScreen.includes('handleSignOut'));
+  assert.ok(restrictionScreen.includes('Не удалось завершить сеанс.'));
+  assert.ok(restrictionScreen.includes('disabled={signingOut}'));
 });
 
-
 test('AuthProvider never exposes or logs raw Supabase profile/session errors', () => {
-  assert.match(authProvider, /Не удалось загрузить профиль\\. Проверь подключение и повтори попытку/);
-  assert.doesNotMatch(authProvider, /setProfileError\\(error\\.message\\)/);
-  assert.doesNotMatch(authProvider, /setProfileError\\(error instanceof Error/);
-  assert.doesNotMatch(authProvider, /console\\.error\\([^)]*,\\s*error\\)/);
+  assert.ok(authProvider.includes('Не удалось загрузить профиль. Проверь подключение и повтори попытку.'));
+  assert.equal(authProvider.includes('setProfileError(error.message)'), false);
+  assert.equal(authProvider.includes('setProfileError(error instanceof Error'), false);
+  assert.equal(authProvider.includes("console.error('profile load failed', error)"), false);
+  assert.equal(authProvider.includes("console.error('session load failed', error)"), false);
+  assert.equal(authProvider.includes("console.error('profile load failed after auth change', error)"), false);
 });
