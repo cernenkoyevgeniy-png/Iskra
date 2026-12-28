@@ -6,6 +6,7 @@ const groups = await readFile(new URL('../src/components/GroupsPage.tsx', import
 const safetyPanel = await readFile(new URL('../src/components/AccountSafetyPanel.tsx', import.meta.url), 'utf8');
 const moderation = await readFile(new URL('../src/components/ModerationPage.tsx', import.meta.url), 'utf8');
 const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const profilesService = await readFile(new URL('../src/lib/profiles.ts', import.meta.url), 'utf8');
 const protectedScreenPaths = [
   '../src/components/AuthScreen.tsx',
   '../src/components/ResetPasswordScreen.tsx',
@@ -60,4 +61,11 @@ test('authentication, profile, sports and chat screens use safe backend error co
     assert.equal(screen.includes('error.message'), false);
     assert.equal(screen.includes('cause.message'), false);
   }
+});
+
+
+test('account deletion and avatar cleanup do not expose raw Edge Function or Storage errors', () => {
+  assert.ok(profilesService.includes('Не удалось удалить аккаунт. Проверь подключение и повтори попытку.'));
+  assert.equal(profilesService.includes('error.message'), false);
+  assert.equal(profilesService.includes("console.error('Avatar reference cleared, but Storage cleanup failed', error)"), false);
 });
