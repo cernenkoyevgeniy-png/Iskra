@@ -60,7 +60,7 @@ test('rejects missing or malformed project references', () => {
 test('hosted staging config audit is read-only and blocks missing Auth/schema protections', () => {
   assert.ok(workflow.includes('staging-config-audit:'));
   assert.ok(workflow.includes('needs: [verify, local-database]'));
-  assert.ok(workflow.includes('ISKRA_STAGING_PUBLISHABLE_KEY: ${{ secrets.ISKRA_TEST_SUPABASE_ANON_KEY }}'));
+  assert.ok(workflow.includes('ISKRA_STAGING_PUBLISHABLE_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}'));
   assert.ok(workflow.includes("new URL('/auth/v1/settings', baseUrl)"));
   assert.ok(workflow.includes('authSettings?.disable_signup !== true'));
   assert.ok(workflow.includes("'Accept-Profile': 'private'"));
