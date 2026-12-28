@@ -16,6 +16,7 @@ export type DirectMessage = {
   id: string;
   sender_id: string;
   recipient_id: string;
+  client_message_id: string;
   body: string;
   read_at: string | null;
   deleted_at: string | null;

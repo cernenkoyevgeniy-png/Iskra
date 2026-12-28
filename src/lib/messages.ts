@@ -24,22 +24,55 @@ export async function fetchDirectMessages(
   return ((data ?? []) as DirectMessage[]).reverse();
 }
 
-export async function sendDirectMessage(recipientId: string, body: string): Promise<DirectMessage> {
+export async function sendDirectMessage(
+  recipientId: string,
+  body: string,
+  clientMessageId: string,
+): Promise<DirectMessage> {
   const trimmed = normalizeMessageBody(body);
   const me = (await supabase.auth.getUser()).data.user;
   if (!me) throw new Error('Не авторизован');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientMessageId)) {
+    throw new Error('Не удалось подготовить сообщение. Обнови чат и попробуй снова.');
+  }
+
   const { data, error } = await supabase
     .from('direct_messages')
-    .insert({ sender_id: me.id, recipient_id: recipientId, body: trimmed })
+    .insert({
+      sender_id: me.id,
+      recipient_id: recipientId,
+      body: trimmed,
+      client_message_id: clientMessageId,
+    })
     .select('*')
     .maybeSingle();
-  if (error) throw error;
-  if (!data) {
-    // Never invent a database ID: delete/read actions must target a real row.
-    // The insert may have succeeded, so refresh the conversation before retrying.
-    throw new Error('Сообщение отправлено, но сервер не вернул его запись. Обнови чат перед повторной отправкой.');
+
+  if (!error && data) return data as DirectMessage;
+
+  // A request can time out after Postgres has committed the INSERT. Reconcile
+  // with the same idempotency key before asking the user to retry.
+  const { data: existing, error: lookupError } = await supabase
+    .from('direct_messages')
+    .select('*')
+    .eq('sender_id', me.id)
+    .eq('client_message_id', clientMessageId)
+    .maybeSingle();
+
+  if (lookupError) {
+    if (error) throw error;
+    throw lookupError;
   }
-  return data as DirectMessage;
+
+  if (existing) {
+    // A key must never be reused for a different recipient or message body.
+    if (existing.recipient_id !== recipientId || existing.body !== trimmed) {
+      throw new Error('Идентификатор отправки уже связан с другим сообщением.');
+    }
+    return existing as DirectMessage;
+  }
+
+  if (error) throw error;
+  throw new Error('Не удалось подтвердить отправку сообщения. Повтори попытку.');
 }
 
 export async function markDirectMessageRead(messageId: string) {
