@@ -134,6 +134,6 @@ Do not mark hosted staging, adult staffing, legal review, alerts/on-call, backup
 
 ## Added release gate: managed staging configuration audit
 
-A new CI job runs read-only checks against the fixed staging project. It requires the managed Auth signup switch to be disabled and PostgREST to reject the private schema with `PGRST106`. It reuses `ISKRA_TEST_SUPABASE_ANON_KEY` (modern `sb_publishable_...` format) rather than requiring another GitHub variable. Until the existing staging-only secret is configured and both managed settings pass, CI reports this as an explicit failure rather than a silent skip. The hosted two-account suite remains separately opt-in.
+A new CI job runs read-only checks against the fixed staging project. It requires the managed Auth signup switch to be disabled and PostgREST to reject the private schema with `PGRST106`. It uses the `ISKRA_STAGING_PUBLISHABLE_KEY` repository variable (modern `sb_publishable_...` format), because a publishable key is public by design rather than a secret. The hosted two-account job maps this value to runtime variable `ISKRA_TEST_SUPABASE_ANON_KEY`. Until the existing staging-only secret is configured and both managed settings pass, CI reports this as an explicit failure rather than a silent skip. The hosted two-account suite remains separately opt-in.
 
 Latest fully completed CI evidence before this job was added is #1052; the updated pipeline must pass again before marking implementation verified. Overall release remains **NO-GO**.
