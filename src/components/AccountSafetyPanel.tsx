@@ -74,7 +74,9 @@ const categoryLabels: Record<string, string> = {
 };
 
 function errorText(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
+  // Keep raw database/provider messages out of moderator-facing screens.
+  void error;
+  return fallback;
 }
 
 export default function AccountSafetyPanel() {
