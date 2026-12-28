@@ -54,17 +54,18 @@ URL проверяется по точному hostname, HTTPS, отсутств
 
 ## GitHub Actions
 
-Нужно включить repository variable `ISKRA_RUN_INTEGRATION_TESTS=true` и добавить secrets:
+Нужно включить repository variables `ISKRA_RUN_INTEGRATION_TESTS=true` и `ISKRA_STAGING_PUBLISHABLE_KEY=sb_publishable_...` (только от Iskra-staging), а также добавить secrets:
 
 - `ISKRA_TEST_SUPABASE_URL`
 - `ISKRA_STAGING_SUPABASE_PROJECT_REF`
-- `ISKRA_TEST_SUPABASE_ANON_KEY`
 - `ISKRA_TEST_USER_A_EMAIL`
 - `ISKRA_TEST_USER_A_PASSWORD`
 - `ISKRA_TEST_USER_B_EMAIL`
 - `ISKRA_TEST_USER_B_PASSWORD`
 
 Тесты запускаются только на выделенных тестовых аккаунтах и проекте. Не используйте для них подключённый проект Iskra или любые реальные пользовательские аккаунты.
+
+Публичный ключ `ISKRA_STAGING_PUBLISHABLE_KEY` хранится как GitHub Actions repository variable, а не secret. Workflow передаёт его в runtime-переменную `ISKRA_TEST_SUPABASE_ANON_KEY`; service-role/secret key для клиентских интеграционных тестов не используется.
 
 ## Локальный двухаккаунтный smoke-test
 
