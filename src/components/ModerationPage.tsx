@@ -228,7 +228,7 @@ export default function ModerationPage() {
       });
       if (requestId !== reportsRequestId.current) return;
       if (rpcError) {
-        setError(rpcError.message);
+        setError('Не удалось выполнить действие модерации.');
         setReports([]);
       } else {
         setReports((data ?? []) as ReportRow[]);
@@ -417,8 +417,7 @@ export default function ModerationPage() {
       p_image_path: path,
     });
     if (markError) {
-      const storageMessage = storageError ? storageError.message + '. ' : '';
-      throw new Error(storageMessage + markError.message);
+      throw new Error('Не удалось обновить очередь фото после удаления из хранилища.');
     }
   };
 
@@ -487,8 +486,7 @@ export default function ModerationPage() {
         });
         if (markError) {
           await loadMatchCommentReports();
-          const storageMessage = storageError ? storageError.message + '. ' : '';
-          throw new Error(storageMessage + 'Фото осталось в очереди очистки: ' + markError.message);
+          throw new Error('Не удалось очистить фото; файл оставлен в очереди повторной очистки.');
         }
       }
 
@@ -514,8 +512,7 @@ export default function ModerationPage() {
         p_report_id: report.report_id,
       });
       if (markError) {
-        const storageMessage = storageError ? storageError.message + '. ' : '';
-        throw new Error(storageMessage + markError.message);
+        throw new Error('Не удалось очистить фото из хранилища.');
       }
       await loadMatchCommentReports();
     } catch {
@@ -584,7 +581,7 @@ export default function ModerationPage() {
         p_note: notes[report.id]?.trim() || null,
       });
       if (rpcError) {
-        setError(rpcError.message);
+        setError('Не удалось выполнить действие модерации.');
       } else {
         await load();
         // Keep the audit panel fresh when a decision is made from the reports view.
