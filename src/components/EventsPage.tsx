@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle, CalendarDays, CheckCircle2, Clock3, Loader2, MapPin,
@@ -146,7 +147,7 @@ function SubmissionForm({ onSubmitted, onCancel }: { onSubmitted: () => void; on
       });
       onSubmitted();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось отправить заявку.');
+      setError(safeErrorMessage(cause, 'Не удалось отправить заявку.'));
     } finally {
       setSaving(false);
     }
@@ -258,7 +259,7 @@ function EventReviewQueue({ rows, onReviewed }: { rows: PendingEvent[]; onReview
       await reviewEvent(row.id, decision, note, verified.venue, verified.adult);
       onReviewed();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение.');
+      setError(safeErrorMessage(cause, 'Не удалось сохранить решение.'));
     } finally {
       setSaving(null);
     }
@@ -347,7 +348,7 @@ export default function EventsPage() {
       }
     } catch (cause) {
       if (requestId === refreshRequestId.current) {
-        setError(cause instanceof Error ? cause.message : 'Не удалось загрузить данные.');
+        setError(safeErrorMessage(cause, 'Не удалось загрузить данные.'));
       }
     } finally {
       if (requestId === refreshRequestId.current) setLoading(false);
@@ -377,7 +378,7 @@ export default function EventsPage() {
       if (requestId === refreshRequestId.current) setEvents(updated);
     } catch (cause) {
       if (requestId === refreshRequestId.current) {
-        setError(cause instanceof Error ? cause.message : 'Не удалось обновить запись.');
+        setError(safeErrorMessage(cause, 'Не удалось обновить запись.'));
       }
     } finally {
       if (requestId === refreshRequestId.current) setBusyEvent(null);
