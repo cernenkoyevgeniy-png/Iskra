@@ -8,6 +8,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS group_invitations_one_pending_per_pair_uidx
   ON public.group_invitations (group_id, invitee_id)
   WHERE status = 'pending';
 
+-- Remove legacy pending rows whose inviter is no longer an administrator.
+-- This also repairs any stale rows that predate the new maintenance triggers.
+DELETE FROM public.group_invitations gi
+WHERE gi.status = 'pending'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM public.group_members gm
+    WHERE gm.group_id = gi.group_id
+      AND gm.user_id = gi.inviter_id
+      AND gm.is_admin = true
+  );
+
 -- Pending invitations created by a user become stale when that user loses
 -- administrator rights or leaves the group. Remove them so invitees do not
 -- see actions that can no longer succeed.
