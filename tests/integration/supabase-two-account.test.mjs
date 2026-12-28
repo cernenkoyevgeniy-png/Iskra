@@ -84,6 +84,8 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
 
   const accountA = makeClient();
   const accountB = makeClient();
+  // Group ownership can transfer to Account B during this lifecycle test.
+  let groupOwnerClient = accountA;
   let userA;
   let userB;
   let groupId;
@@ -357,6 +359,84 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .maybeSingle();
     assert.ok(removedMemberSend.error, 'A removed member must not send into the group');
 
+    // A removed member can rejoin only after a fresh invitation and acceptance.
+    const reinvitation = await accountA.rpc('create_group_invitation', {
+      p_group_id: groupId,
+      p_invitee_id: userB.id,
+    });
+    ensureNoError(reinvitation.error, 'Create a fresh invitation after member removal');
+    assert.ok(reinvitation.data, 'A fresh invitation must be created after the previous one was accepted');
+
+    const reaccepted = await accountB.rpc('accept_group_invitation', {
+      p_invitation_id: reinvitation.data,
+    });
+    ensureNoError(reaccepted.error, 'Accept fresh group invitation');
+
+    const rejoinedMembership = await accountB
+      .from('group_members')
+      .select('group_id,user_id')
+      .eq('group_id', groupId)
+      .eq('user_id', userB.id)
+      .maybeSingle();
+    ensureNoError(rejoinedMembership.error, 'Read membership after rejoining');
+    assert.ok(rejoinedMembership.data, 'Re-invited member must regain group membership');
+
+    // When the creator leaves, the remaining member must become the new
+    // administrator and creator in the same transaction.
+    const creatorLeave = await accountA.rpc('leave_group', { p_group_id: groupId });
+    ensureNoError(creatorLeave.error, 'Creator leaves group with a remaining member');
+    groupOwnerClient = accountB;
+
+    const formerCreatorMembership = await accountA
+      .from('group_members')
+      .select('user_id')
+      .eq('group_id', groupId)
+      .eq('user_id', userA.id)
+      .maybeSingle();
+    ensureNoError(formerCreatorMembership.error, 'Verify former creator membership is gone');
+    assert.equal(formerCreatorMembership.data, null, 'Former creator must be removed after leaving');
+
+    const successorMembership = await accountB
+      .from('group_members')
+      .select('is_admin')
+      .eq('group_id', groupId)
+      .eq('user_id', userB.id)
+      .single();
+    ensureNoError(successorMembership.error, 'Verify successor administrator');
+    assert.equal(successorMembership.data.is_admin, true, 'Remaining member must become administrator');
+
+    const transferredGroup = await accountB
+      .from('groups')
+      .select('id,created_by')
+      .eq('id', groupId)
+      .maybeSingle();
+    ensureNoError(transferredGroup.error, 'Verify creator ownership transfer');
+    assert.equal(transferredGroup.data?.created_by, userB.id, 'Group creator must transfer to the remaining member');
+
+    const formerCreatorSend = await accountA
+      .from('group_messages')
+      .insert({
+        group_id: groupId,
+        sender_id: userA.id,
+        body: 'must be denied after creator exit',
+        client_message_id: randomUUID(),
+      })
+      .select('id')
+      .maybeSingle();
+    assert.ok(formerCreatorSend.error, 'Former creator must lose group chat write access');
+
+    const successorSend = await accountB
+      .from('group_messages')
+      .insert({
+        group_id: groupId,
+        sender_id: userB.id,
+        body: 'message after creator succession',
+        client_message_id: randomUUID(),
+      })
+      .select('id')
+      .single();
+    ensureNoError(successorSend.error, 'Successor continues group chat after creator exit');
+
     const clientMessageId = randomUUID();
     const directMessagePayload = {
       sender_id: userA.id,
@@ -510,10 +590,10 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
         .eq('blocked_id', userB.id);
     }
 
-    if (groupId && userA) {
-      // The creator is the group administrator; deleting the temporary group
-      // cascades its test invitation, members, messages and read receipts.
-      await accountA.from('groups').delete().eq('id', groupId);
+    if (groupId && groupOwnerClient) {
+      // The test may have transferred ownership to Account B. Delete through
+      // the currently verified owner so every scenario is cleaned up.
+      await groupOwnerClient.from('groups').delete().eq('id', groupId);
     }
 
     if (userB && originalHiddenFromMatch !== undefined) {
