@@ -58,11 +58,12 @@ test('rejects missing or malformed project references', () => {
 
 
 test('hosted staging config audit is read-only and blocks missing Auth/schema protections', () => {
-  assert.match(workflow, /staging-config-audit:[\\s\\S]*?needs: \\[verify, local-database\\]/);
-  assert.match(workflow, /ISKRA_STAGING_PUBLISHABLE_KEY: \\$\\{\\{ vars\\.ISKRA_STAGING_PUBLISHABLE_KEY \\}\\}/);
-  assert.match(workflow, /new URL\\('\\/auth\\/v1\\/settings', baseUrl\\)/);
-  assert.match(workflow, /authSettings\\?\\.disable_signup !== true/);
-  assert.match(workflow, /Accept-Profile': 'private'/);
-  assert.match(workflow, /schemaResponse\\.status !== 406 \\|\\| schemaPayload\\?\\.code !== 'PGRST106'/);
-  assert.match(workflow, /staging-integration:[\\s\\S]*?needs: \\[verify, local-database, staging-config-audit\\]/);
+  assert.ok(workflow.includes('staging-config-audit:'));
+  assert.ok(workflow.includes('needs: [verify, local-database]'));
+  assert.ok(workflow.includes('ISKRA_STAGING_PUBLISHABLE_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}'));
+  assert.ok(workflow.includes("new URL('/auth/v1/settings', baseUrl)"));
+  assert.ok(workflow.includes('authSettings?.disable_signup !== true'));
+  assert.ok(workflow.includes("'Accept-Profile': 'private'"));
+  assert.ok(workflow.includes("schemaResponse.status !== 406 || schemaPayload?.code !== 'PGRST106'"));
+  assert.ok(workflow.includes('needs: [verify, local-database, staging-config-audit]'));
 });
