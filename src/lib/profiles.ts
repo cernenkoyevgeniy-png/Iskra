@@ -171,7 +171,7 @@ export async function removeAvatar(userId: string, currentUrl: string): Promise<
   try {
     await removeAvatarFromStorage(currentUrl);
     return true;
-  } catch (error) {
+  } catch {
     console.warn('Avatar reference cleared; Storage cleanup needs retry.');
     return false;
   }
