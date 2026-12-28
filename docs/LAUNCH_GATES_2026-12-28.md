@@ -102,3 +102,18 @@ The current Free plan quote does not create a verified backup/restore process. N
 ## 8. Launch decision
 
 Public launch remains **NO-GO** until all P0 gates above are evidenced. Keep public signup and offline-match/event publishing closed. Keep PR #12 Draft/unmerged until the hosted staging run and independent safety/legal sign-offs are complete. Production migration and deployment require a separate release approval.
+
+
+## Staging provisioned — corrective update, 28 December 2026
+
+This section supersedes earlier statements in this checklist saying that no separate staging project had been created.
+
+- A separate Supabase project **Iskra-staging** now exists in `eu-west-1`, project ref `gukdrvrqjcffgtyzaqpn`, status `ACTIVE_HEALTHY`.
+- The new project was verified empty at creation: zero recorded migrations, zero application tables and zero Edge Functions. No migration has yet been deployed to it.
+- Connected shared project `exvtakhkwvfqhdsuajzk` and Production remain untouched.
+- CI #1049 on branch head `a71ba6a1235235e5677face0d51bd03cd36cdc97` completed **SUCCESS** for `verify` and `local-database`; `staging-integration` was **SKIPPED**.
+- The CI staging job has now been wired to use the pinned Supabase CLI v2 and the fixed Iskra-staging ref. It deploys the complete repository migration chain with `supabase db push --linked --yes` before running hosted integration tests. It is intentionally opt-in via repository variable `ISKRA_RUN_INTEGRATION_TESTS=true`.
+- The job requires the staging-only access token/database password plus two disposable Auth test accounts and their credentials, stored as GitHub Actions secrets. See [the staging deployment runbook](STAGING_DEPLOYMENT_2026-12-28.md).
+- Auth `disable_signup=true` and hosted Data API Exposed Schemas must be configured on Iskra-staging before the hosted acceptance run; the tests fail closed if either check fails.
+
+The staging migration deployment and hosted integration test are **not yet passed**. Keep the overall release decision **NO-GO** and PR #12 Draft/unmerged until those tests and independent adult-safety/legal approvals are complete.
