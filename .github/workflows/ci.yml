@@ -157,8 +157,54 @@ jobs:
         if: always()
         run: supabase stop || true
 
-  staging-integration:
+  staging-config-audit:
     needs: [verify, local-database]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify hosted Auth signup lock and private-schema isolation
+        env:
+          ISKRA_STAGING_PUBLISHABLE_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          const baseUrl = 'https://gukdrvrqjcffgtyzaqpn.supabase.co';
+          const apiKey = process.env.ISKRA_STAGING_PUBLISHABLE_KEY ?? '';
+          if (!apiKey.startsWith('sb_publishable_')) {
+            throw new Error('Missing repository variable ISKRA_STAGING_PUBLISHABLE_KEY; the public staging publishable key is required for read-only configuration checks.');
+          }
+
+          const authResponse = await fetch(new URL('/auth/v1/settings', baseUrl), {
+            headers: { apikey: apiKey, Accept: 'application/json' },
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!authResponse.ok) {
+            throw new Error(`Staging Auth settings request failed with HTTP ${authResponse.status}.`);
+          }
+          const authSettings = await authResponse.json();
+          if (authSettings?.disable_signup !== true) {
+            throw new Error('Staging Auth must report disable_signup=true before acceptance.');
+          }
+          console.log('PASS: staging Auth public signup is disabled.');
+
+          const schemaResponse = await fetch(
+            new URL('/rest/v1/iskra_schema_exposure_probe?select=id', baseUrl),
+            {
+              headers: {
+                apikey: apiKey,
+                Accept: 'application/json',
+                'Accept-Profile': 'private',
+              },
+              signal: AbortSignal.timeout(15000),
+            },
+          );
+          const schemaPayload = await schemaResponse.json().catch(() => null);
+          if (schemaResponse.status !== 406 || schemaPayload?.code !== 'PGRST106') {
+            throw new Error('The private schema is exposed to PostgREST or the isolation probe did not return PGRST106.');
+          }
+          console.log('PASS: private is not in the hosted Data API Exposed Schemas list.');
+          NODE
+
+  staging-integration:
+    needs: [verify, local-database, staging-config-audit]
     if: ${{ vars.ISKRA_RUN_INTEGRATION_TESTS == 'true' }}
     runs-on: ubuntu-latest
     steps:
