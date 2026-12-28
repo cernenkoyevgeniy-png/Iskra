@@ -1,0 +1,104 @@
+# Iskra Sport — release gate checklist (28 December 2026)
+
+This document is an operational checklist, not evidence that a gate has passed. Keep the public launch disabled until every applicable gate has an owner, evidence and an explicit sign-off.
+
+## 1. Current verified state
+
+- PR #12 is open, Draft and unmerged.
+- Current branch head `8c6d7ad50d98470c4fb17cae290a40502f1e9c47` passed CI #1048.
+- CI local database applied the full migration chain from an empty local database, ran all SQL regression scripts (including 094–096), and passed the disposable two-account local Auth/PostgREST integration.
+- Hosted staging integration is skipped. It is not a hosted acceptance pass.
+- The connected hosted Supabase project still has 104 migrations; latest `20261226211929`.
+- Hosted report RPCs and four legacy RLS policies still trust the stale moderator JWT claim. The remediation is not applied to the connected project.
+- Hosted `private.safety_staff_assignments` does not exist; `operator_verified=false`; `publishing_enabled=false`.
+- The only deployed Edge Function observed is `delete-account` v8. `dispatch-moderation-alerts` is not deployed.
+- Supabase Security Advisor: 17 RLS/no-policy tables (intentionally deny-by-default), 38 unused-index notices (informational), Leaked Password Protection disabled.
+- Hosted Auth `disable_signup` and the Data API Exposed Schemas list are not yet verified.
+
+## 2. Staging without a paid Supabase branch
+
+The organization is on the Free plan and currently has one project. Supabase returned a base project cost quote of $0/month for a second project. No new project has been created; the project owner must explicitly choose the organization before creation. Keep all usage inside the Free plan limits and do not enable paid add-ons or upgrade.
+
+Do not use the paid Supabase branch option: its quote was $0.01344/hour.
+
+After a separate Free staging project is approved and created:
+
+1. Keep its credentials separate from the connected shared project and from Production.
+2. Apply the full repository migration chain to the new empty staging database using the pinned Supabase CLI workflow.
+3. Configure disposable test accounts controlled by the responsible adult project owner. Do not reuse real user accounts.
+4. Supply staging-only CI secrets: project URL/ref, publishable/anon key, and the two disposable test-account credentials. Do not put secrets in commits, issues, or chat messages.
+5. Run the existing `staging-integration` job. It must prove the staging project is separate from the connected application project.
+6. Repeat the stale-moderator denial checks and active appointed Safety Operator positive controls over hosted Auth/PostgREST.
+
+## 3. Hosted Auth and Data API checks
+
+### Auth signup gate
+
+- Check the hosted Auth setting through `GET /auth/v1/settings`; require `disable_signup=true`.
+- Perform a direct signup-rejection probe against staging using a disposable address controlled by the responsible adult.
+- Verify that existing approved users can still sign in and that account provisioning remains restricted to the owner-controlled process.
+- Keep public signup closed until the negative test is recorded.
+
+### Data API exposed schemas
+
+Dashboard path: **Project → Integrations → Data API → Exposed schemas**.
+
+- Confirm `private` is absent from Exposed schemas.
+- Keep automatic exposure of new tables disabled unless a reviewed object is explicitly intended to be public.
+- Run a negative PostgREST schema probe with `Accept-Profile: private` as `anon` and as an authenticated disposable test user; expect schema-not-exposed rejection.
+- Run direct private-helper RPC probes for both roles; expect denial.
+- SQL `USAGE` grants and local `supabase/config.toml` do not prove the hosted Exposed Schemas setting.
+
+## 4. Adult safety staffing
+
+Two distinct adults must be appointed only after the project owner independently checks, outside this chat:
+
+- identity and age 18+;
+- ownership of the correct Supabase Auth account;
+- informed consent to the role;
+- ability to perform the stated duties and maintain the required coverage;
+- escalation route, backup coverage, availability and conflict-of-interest separation.
+
+Roles are distinct: Safety Operator and independent Appeal Reviewer. The teen founder must not hold either safety role and must not review or appoint themselves. Do not upload identity documents or private adult details to the repository or this chat.
+
+The database owner performs the owner-only appointment using the actual Auth UUIDs and the verification notes. Appointment does not itself enable publication. Keep publication disabled until all release, venue, supervision and operational gates are separately approved.
+
+## 5. Alerts and incident response
+
+- Deploy `dispatch-moderation-alerts` only after staging validation.
+- Configure a webhook endpoint controlled by the responsible adult/project operator, a strong signing secret stored only in Supabase secrets, allow-listed host, schedule, retry/deduplication and delivery logs.
+- Test success, timeout, invalid signature, rejected host, duplicate delivery and retry exhaustion.
+- Set an on-call rota with a named primary and backup adult, response expectations and escalation route.
+- The client/queue must not auto-ban or auto-delete users. Human review remains mandatory.
+
+## 6. Legal, guardian and privacy approval
+
+An appropriately qualified adult/legal reviewer must approve the actual operating model and documents before public use. Confirm at minimum:
+
+- minimum age and age-assurance model;
+- guardian notice/consent model where applicable;
+- roles of the operator/controller/processors and data-processing terms;
+- lawful basis, collection minimization, user rights and deletion;
+- retention schedule for accounts, messages, reports, media and audit evidence;
+- hosting and data-transfer regions for every provider;
+- incident handling and child-safety escalation procedures;
+- rules for venue verification, adult supervision and offline sports activity.
+
+Draft policies in the repository are not legal approval. Do not treat this checklist as legal advice.
+
+## 7. Backup, restore and hosted acceptance
+
+Before applying migrations to any shared hosted project:
+
+1. Create an owner-controlled logical database export and separately export required Storage objects/metadata.
+2. Store backup material in a private location outside the public repository and restrict access.
+3. Restore the export to the separate staging project and record the result.
+4. Verify profile, group, DM, match, report, media, consent and moderation-evidence invariants after restore.
+5. Run hosted two-account tests for login, sign-out, private-schema denial, groups, DMs, privacy/block filtering, reporting, account restriction, appeal, account deletion and recovery email delivery.
+6. Verify SMTP sender/domain, delivery and recovery links with disposable accounts.
+
+The current Free plan quote does not create a verified backup/restore process. No restore test has been completed.
+
+## 8. Launch decision
+
+Public launch remains **NO-GO** until all P0 gates above are evidenced. Keep public signup and offline-match/event publishing closed. Keep PR #12 Draft/unmerged until the hosted staging run and independent safety/legal sign-offs are complete. Production migration and deployment require a separate release approval.
