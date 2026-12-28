@@ -17,6 +17,8 @@ const protectedScreenPaths = [
   '../src/components/ChatsPage.tsx',
   '../src/components/MessageReportDialog.tsx',
   '../src/components/UserProfileModal.tsx',
+  '../src/components/AvatarEditor.tsx',
+  '../src/components/PeoplePage.tsx',
 ];
 const protectedScreens = await Promise.all(
   protectedScreenPaths.map((path) => readFile(new URL(path, import.meta.url), 'utf8')),
