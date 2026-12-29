@@ -130,12 +130,12 @@ A project owner must complete the one-time setup in section 3 before hosted CI c
 The shared project and Production remain untouched. Keep PR #12 Draft/unmerged and public launch **NO-GO** until hosted staging checks, adult safeguarding and legal gates are independently completed.
 
 
-## Required read-only configuration audit key
+## Public staging key in CI
 
-The workflow's `staging-config-audit` job uses the `ISKRA_STAGING_PUBLISHABLE_KEY` repository variable. This is a public publishable key, not a credential secret.
+Supabase publishable keys beginning with `sb_publishable_` are public by design; they are not service-role or secret keys.
 
-The value must be the **modern publishable key** for **Iskra-staging**, beginning `sb_publishable_`. It is public by design and is used only as an API key for read-only GET requests. It must not be a `service_role` key, a secret key, or a key from the connected shared project or Production.
+To keep the read-only `staging-config-audit` independent from owner-managed GitHub settings, its workflow pins the publishable key belonging only to **Iskra-staging**. The job uses it only for GET requests to verify Auth signup settings and PostgREST schema isolation. Never replace it with a key from the connected shared project or Production.
 
-The same secret is used by the two-account client integration suite. Keep all test accounts and database access secrets separate and staging-only.
+The hosted two-account `staging-integration` job still reads `ISKRA_STAGING_PUBLISHABLE_KEY` from GitHub repository Variables, because it maps that value to the test client. Add the same Iskra-staging public key there together with the staging-only access/database credentials and disposable test-account secrets. Keep all credentials separate and staging-only.
 
-Until this variable exists and both managed settings pass, `staging-config-audit` intentionally fails rather than silently appearing as skipped. This is a release blocker, not a local code-test failure.
+Pinning the public key removes one unnecessary read-only audit dependency; it does not bypass or prove the managed Auth and Exposed Schemas settings, and it does not remove any credentials required for migration deployment or two-account tests.
