@@ -181,10 +181,13 @@ jobs:
             throw new Error(`Staging Auth settings request failed with HTTP ${authResponse.status}.`);
           }
           const authSettings = await authResponse.json();
+          const failures = [];
           if (authSettings?.disable_signup !== true) {
-            throw new Error('Staging Auth must report disable_signup=true before acceptance.');
+            console.error('FAIL: staging Auth public signup is not disabled.');
+            failures.push('Auth disable_signup must be true');
+          } else {
+            console.log('PASS: staging Auth public signup is disabled.');
           }
-          console.log('PASS: staging Auth public signup is disabled.');
 
           const schemaResponse = await fetch(
             new URL('/rest/v1/iskra_schema_exposure_probe?select=id', baseUrl),
@@ -199,9 +202,18 @@ jobs:
           );
           const schemaPayload = await schemaResponse.json().catch(() => null);
           if (schemaResponse.status !== 406 || schemaPayload?.code !== 'PGRST106') {
-            throw new Error('The private schema is exposed to PostgREST or the isolation probe did not return PGRST106.');
+            console.error('FAIL: private-schema probe did not return HTTP 406 / PGRST106.', {
+              status: schemaResponse.status,
+              code: schemaPayload?.code ?? null,
+            });
+            failures.push('private schema must be absent from Data API Exposed Schemas');
+          } else {
+            console.log('PASS: private is not in the hosted Data API Exposed Schemas list.');
           }
-          console.log('PASS: private is not in the hosted Data API Exposed Schemas list.');
+
+          if (failures.length > 0) {
+            throw new Error('Staging configuration is not accepted: ' + failures.join('; '));
+          }
           NODE
 
   staging-integration:
