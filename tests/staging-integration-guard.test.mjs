@@ -60,13 +60,13 @@ const auditJob = workflow.split('  staging-config-audit:\n')[1]?.split('\n  stag
 
 test('hosted staging config audit is read-only and blocks missing Auth/schema protections', () => {
   assert.ok(auditJob.includes('needs: [verify, local-database]'));
-  assert.ok(auditJob.includes('ISKRA_STAGING_PUBLISHABLE_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}'));
+  assert.match(auditJob, /ISKRA_STAGING_PUBLISHABLE_KEY:\s*sb_publishable_[A-Za-z0-9_-]+/);
   assert.ok(auditJob.includes("new URL('/auth/v1/settings', baseUrl)"));
   assert.ok(auditJob.includes('authSettings?.disable_signup !== true'));
   assert.ok(auditJob.includes("'Accept-Profile': 'private'"));
   assert.ok(auditJob.includes("schemaResponse.status !== 406 || schemaPayload?.code !== 'PGRST106'"));
   assert.equal(auditJob.includes('supabase db push'), false);
-  assert.equal(auditJob.includes('sb_publishable_8spn1ZJQgUjgFETla1dLEw_poIkRvZJ'), false);
+  assert.equal(auditJob.includes('vars.ISKRA_STAGING_PUBLISHABLE_KEY'), false);
   assert.equal(auditJob.includes('secrets.'), false);
 });
 
