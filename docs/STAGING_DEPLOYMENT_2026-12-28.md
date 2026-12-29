@@ -139,3 +139,24 @@ To keep the read-only `staging-config-audit` independent from owner-managed GitH
 The hosted two-account `staging-integration` job still reads `ISKRA_STAGING_PUBLISHABLE_KEY` from GitHub repository Variables, because it maps that value to the test client. Add the same Iskra-staging public key there together with the staging-only access/database credentials and disposable test-account secrets. Keep all credentials separate and staging-only.
 
 Pinning the public key removes one unnecessary read-only audit dependency; it does not bypass or prove the managed Auth and Exposed Schemas settings, and it does not remove any credentials required for migration deployment or two-account tests.
+
+
+## Hosted staging audit — 29 December 2026
+
+CI [#1115](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52483665999) completed on branch head `6c156331521301c78cd3c719e76b48dc046a8c8e`:
+
+- `verify`: **SUCCESS** — unit tests, typecheck, lint, dependency advisory checks, production dependency audit and production build.
+- `local-database`: **SUCCESS** — fresh local Supabase stack, full migration chain from empty DB and SQL regression/two-account tests.
+- `staging-config-audit`: **FAIL** due only to Auth `disable_signup` not being `true`.
+- Hosted Data API negative probe: **PASS** — request selecting `private` returned HTTP 406 / `PGRST106`, confirming `private` is not exposed through the hosted PostgREST API at the time of this check.
+- `staging-integration`: **SKIPPED** — owner-managed deploy credentials and two disposable test accounts are not configured.
+
+The staging project still has no repository migrations or Edge Functions. No hosted database migration, Auth setting, function deployment, Production data or Production configuration was changed.
+
+### Remaining owner action
+
+In [Iskra-staging Auth providers](https://supabase.com/dashboard/project/gukdrvrqjcffgtyzaqpn/auth/providers), disable **Allow new users to sign up** / public signups and save. This must cause `GET /auth/v1/settings` to return `disable_signup: true`. Do not disable existing-user sign-in. The read-only CI audit is the acceptance test.
+
+No free connected Supabase action currently exposes the managed Auth configuration update endpoint, and the browser automation path is unavailable without a paid wallet top-up. Do not attempt to simulate this platform setting with SQL or mark it complete without the hosted Auth response.
+
+Once Auth is fixed, add staging-only deployment credentials and two disposable users as described above; then rerun the opt-in hosted integration. Keep PR #12 Draft/unmerged and release **NO-GO**.
