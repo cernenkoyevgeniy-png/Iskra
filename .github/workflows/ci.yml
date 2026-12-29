@@ -163,7 +163,8 @@ jobs:
     steps:
       - name: Verify hosted Auth signup lock and private-schema isolation
         env:
-          ISKRA_STAGING_PUBLISHABLE_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}
+          # Supabase publishable keys are public by design; pin the staging-only key for read-only CI probes.
+          ISKRA_STAGING_PUBLISHABLE_KEY: sb_publishable_8spn1ZJQgUjgFETla1dLEw_poIkRvZJ
         run: |
           node --input-type=module <<'NODE'
           const baseUrl = 'https://gukdrvrqjcffgtyzaqpn.supabase.co';
