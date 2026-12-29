@@ -56,31 +56,67 @@ test('rejects missing or malformed project references', () => {
   }
 });
 
+const auditJob = workflow.split('  staging-config-audit:\n')[1]?.split('\n  staging-migrations:\n')[0] ?? '';
 
 test('hosted staging config audit is read-only and blocks missing Auth/schema protections', () => {
-  assert.ok(workflow.includes('staging-config-audit:'));
-  assert.ok(workflow.includes('needs: [verify, local-database]'));
-  assert.ok(workflow.includes('ISKRA_STAGING_PUBLISHABLE_KEY: sb_publishable_8spn1ZJQgUjgFETla1dLEw_poIkRvZJ'));
-  assert.ok(workflow.includes('ISKRA_TEST_SUPABASE_ANON_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}'));
-  assert.equal(workflow.includes('ISKRA_STAGING_PUBLISHABLE_KEY: ${{ secrets.ISKRA_TEST_SUPABASE_ANON_KEY }}'), false);
-  assert.equal(workflow.includes('ISKRA_TEST_SUPABASE_ANON_KEY: ${{ secrets.ISKRA_TEST_SUPABASE_ANON_KEY }}'), false);
-  assert.ok(workflow.includes("new URL('/auth/v1/settings', baseUrl)"));
-  assert.ok(workflow.includes('authSettings?.disable_signup !== true'));
-  assert.ok(workflow.includes("'Accept-Profile': 'private'"));
-  assert.ok(workflow.includes("schemaResponse.status !== 406 || schemaPayload?.code !== 'PGRST106'"));
-  assert.ok(workflow.includes('needs: [verify, local-database, staging-config-audit]'));
+  assert.ok(auditJob.includes('needs: [verify, local-database]'));
+  assert.ok(auditJob.includes('ISKRA_STAGING_PUBLISHABLE_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}'));
+  assert.ok(auditJob.includes("new URL('/auth/v1/settings', baseUrl)"));
+  assert.ok(auditJob.includes('authSettings?.disable_signup !== true'));
+  assert.ok(auditJob.includes("'Accept-Profile': 'private'"));
+  assert.ok(auditJob.includes("schemaResponse.status !== 406 || schemaPayload?.code !== 'PGRST106'"));
+  assert.equal(auditJob.includes('supabase db push'), false);
+  assert.equal(auditJob.includes('sb_publishable_'), false);
+  assert.equal(auditJob.includes('secrets.'), false);
 });
 
+const migrationsJob = workflow.split('  staging-migrations:\n')[1]?.split('\n  staging-edge-functions:\n')[0] ?? '';
+
+test('staging migrations can be deployed manually without creating test accounts', () => {
+  assert.ok(workflow.includes('deploy_staging_migrations:'));
+  assert.ok(migrationsJob.includes("github.event_name == 'workflow_dispatch' && inputs.deploy_staging_migrations == true"));
+  assert.ok(migrationsJob.includes('secrets.SUPABASE_ACCESS_TOKEN'));
+  assert.ok(migrationsJob.includes('secrets.ISKRA_STAGING_DB_PASSWORD'));
+  assert.ok(migrationsJob.includes('gukdrvrqjcffgtyzaqpn'));
+  assert.ok(migrationsJob.includes('supabase db push --linked --yes'));
+  assert.ok(migrationsJob.includes('supabase migration list --linked'));
+  assert.equal(migrationsJob.includes('ISKRA_TEST_USER_A_EMAIL'), false);
+  assert.equal(migrationsJob.includes('ISKRA_TEST_USER_B_EMAIL'), false);
+  assert.equal(migrationsJob.includes('exvtakhkwvfqhdsuajzk'), true);
+});
+
+const functionsJob = workflow.split('  staging-edge-functions:\n')[1]?.split('\n  staging-integration:\n')[0] ?? '';
+
+test('staging Edge Functions require exact origins and a configured signed alert receiver', () => {
+  assert.ok(functionsJob.includes('inputs.deploy_staging_edge_functions == true'));
+  for (const name of [
+    'ISKRA_STAGING_APP_ALLOWED_ORIGINS',
+    'ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_URL',
+    'ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_SECRET',
+    'ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS',
+  ]) {
+    assert.ok(functionsJob.includes(name), name);
+  }
+  assert.ok(functionsJob.includes('supabase secrets set --project-ref gukdrvrqjcffgtyzaqpn'));
+  assert.ok(functionsJob.includes('for function_name in delete-account dispatch-moderation-alerts; do'));
+  assert.ok(functionsJob.includes('supabase functions deploy "$function_name"'));
+  assert.ok(functionsJob.includes('supabase functions list --project-ref gukdrvrqjcffgtyzaqpn'));
+  assert.equal(functionsJob.includes('--prune'), false);
+  assert.equal(functionsJob.includes('--no-verify-jwt'), false);
+});
+
+const integrationJob = workflow.split('  staging-integration:\n')[1] ?? '';
 const supabaseConfig = await readFile(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 
-test('staging deployment applies migrations and deploys only the two reviewed Edge Functions', () => {
-  assert.ok(workflow.includes('supabase db push --linked --yes'));
-  assert.ok(workflow.includes('for function_name in delete-account dispatch-moderation-alerts; do'));
-  assert.ok(workflow.includes('supabase functions deploy "$function_name"'));
-  assert.ok(workflow.includes('--project-ref "$ISKRA_STAGING_SUPABASE_PROJECT_REF"'));
-  assert.ok(workflow.includes('supabase functions list --project-ref "$ISKRA_STAGING_SUPABASE_PROJECT_REF"'));
-  assert.equal(workflow.includes('supabase functions deploy --prune'), false);
-  assert.equal(workflow.includes('supabase functions deploy --no-verify-jwt'), false);
+test('two-account hosted integration remains a separate explicit opt-in', () => {
+  assert.ok(integrationJob.includes('inputs.run_staging_integration == true'));
+  assert.ok(integrationJob.includes("vars.ISKRA_RUN_INTEGRATION_TESTS == 'true'"));
+  assert.ok(integrationJob.includes('ISKRA_TEST_USER_A_EMAIL'));
+  assert.ok(integrationJob.includes('ISKRA_TEST_USER_A_PASSWORD'));
+  assert.ok(integrationJob.includes('ISKRA_TEST_USER_B_EMAIL'));
+  assert.ok(integrationJob.includes('ISKRA_TEST_USER_B_PASSWORD'));
+  assert.ok(integrationJob.includes('npm run test:integration'));
+  assert.equal(integrationJob.includes('supabase db push'), false);
   assert.match(supabaseConfig, /\[functions\.delete-account\]\s+verify_jwt = true/);
   assert.match(supabaseConfig, /\[functions\.dispatch-moderation-alerts\]\s+verify_jwt = true/);
 });
