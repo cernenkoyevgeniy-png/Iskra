@@ -180,7 +180,7 @@ jobs:
       - name: Verify hosted Auth signup lock and private-schema isolation
         env:
           # Supabase publishable keys are public by design; pin the staging-only key for read-only CI probes.
-          ISKRA_STAGING_PUBLISHABLE_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}
+          ISKRA_STAGING_PUBLISHABLE_KEY: sb_publishable_8spn1ZJQgUjgFETla1dLEw_poIkRvZJ
         run: |
           node --input-type=module <<'NODE'
           const baseUrl = 'https://gukdrvrqjcffgtyzaqpn.supabase.co';
@@ -353,7 +353,7 @@ jobs:
         env:
           ISKRA_TEST_SUPABASE_URL: https://gukdrvrqjcffgtyzaqpn.supabase.co
           ISKRA_STAGING_SUPABASE_PROJECT_REF: gukdrvrqjcffgtyzaqpn
-          ISKRA_TEST_SUPABASE_ANON_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}
+          ISKRA_TEST_SUPABASE_ANON_KEY: sb_publishable_8spn1ZJQgUjgFETla1dLEw_poIkRvZJ
           ISKRA_TEST_USER_A_EMAIL: ${{ secrets.ISKRA_TEST_USER_A_EMAIL }}
           ISKRA_TEST_USER_A_PASSWORD: ${{ secrets.ISKRA_TEST_USER_A_PASSWORD }}
           ISKRA_TEST_USER_B_EMAIL: ${{ secrets.ISKRA_TEST_USER_B_EMAIL }}
@@ -388,7 +388,7 @@ jobs:
           ISKRA_RUN_INTEGRATION_TESTS: "true"
           ISKRA_TEST_SUPABASE_URL: https://gukdrvrqjcffgtyzaqpn.supabase.co
           ISKRA_STAGING_SUPABASE_PROJECT_REF: gukdrvrqjcffgtyzaqpn
-          ISKRA_TEST_SUPABASE_ANON_KEY: ${{ vars.ISKRA_STAGING_PUBLISHABLE_KEY }}
+          ISKRA_TEST_SUPABASE_ANON_KEY: sb_publishable_8spn1ZJQgUjgFETla1dLEw_poIkRvZJ
           ISKRA_TEST_USER_A_EMAIL: ${{ secrets.ISKRA_TEST_USER_A_EMAIL }}
           ISKRA_TEST_USER_A_PASSWORD: ${{ secrets.ISKRA_TEST_USER_A_PASSWORD }}
           ISKRA_TEST_USER_B_EMAIL: ${{ secrets.ISKRA_TEST_USER_B_EMAIL }}
