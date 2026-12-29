@@ -1,110 +1,160 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseConfigured } from '@/lib/supabase';
+import { AuthContext, type AuthContextValue } from '@/lib/authContext';
 import type { Profile } from '@/lib/types';
-
-type AuthContextValue = {
-  session: Session | null;
-  user: User | null;
-  profile: Profile | null;
-  loading: boolean;
-  recovery: boolean;
-  refreshProfile: () => Promise<void>;
-  signOut: () => Promise<void>;
-  clearRecovery: () => void;
-};
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState(false);
+  const profileRequestId = useRef(0);
 
-  const loadProfile = async (uid: string) => {
+  const loadProfile = useCallback(async (uid: string) => {
+    // A newer auth/profile request wins; a late response for a previous user
+    // must never overwrite the currently authenticated user's profile.
+    const requestId = ++profileRequestId.current;
     // Используем SECURITY DEFINER RPC, чтобы получить school/grade/show_school
     // (они не входят в публичный GRANT SELECT на profiles).
     const { data, error } = await supabase.rpc('get_profile_visible', { target_id: uid });
+    if (requestId !== profileRequestId.current) return;
     if (error) {
-      // eslint-disable-next-line no-console
-      console.error('profile load error', error.message);
-      return;
+      setProfile(null);
+      setProfileError('Не удалось загрузить профиль. Проверь подключение и повтори попытку.');
+      throw error;
     }
-    setProfile(data as Profile | null);
-  };
+    if (!data) {
+      setProfile(null);
+      setProfileError('Профиль не найден. Попробуйте загрузить его ещё раз.');
+      throw new Error('Профиль не найден');
+    }
+    setProfileError(null);
+    setProfile(data as Profile);
+  }, []);
 
-  const refreshProfile = async () => {
-    if (user?.id) await loadProfile(user.id);
-  };
+  const refreshProfile = useCallback(async () => {
+    if (user?.id) {
+      setProfileError(null);
+      await loadProfile(user.id);
+    }
+  }, [user?.id, loadProfile]);
 
   useEffect(() => {
+    if (!supabaseConfigured) {
+      // Keep the sign-in screen usable in an unconfigured Preview, without
+      // initializing a session against a guessed URL or placeholder key.
+      setSession(null);
+      setUser(null);
+      setProfile(null);
+      setProfileError(null);
+      setLoading(false);
+      return;
+    }
+
     let mounted = true;
+    let authStateChanged = false;
 
     supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
+      if (!mounted || authStateChanged) return;
       setSession(data.session);
       setUser(data.session?.user ?? null);
       const uid = data.session?.user?.id;
       const done = () => setLoading(false);
       if (uid) {
-        loadProfile(uid).finally(done);
+        loadProfile(uid)
+          .catch(() => {
+            console.error('profile load failed');
+            if (mounted) {
+              setProfile(null);
+              setProfileError('Не удалось загрузить профиль. Проверь подключение и повтори попытку.');
+            }
+          })
+          .finally(() => { if (mounted) done(); });
       } else {
         setProfile(null);
         done();
       }
+    }).catch(() => {
+      console.error('session load failed');
+      if (mounted && !authStateChanged) {
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+        setLoading(false);
+      }
     });
 
+    const pendingAuthTimers = new Set<ReturnType<typeof setTimeout>>();
+
     const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
-      (async () => {
-        // PASSWORD_RECOVERY: пользователь кликнул по ссылке сброса пароля.
-        // Сессия есть, но мы показываем форму установки нового пароля
-        // вместо перехода в приложение.
-        if (event === 'PASSWORD_RECOVERY') {
-          setRecovery(true);
-          setSession(newSession);
-          setUser(newSession?.user ?? null);
-          setLoading(false);
-          return;
-        }
+      authStateChanged = true;
+
+      // PASSWORD_RECOVERY only updates React state, so it is safe to handle
+      // synchronously in the auth callback.
+      if (event === 'PASSWORD_RECOVERY') {
+        profileRequestId.current += 1;
+        setRecovery(true);
         setSession(newSession);
         setUser(newSession?.user ?? null);
-        const uid = newSession?.user?.id;
-        if (uid) {
-          await loadProfile(uid);
-        } else {
-          setProfile(null);
-        }
         setLoading(false);
-      })();
+        return;
+      }
+
+      // Supabase auth callbacks run while its internal auth lock is held.
+      // Schedule Supabase RPC work after the callback returns to avoid a
+      // re-entrant auth-lock deadlock during sign-in/session refresh.
+      const timer = setTimeout(() => {
+        pendingAuthTimers.delete(timer);
+        if (!mounted) return;
+
+        void (async () => {
+          setSession(newSession);
+          setUser(newSession?.user ?? null);
+          const uid = newSession?.user?.id;
+          try {
+            if (uid) {
+              await loadProfile(uid);
+            } else {
+              profileRequestId.current += 1;
+              setProfile(null);
+              setProfileError(null);
+            }
+          } catch {
+            console.error('profile load failed after auth change');
+            setProfile(null);
+          } finally {
+            if (mounted) setLoading(false);
+          }
+        })();
+      }, 0);
+      pendingAuthTimers.add(timer);
     });
 
     return () => {
       mounted = false;
+      for (const timer of pendingAuthTimers) clearTimeout(timer);
+      pendingAuthTimers.clear();
       sub.subscription.unsubscribe();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadProfile]);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
+    profileRequestId.current += 1;
     await supabase.auth.signOut();
     setProfile(null);
+    setProfileError(null);
     setRecovery(false);
-  };
+  }, []);
 
-  const clearRecovery = () => setRecovery(false);
+  const clearRecovery = useCallback(() => setRecovery(false), []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, user, profile, loading, recovery, refreshProfile, signOut, clearRecovery }),
-    [session, user, profile, loading, recovery],
+    () => ({ session, user, profile, loading, profileError, recovery, refreshProfile, signOut, clearRecovery }),
+    [session, user, profile, loading, profileError, recovery, refreshProfile, signOut, clearRecovery],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
-  return ctx;
 }

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { useAuth } from '@/lib/auth';
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/lib/authContext';
 import {
   fetchConversations, fetchDirectMessages, sendDirectMessage, markConversationRead,
   deleteDirectMessage, type ConversationRow,
@@ -8,10 +9,11 @@ import { getProfile } from '@/lib/profiles';
 import type { DirectMessage, Profile } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import {
-  Send, ArrowLeft, Loader2, AlertCircle, MessageCircle, Users, Trash2,
+  Send, ArrowLeft, Loader2, AlertCircle, MessageCircle, Users, Trash2, Flag,
 } from 'lucide-react';
 import SparkMark from './SparkMark';
 import Avatar from './Avatar';
+import MessageReportDialog from './MessageReportDialog';
 
 type Props = {
   initialUserId: string | null;
@@ -19,39 +21,137 @@ type Props = {
   onOpenGroups: () => void;
 };
 
+function mergeDirectMessage(current: DirectMessage[], incoming: DirectMessage): DirectMessage[] {
+  const merged = new Map(current.map((message) => [message.id, message]));
+  merged.set(incoming.id, incoming);
+  return [...merged.values()].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+  );
+}
+
 export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups }: Props) {
+  const { user } = useAuth();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [conversationsError, setConversationsError] = useState<string | null>(null);
   const [activeUser, setActiveUser] = useState<Profile | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [initialProfileError, setInitialProfileError] = useState<string | null>(null);
+  const conversationsRequestId = useRef(0);
 
-  const loadConversations = async () => {
+  const loadConversations = useCallback(async () => {
+    const requestId = ++conversationsRequestId.current;
+    setLoading(true);
+    setConversationsError(null);
     try {
-      setConversations(await fetchConversations());
+      const items = await fetchConversations();
+      if (requestId === conversationsRequestId.current) setConversations(items);
     } catch (e) {
-      // eslint-disable-next-line no-console
-      console.error(e);
+      if (requestId === conversationsRequestId.current) {
+        setConversationsError(safeErrorMessage(e, 'Не удалось загрузить список чатов.'));
+      }
     } finally {
-      setLoading(false);
+      if (requestId === conversationsRequestId.current) setLoading(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { loadConversations(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    void loadConversations();
+    return () => { conversationsRequestId.current += 1; };
+  }, [loadConversations]);
+
+  const refreshConversationsSilently = useCallback(async () => {
+    const requestId = ++conversationsRequestId.current;
+    try {
+      const items = await fetchConversations();
+      if (requestId !== conversationsRequestId.current) return;
+      setConversations(items);
+      setConversationsError(null);
+    } catch (error) {
+      if (requestId === conversationsRequestId.current) {
+        setConversationsError(safeErrorMessage(error, 'Не удалось обновить список чатов'));
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let fallbackTimer: number | null = null;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) return;
+      if (fallbackTimer !== null) void refreshConversationsSilently();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const startFallback = () => {
+      if (fallbackTimer !== null) return;
+      fallbackTimer = window.setInterval(() => {
+        if (!document.hidden) void refreshConversationsSilently();
+      }, 30000);
+    };
+    const stopFallback = () => {
+      if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    };
+    // Prefer Realtime. Poll every 30 seconds only while the channel is unhealthy.
+    // Hidden tabs do not issue fallback requests.
+
+    const channel = supabase
+      .channel(`conversation-list-${user.id}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'direct_messages',
+        filter: `recipient_id=eq.${user.id}`,
+      }, () => { void refreshConversationsSilently(); })
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'direct_messages',
+        filter: `sender_id=eq.${user.id}`,
+      }, () => { void refreshConversationsSilently(); })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          stopFallback();
+          void refreshConversationsSilently();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          startFallback();
+        }
+      });
+
+    return () => {
+      stopFallback();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id, refreshConversationsSilently]);
 
   useEffect(() => {
     if (!initialUserId) return;
-    (async () => {
-      const p = await getProfile(initialUserId);
-      if (p) openConversation(p);
-      onClearInitial();
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialUserId]);
+    let cancelled = false;
+    setInitialProfileError(null);
 
-  const openConversation = (p: Profile) => {
-    setActiveUser(p);
-    setActiveId(p.id);
-  };
+    void getProfile(initialUserId)
+      .then((profile) => {
+        if (!cancelled && profile) {
+          setActiveUser(profile);
+          setActiveId(profile.id);
+        } else if (!cancelled) {
+          setInitialProfileError('Профиль пользователя недоступен. Возможно, он удалён или ограничил доступ.');
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setInitialProfileError(safeErrorMessage(error, 'Не удалось открыть диалог.'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) onClearInitial();
+      });
+
+    return () => { cancelled = true; };
+  }, [initialUserId, onClearInitial]);
 
   if (activeUser && activeId) {
     return (
@@ -63,24 +163,36 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
+    <div className="iskra-page mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <div className="flex items-center justify-between">
         <h1 className="font-display text-2xl font-extrabold tracking-tight">Чаты</h1>
         <button
           onClick={onOpenGroups}
           className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-white/85 transition-colors hover:bg-white/5"
         >
-          <Users className="h-4 w-4" /> Группы
+          <Users className="h-4 w-4" /> Сообщества
         </button>
       </div>
 
       <div className="mt-6 space-y-2">
+        {conversationsError && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+            <span>{conversationsError}</span>
+            <button onClick={() => void loadConversations()} className="shrink-0 rounded-full border border-rose-300/30 px-3 py-1 text-xs font-semibold">Повторить</button>
+          </div>
+        )}
+        {initialProfileError && (
+          <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{initialProfileError}</span>
+          </div>
+        )}
         {loading && <p className="text-sm text-white/45">Загрузка...</p>}
-        {!loading && conversations.length === 0 && (
+        {!loading && !conversationsError && conversations.length === 0 && (
           <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
             <MessageCircle className="mx-auto h-10 w-10 text-white/30" />
             <p className="mt-3 text-sm text-white/55">Пока нет диалогов</p>
-            <p className="mt-1 text-xs text-white/40">Найди людей во вкладке «Люди» и напиши первым</p>
+            <p className="mt-1 text-xs text-white/40">Найди спортсмена во вкладке «Найти» и напиши первым</p>
           </div>
         )}
         {conversations.map((c) => (
@@ -91,8 +203,8 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
                 id: c.other_user_id,
                 nickname: c.other_nickname,
                 avatar_url: c.other_avatar,
-                bio: '', interests: [], hidden_from_search: false, hidden_from_match: false,
-                school: null, grade: null, show_school: false, dm_privacy: 'all',
+                bio: '', interests: [], city: null, hidden_from_search: false, hidden_from_match: false,
+                dm_privacy: 'all',
                 created_at: '', updated_at: '',
               });
               setActiveId(c.other_user_id);
@@ -119,31 +231,103 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
 function ConversationView({ other, onBack }: { other: Profile; onBack: () => void }) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<DirectMessage[]>([]);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const suppressScrollRef = useRef(false);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [reportingMessageId, setReportingMessageId] = useState<string | null>(null);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const refreshRequestId = useRef(0);
+  const pendingMessageIds = useRef(new Map<string, string>());
+  const sendingRef = useRef(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
     try {
       const list = await fetchDirectMessages(other.id);
-      setMessages(list);
+      setMessages((prev) => {
+        const merged = new Map(list.map((message) => [message.id, message]));
+        // A realtime event may have arrived while this initial request was pending.
+        for (const message of prev) merged.set(message.id, message);
+        return [...merged.values()].sort((a, b) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+        );
+      });
+      setHasOlder(list.length === 50);
       await markConversationRead(other.id);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка загрузки');
+      setErr(safeErrorMessage(e, 'Не удалось загрузить сообщения.'));
     } finally {
       setLoading(false);
     }
+  }, [other.id]);
+
+  const loadOlder = async () => {
+    const first = messages[0];
+    if (!first || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const older = await fetchDirectMessages(other.id, first);
+      suppressScrollRef.current = true;
+      setMessages((prev) => [...older, ...prev]);
+      setHasOlder(older.length === 50);
+    } catch (e) {
+      setErr(safeErrorMessage(e, 'Не удалось загрузить предыдущие сообщения.'));
+    } finally {
+      setLoadingOlder(false);
+    }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [other.id]);
+  useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
+    let fallbackTimer: number | null = null;
+    let active = true;
+
+    const refreshVisibleMessages = async () => {
+      const requestId = ++refreshRequestId.current;
+      try {
+        const latest = await fetchDirectMessages(other.id);
+        if (!active || requestId !== refreshRequestId.current) return;
+        setMessages((prev) => {
+          const merged = new Map(prev.map((message) => [message.id, message]));
+          for (const message of latest) merged.set(message.id, message);
+          return [...merged.values()].sort((a, b) =>
+            a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+          );
+        });
+        void markConversationRead(other.id).catch(() => undefined);
+      } catch (error) {
+        if (active && requestId === refreshRequestId.current) {
+          setErr(safeErrorMessage(error, 'Не удалось обновить сообщения.'));
+        }
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden && fallbackTimer !== null) void refreshVisibleMessages();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const startFallback = () => {
+      if (fallbackTimer !== null) return;
+      fallbackTimer = window.setInterval(() => {
+        if (!document.hidden) void refreshVisibleMessages();
+      }, 30000);
+    };
+    const stopFallback = () => {
+      if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    };
+    // Realtime is the fast path. Start a 30-second fallback only after channel failure.
+
     const channel = supabase
       .channel(`dm-${user?.id}-${other.id}`)
       .on(
@@ -157,13 +341,10 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         (payload) => {
           const m = payload.new as DirectMessage;
           if (m.sender_id === other.id) {
-            setMessages((prev) => {
-              if (prev.some((x) => x.id === m.id)) return prev;
-              const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.recipient_id === m.recipient_id && x.created_at <= m.created_at);
-              if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? m : x);
-              return [...prev, m];
+            setMessages((prev) => mergeDirectMessage(prev, m));
+            void markConversationRead(other.id).catch((error: unknown) => {
+              setErr(safeErrorMessage(error, 'Не удалось отметить сообщения прочитанными.'));
             });
-            markConversationRead(other.id);
           }
         },
       )
@@ -178,12 +359,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         (payload) => {
           const m = payload.new as DirectMessage;
           if (m.recipient_id === other.id) {
-            setMessages((prev) => {
-              if (prev.some((x) => x.id === m.id)) return prev;
-              const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.recipient_id === m.recipient_id && x.created_at <= m.created_at);
-              if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? m : x);
-              return [...prev, m];
-            });
+            setMessages((prev) => mergeDirectMessage(prev, m));
           }
         },
       )
@@ -204,30 +380,78 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
           }
         },
       )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'direct_messages',
+        },
+        (payload) => {
+          const removedId = (payload.old as { id?: string }).id;
+          if (removedId) setMessages((prev) => prev.filter((message) => message.id !== removedId));
+        },
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          stopFallback();
+          void refreshVisibleMessages();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          startFallback();
+        }
+      });
+    return () => {
+      active = false;
+      refreshRequestId.current += 1;
+      stopFallback();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      void supabase.removeChannel(channel);
+    };
   }, [other.id, user?.id]);
 
   useEffect(() => {
+    if (suppressScrollRef.current) {
+      suppressScrollRef.current = false;
+      return;
+    }
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   const handleSend = async () => {
-    if (!text.trim()) return;
+    if (sendingRef.current || sending || !text.trim()) return;
     const body = text.trim();
+    const clientMessageId = pendingMessageIds.current.get(body) ?? crypto.randomUUID();
+    pendingMessageIds.current.set(body, clientMessageId);
+
+    // Realtime or a refresh may already have confirmed this exact logical send.
+    const alreadyVisible = messages.some((message) => message.client_message_id === clientMessageId);
+    if (alreadyVisible) {
+      pendingMessageIds.current.delete(body);
+      setText((current) => current === body ? '' : current);
+      setErr(null);
+      return;
+    }
+
+    sendingRef.current = true;
     setSending(true);
     setErr(null);
     try {
-      const m = await sendDirectMessage(other.id, body);
-      setMessages((prev) => {
-        if (prev.some((x) => x.id === m.id)) return prev;
-        return [...prev, m];
-      });
-      setText('');
+      const m = await sendDirectMessage(other.id, body, clientMessageId);
+      setMessages((prev) => mergeDirectMessage(prev, m));
+      if (pendingMessageIds.current.get(body) === clientMessageId) {
+        pendingMessageIds.current.delete(body);
+      }
+      // Do not erase text typed while the network request was in flight.
+      setText((current) => current === body ? '' : current);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось отправить');
+      // Keep both the draft and its idempotency key. Retrying the same body
+      // uses the same key, so a committed-but-unacknowledged insert won't duplicate.
+      setErr(safeErrorMessage(
+        e,
+        'Не удалось подтвердить отправку. Черновик сохранён. Нажми «Отправить» ещё раз — повтор не создаст копию сообщения.',
+      ));
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -245,17 +469,17 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       );
       setConfirmDeleteId(null);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось удалить сообщение');
+      setErr(safeErrorMessage(e, 'Не удалось удалить сообщение.'));
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <div className="relative mx-auto flex h-[calc(100dvh-4.5rem)] max-w-3xl flex-col">
+    <div className="iskra-chat-view app-chat-view relative mx-auto flex max-w-3xl flex-col">
       {/* Header */}
-      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
-        <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
+      <div className="iskra-chat-header flex items-center gap-3 border-b border-white/10 px-4 py-3">
+        <button type="button" onClick={onBack} aria-label="Назад к списку чатов" className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <ArrowLeft className="h-5 w-5" />
         </button>
         <Avatar url={other.avatar_url} name={other.nickname} size="md" />
@@ -266,14 +490,28 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       </div>
 
       {/* Messages */}
-      <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
-        {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
-        {err && (
-          <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
-            <AlertCircle className="h-4 w-4" /> {err}
+      <div className="iskra-chat-messages app-chat-messages flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
+        {hasOlder && !loading && (
+          <div className="flex justify-center">
+            <button onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/70 disabled:opacity-50">
+              {loadingOlder ? 'Загрузка…' : 'Загрузить предыдущие сообщения'}
+            </button>
           </div>
         )}
-        {!loading && messages.length === 0 && (
+        {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
+        {reportNotice && (
+          <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-2 text-xs text-emerald-100">
+            {reportNotice}
+          </p>
+        )}
+        {err && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">{err}</span>
+            <button type="button" onClick={() => void load()} disabled={loading} className="shrink-0 rounded-full border border-rose-300/30 px-3 py-1 text-xs font-semibold disabled:opacity-50">Обновить</button>
+          </div>
+        )}
+        {!loading && !err && messages.length === 0 && (
           <div className="py-10 text-center text-sm text-white/45">
             Пока пусто. Напиши первым — поздоровайся!
           </div>
@@ -285,11 +523,11 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             <div key={m.id} className={`group flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div className={`relative max-w-[80%] ${mine ? 'items-end' : 'items-start'}`}>
                 <div
-                  className={`rounded-2xl px-3.5 py-2.5 text-sm ${
+                  className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${
                     deleted
                       ? 'italic text-white/40 border border-white/10 bg-white/[0.03]'
                       : mine
-                        ? 'bg-gradient-to-br from-spark-500 to-rose-500 text-white'
+                        ? 'bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white'
                         : 'bg-white/10 text-white'
                   } ${mine ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}
                 >
@@ -300,11 +538,23 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
                 </div>
                 {mine && !deleted && (
                   <button
+                    type="button"
                     onClick={() => setConfirmDeleteId(m.id)}
                     className="absolute -top-2 left-0 hidden h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-ink-800 text-white/55 transition-colors hover:text-rose-300 group-hover:flex"
                     title="Удалить сообщение"
+                    aria-label="Удалить сообщение"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {!mine && !deleted && (
+                  <button
+                    type="button"
+                    onClick={() => { setReportNotice(null); setReportingMessageId(m.id); }}
+                    className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-white/40 transition-colors hover:bg-white/[0.05] hover:text-amber-200"
+                    aria-label="Пожаловаться на сообщение"
+                  >
+                    <Flag className="h-3 w-3" /> Пожаловаться
                   </button>
                 )}
               </div>
@@ -336,23 +586,34 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         </div>
       )}
 
+      {reportingMessageId && (
+        <MessageReportDialog
+          messageType="direct"
+          messageId={reportingMessageId}
+          onClose={() => setReportingMessageId(null)}
+          onSubmitted={() => setReportNotice('Жалоба отправлена. Спасибо, что помогаешь поддерживать безопасность чатов.')}
+        />
+      )}
+
       {/* Composer */}
-      <div className="border-t border-white/10 p-3">
+      <div className="iskra-chat-composer border-t border-white/10 p-3">
         <div className="flex items-end gap-2">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); }
             }}
             rows={1}
             placeholder="Сообщение..."
-            className="max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
+            className="iskra-chat-input max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
           <button
+            type="button"
             onClick={handleSend}
+            aria-label="Отправить сообщение"
             disabled={sending || !text.trim()}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-spark-500 to-rose-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-spark-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
           >
             {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
           </button>

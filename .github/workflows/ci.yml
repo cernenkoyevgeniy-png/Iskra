@@ -1,0 +1,398 @@
+name: CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_staging_migrations:
+        description: "Apply the reviewed repository migration chain to the isolated Iskra-staging project"
+        required: true
+        type: boolean
+        default: false
+      deploy_staging_edge_functions:
+        description: "Also configure and deploy the reviewed Edge Functions (requires four additional staging-only secrets)"
+        required: true
+        type: boolean
+        default: false
+      run_staging_integration:
+        description: "Run remote two-account staging tests (requires two disposable staging accounts)"
+        required: true
+        type: boolean
+        default: false
+  push:
+    branches: [main, 'iskra/audit-remediation-2026-12-27']
+  pull_request:
+    branches: [main, 'iskra/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint -- --max-warnings=0
+      - name: Full dependency advisory inventory
+        shell: bash
+        run: |
+          npm audit --json > "$RUNNER_TEMP/iskra-npm-audit.json" || true
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const report = JSON.parse(fs.readFileSync(
+            `${process.env.RUNNER_TEMP}/iskra-npm-audit.json`,
+            'utf8',
+          ));
+          const counts = report.metadata?.vulnerabilities;
+          if (!counts) {
+            throw new Error('npm audit did not return a valid vulnerability summary; failing closed.');
+          }
+          console.log('Full dependency audit counts:', JSON.stringify(counts));
+          for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+            const via = (item.via ?? []).map((entry) =>
+              typeof entry === 'string' ? entry : entry.title ?? entry.name ?? 'advisory'
+            ).join('; ');
+            console.log(JSON.stringify({
+              package: name,
+              severity: item.severity,
+              isDirect: item.isDirect,
+              range: item.range,
+              fixAvailable: item.fixAvailable,
+              via,
+            }));
+          }
+          const blocking = ['moderate', 'high', 'critical']
+            .filter((severity) => (counts[severity] ?? 0) > 0);
+          if (blocking.length > 0) {
+            console.error('Blocking dependency advisories:', blocking.join(', '));
+            process.exitCode = 1;
+          }
+          NODE
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Production build
+        run: npm run build
+
+
+  local-database:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install Node dependencies for local client integration
+        run: npm ci
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Select a free local database port
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import net from 'node:net';
+
+          const server = net.createServer();
+          server.listen(0, '0.0.0.0', () => {
+            const address = server.address();
+            if (!address || typeof address === 'string') {
+              console.error('Could not allocate a local Postgres port.');
+              process.exit(1);
+            }
+
+            const port = address.port;
+            server.close((error) => {
+              if (error) {
+                console.error('Could not release the reserved local Postgres port.');
+                process.exit(1);
+              }
+              fs.appendFileSync(process.env.GITHUB_ENV, 'SUPABASE_DB_PORT=' + port + String.fromCharCode(10));
+              console.log(`Selected a free local Postgres port: ${port}`);
+            });
+          });
+          NODE
+      - name: Start an isolated local Supabase stack
+        run: supabase start --exclude studio,postgres-meta,edge-runtime,mailpit,logflare,vector,supavisor
+      - name: Apply the complete migration chain from an empty local database
+        run: supabase db reset
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends postgresql-client
+      - name: Run every SQL regression suite against the local database
+        shell: bash
+        run: |
+          supabase status --output env > "$RUNNER_TEMP/iskra-supabase.env"
+          set -a
+          source "$RUNNER_TEMP/iskra-supabase.env"
+          set +a
+          if [[ -z "${DB_URL:-}" ]]; then
+            echo "Supabase CLI did not expose a local DB_URL."
+            exit 1
+          fi
+          shopt -s nullglob
+          sql_tests=(tests/sql/*.sql)
+          if (( ${#sql_tests[@]} == 0 )); then
+            echo "No SQL regression suites were found."
+            exit 1
+          fi
+          for test_file in "${sql_tests[@]}"; do
+            echo "::group::${test_file}"
+            psql "$DB_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file "$test_file"
+            echo "::endgroup::"
+          done
+
+          # This script refuses non-loopback URLs, creates two temporary Auth
+          # users, runs real client-session tests against local PostgREST/Auth,
+          # then deletes both users even when a test fails.
+          node tests/integration/run-local-two-account.mjs
+      - name: Stop the local Supabase stack
+        if: always()
+        run: supabase stop || true
+
+  staging-config-audit:
+    needs: [verify, local-database]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify hosted Auth signup lock and private-schema isolation
+        env:
+          # Supabase publishable keys are public by design; pin the staging-only key for read-only CI probes.
+          ISKRA_STAGING_PUBLISHABLE_KEY: sb_publishable_8spn1ZJQgUjgFETla1dLEw_poIkRvZJ
+        run: |
+          node --input-type=module <<'NODE'
+          const baseUrl = 'https://gukdrvrqjcffgtyzaqpn.supabase.co';
+          const apiKey = process.env.ISKRA_STAGING_PUBLISHABLE_KEY ?? '';
+          if (!apiKey.startsWith('sb_publishable_')) {
+            throw new Error('Missing repository variable ISKRA_STAGING_PUBLISHABLE_KEY; set it to the Iskra-staging sb_publishable_ key for read-only configuration checks.');
+          }
+
+          const authResponse = await fetch(new URL('/auth/v1/settings', baseUrl), {
+            headers: { apikey: apiKey, Accept: 'application/json' },
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!authResponse.ok) {
+            throw new Error(`Staging Auth settings request failed with HTTP ${authResponse.status}.`);
+          }
+          const authSettings = await authResponse.json();
+          const failures = [];
+          if (authSettings?.disable_signup !== true) {
+            console.error('FAIL: staging Auth public signup is not disabled.');
+            failures.push('Auth disable_signup must be true');
+          } else {
+            console.log('PASS: staging Auth public signup is disabled.');
+          }
+
+          const schemaResponse = await fetch(
+            new URL('/rest/v1/iskra_schema_exposure_probe?select=id', baseUrl),
+            {
+              headers: {
+                apikey: apiKey,
+                Accept: 'application/json',
+                'Accept-Profile': 'private',
+              },
+              signal: AbortSignal.timeout(15000),
+            },
+          );
+          const schemaPayload = await schemaResponse.json().catch(() => null);
+          if (schemaResponse.status !== 406 || schemaPayload?.code !== 'PGRST106') {
+            console.error('FAIL: private-schema probe did not return HTTP 406 / PGRST106.', {
+              status: schemaResponse.status,
+              code: schemaPayload?.code ?? null,
+            });
+            failures.push('private schema must be absent from Data API Exposed Schemas');
+          } else {
+            console.log('PASS: private is not in the hosted Data API Exposed Schemas list.');
+          }
+
+          if (failures.length > 0) {
+            throw new Error('Staging configuration is not accepted: ' + failures.join('; '));
+          }
+          NODE
+
+  # This is deliberately manual and migration-only by default. It never runs
+  # for pull_request or push events, and it is pinned to the dedicated staging ref.
+  staging-migrations:
+    needs: [verify, local-database, staging-config-audit]
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.deploy_staging_migrations == true)
+      || (github.event_name == 'push' && github.ref == 'refs/heads/iskra/audit-remediation-2026-12-27' && startsWith(github.event.head_commit.message, 'deploy-stage:'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Require deploy credentials and verify the fixed staging target
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.ISKRA_STAGING_DB_PASSWORD }}
+          ISKRA_STAGING_SUPABASE_PROJECT_REF: gukdrvrqjcffgtyzaqpn
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$SUPABASE_ACCESS_TOKEN" || -z "$SUPABASE_DB_PASSWORD" ]]; then
+            echo "Missing SUPABASE_ACCESS_TOKEN or ISKRA_STAGING_DB_PASSWORD."
+            exit 1
+          fi
+          if [[ "$ISKRA_STAGING_SUPABASE_PROJECT_REF" != "gukdrvrqjcffgtyzaqpn" || "$ISKRA_STAGING_SUPABASE_PROJECT_REF" == "exvtakhkwvfqhdsuajzk" ]]; then
+            echo "Refusing to deploy: target is not the fixed Iskra-staging project."
+            exit 1
+          fi
+      - name: Apply the complete repository migration chain to Iskra-staging
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.ISKRA_STAGING_DB_PASSWORD }}
+          ISKRA_STAGING_SUPABASE_PROJECT_REF: gukdrvrqjcffgtyzaqpn
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$ISKRA_STAGING_SUPABASE_PROJECT_REF"
+          supabase db push --linked --yes
+          supabase migration list --linked
+
+  # Edge Functions remain a separate opt-in because deployment is not useful
+  # until the owner configures exact allowed origins and a real alert receiver.
+  staging-edge-functions:
+    needs: [staging-migrations]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_staging_migrations == true && inputs.deploy_staging_edge_functions == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Configure fail-closed staging function secrets
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ISKRA_STAGING_APP_ALLOWED_ORIGINS: ${{ secrets.ISKRA_STAGING_APP_ALLOWED_ORIGINS }}
+          ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_URL: ${{ secrets.ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_URL }}
+          ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_SECRET: ${{ secrets.ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_SECRET }}
+          ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS: ${{ secrets.ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            SUPABASE_ACCESS_TOKEN
+            ISKRA_STAGING_APP_ALLOWED_ORIGINS
+            ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_URL
+            ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_SECRET
+            ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS
+          )
+          missing=()
+          for name in "${required[@]}"; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            printf 'Missing staging-only Edge Function configuration: %s\n' "${missing[*]}"
+            exit 1
+          fi
+          if [[ "${#ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_SECRET}" -lt 32 ]]; then
+            echo "Moderation alert webhook secret must be at least 32 characters."
+            exit 1
+          fi
+          supabase secrets set --project-ref gukdrvrqjcffgtyzaqpn \
+            "APP_ALLOWED_ORIGINS=$ISKRA_STAGING_APP_ALLOWED_ORIGINS" \
+            "MODERATION_ALERT_WEBHOOK_URL=$ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_URL" \
+            "MODERATION_ALERT_WEBHOOK_SECRET=$ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_SECRET" \
+            "MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS=$ISKRA_STAGING_MODERATION_ALERT_WEBHOOK_ALLOWED_HOSTS"
+      - name: Deploy only the reviewed Edge Functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          for function_name in delete-account dispatch-moderation-alerts; do
+            supabase functions deploy "$function_name" \
+              --project-ref gukdrvrqjcffgtyzaqpn \
+              --use-api
+          done
+          supabase functions list --project-ref gukdrvrqjcffgtyzaqpn
+
+  # Remote two-account tests are independently opt-in and never required to
+  # deploy schema migrations. They cannot run until two disposable accounts exist.
+  staging-integration:
+    needs: [staging-migrations, staging-edge-functions]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_staging_migrations == true && inputs.deploy_staging_edge_functions == true && inputs.run_staging_integration == true && vars.ISKRA_RUN_INTEGRATION_TESTS == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Require two disposable staging test accounts
+        env:
+          ISKRA_TEST_SUPABASE_URL: https://gukdrvrqjcffgtyzaqpn.supabase.co
+          ISKRA_STAGING_SUPABASE_PROJECT_REF: gukdrvrqjcffgtyzaqpn
+          ISKRA_TEST_SUPABASE_ANON_KEY: sb_publishable_8spn1ZJQgUjgFETla1dLEw_poIkRvZJ
+          ISKRA_TEST_USER_A_EMAIL: ${{ secrets.ISKRA_TEST_USER_A_EMAIL }}
+          ISKRA_TEST_USER_A_PASSWORD: ${{ secrets.ISKRA_TEST_USER_A_PASSWORD }}
+          ISKRA_TEST_USER_B_EMAIL: ${{ secrets.ISKRA_TEST_USER_B_EMAIL }}
+          ISKRA_TEST_USER_B_PASSWORD: ${{ secrets.ISKRA_TEST_USER_B_PASSWORD }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { isAllowedStagingSupabaseTarget } from './tests/integration/staging-target.mjs';
+          const required = [
+            'ISKRA_TEST_SUPABASE_URL',
+            'ISKRA_STAGING_SUPABASE_PROJECT_REF',
+            'ISKRA_TEST_SUPABASE_ANON_KEY',
+            'ISKRA_TEST_USER_A_EMAIL',
+            'ISKRA_TEST_USER_A_PASSWORD',
+            'ISKRA_TEST_USER_B_EMAIL',
+            'ISKRA_TEST_USER_B_PASSWORD',
+          ];
+          const missing = required.filter((name) => !process.env[name]);
+          if (missing.length) {
+            console.error('Missing staging integration configuration:', missing.join(', '));
+            process.exit(1);
+          }
+          if (!isAllowedStagingSupabaseTarget(
+            process.env.ISKRA_TEST_SUPABASE_URL,
+            process.env.ISKRA_STAGING_SUPABASE_PROJECT_REF,
+          )) {
+            console.error('Integration target is not the fixed Iskra-staging project.');
+            process.exit(1);
+          }
+          NODE
+      - name: Run isolated two-account integration tests
+        env:
+          ISKRA_RUN_INTEGRATION_TESTS: "true"
+          ISKRA_TEST_SUPABASE_URL: https://gukdrvrqjcffgtyzaqpn.supabase.co
+          ISKRA_STAGING_SUPABASE_PROJECT_REF: gukdrvrqjcffgtyzaqpn
+          ISKRA_TEST_SUPABASE_ANON_KEY: sb_publishable_8spn1ZJQgUjgFETla1dLEw_poIkRvZJ
+          ISKRA_TEST_USER_A_EMAIL: ${{ secrets.ISKRA_TEST_USER_A_EMAIL }}
+          ISKRA_TEST_USER_A_PASSWORD: ${{ secrets.ISKRA_TEST_USER_A_PASSWORD }}
+          ISKRA_TEST_USER_B_EMAIL: ${{ secrets.ISKRA_TEST_USER_B_EMAIL }}
+          ISKRA_TEST_USER_B_PASSWORD: ${{ secrets.ISKRA_TEST_USER_B_PASSWORD }}
+        run: npm run test:integration

@@ -1,6 +1,7 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/lib/auth';
+import { useAuth } from '@/lib/authContext';
 import SparkMark from '@/components/SparkMark';
 import { Loader2, AlertCircle, Lock, ArrowRight, Check } from 'lucide-react';
 
@@ -15,8 +16,8 @@ export default function ResetPasswordScreen() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (password.length < 6) {
-      setError('Пароль должен быть не короче 6 символов');
+    if (password.length < 8) {
+      setError('Пароль должен быть не короче 8 символов');
       return;
     }
     if (password !== confirm) {
@@ -29,18 +30,18 @@ export default function ResetPasswordScreen() {
       if (err) throw err;
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось изменить пароль');
+      setError(safeErrorMessage(err, 'Не удалось изменить пароль.'))
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-ink-950">
+    <div className="iskra-auth relative min-h-screen overflow-hidden bg-ink-950">
       <div className="absolute inset-0 -z-10 bg-radial-spark" />
       <div className="absolute inset-0 -z-10 bg-grid [mask-image:radial-gradient(70%_60%_at_50%_30%,black,transparent)]" />
       <div className="absolute -left-24 top-32 -z-10 h-72 w-72 rounded-full bg-spark-500/20 blur-3xl animate-glow" />
-      <div className="absolute right-0 top-20 -z-10 h-96 w-96 rounded-full bg-rose-500/15 blur-3xl animate-glow [animation-delay:1.5s]" />
+      <div className="absolute right-0 top-20 -z-10 h-96 w-96 rounded-full bg-spark-500/10 blur-3xl animate-glow [animation-delay:1.5s]" />
 
       <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-10 sm:px-6">
         <div className="mb-7 text-center">
@@ -51,7 +52,7 @@ export default function ResetPasswordScreen() {
           <p className="mt-1 text-sm text-white/55">Придумай новый пароль для аккаунта</p>
         </div>
 
-        <div className="glass rounded-3xl p-7 shadow-2xl">
+        <div className="iskra-auth-card glass rounded-3xl p-7 shadow-2xl">
           {done ? (
             <div className="text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-400/20">
@@ -61,7 +62,7 @@ export default function ResetPasswordScreen() {
               <p className="mt-2 text-sm text-white/60">Теперь входи с новым паролем.</p>
               <button
                 onClick={async () => { await signOut(); clearRecovery(); }}
-                className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-6 py-3 text-sm font-semibold text-white transition-transform hover:scale-105"
+                className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-spark-600 px-6 py-3 text-sm font-semibold text-white transition-transform hover:scale-105"
               >
                 Перейти ко входу <ArrowRight className="h-4 w-4" />
               </button>
@@ -74,7 +75,7 @@ export default function ResetPasswordScreen() {
                 type="password"
                 value={password}
                 onChange={(v) => setPassword(v)}
-                placeholder="минимум 6 символов"
+                placeholder="минимум 8 символов"
                 autoComplete="new-password"
               />
               <Field
@@ -97,7 +98,7 @@ export default function ResetPasswordScreen() {
               <button
                 type="submit"
                 disabled={loading}
-                className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-spark-500 via-rose-500 to-ember-500 px-6 py-3.5 text-base font-semibold text-white shadow-xl shadow-spark-500/30 transition-transform duration-300 hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70"
+                className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-spark-500 to-spark-600 px-6 py-3.5 text-base font-semibold text-white shadow-xl shadow-spark-500/30 transition-transform duration-300 hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
                 {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Сохранить новый пароль'}
