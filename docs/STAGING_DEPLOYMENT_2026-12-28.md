@@ -160,3 +160,21 @@ In [Iskra-staging Auth providers](https://supabase.com/dashboard/project/gukdrvr
 No free connected Supabase action currently exposes the managed Auth configuration update endpoint, and the browser automation path is unavailable without a paid wallet top-up. Do not attempt to simulate this platform setting with SQL or mark it complete without the hosted Auth response.
 
 Once Auth is fixed, add staging-only deployment credentials and two disposable users as described above; then rerun the opt-in hosted integration. Keep PR #12 Draft/unmerged and release **NO-GO**.
+
+
+## Exact-head verification — 29 December 2026
+
+CI [#1116](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52486197842) ran on current PR head `17e7dbb7dc87db7b2b074eed0f14f152d93ebdf0`.
+
+- `verify`: **SUCCESS** — tests, typecheck, lint, dependency checks and production build completed. The build reports a non-blocking large HEIC-conversion chunk; HEIC conversion is loaded on demand, not in the initial application entry.
+- `local-database`: **SUCCESS** — the repository migration chain applied to a fresh local Supabase database; SQL regressions including group invitation lifecycle passed; isolated local two-account Auth/PostgREST integration passed and deleted its disposable users.
+- `staging-config-audit`: **FAIL / intentional release blocker** — hosted Auth returned `disable_signup !== true`. The same read-only run's `private` schema probe returned HTTP 406 / `PGRST106`.
+- `staging-integration`: **SKIPPED** — owner-managed deployment credentials, disposable staging accounts and the explicit opt-in variable are not configured.
+
+The hosted staging project remains `ACTIVE_HEALTHY`, with **zero repository migrations and zero deployed Edge Functions**. No repository database migration, Edge Function, managed Auth setting, Production resource or `main` branch was changed.
+
+The hosted Data API probe above is a pre-deployment check against the currently empty staging project. After migrations are deployed, the hosted two-account suite must repeat the direct `private` relation and helper-RPC denial checks for `anon` and both disposable authenticated accounts. That post-migration hosted evidence does not exist yet.
+
+The frontend continues to display registration as closed, but this is not equivalent to disabling Supabase Auth signup. Because `disable_signup` is not `true`, **direct Auth API signup is not yet certified as blocked**. Do not weaken or skip this gate.
+
+Current release decision: **NO-GO**. Keep PR #12 Draft/unmerged and do not deploy to Production.
