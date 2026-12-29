@@ -1,8 +1,28 @@
 import { supabase } from '@/lib/supabase';
+import { getAvatarStoragePath } from '@/lib/avatarRules.js';
+import { getAvatarCacheKey, shouldResetAvatarUrlCache } from '@/lib/avatarCache.js';
+
+export { getAvatarStoragePath };
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 export const AVATAR_DIM = 512;
 export const AVATAR_MAX_INPUT_BYTES = 20 * 1024 * 1024;
+export const AVATAR_SIGNED_URL_TTL_SECONDS = 300;
+
+const signedUrlCache = new Map<string, { url: string; expiresAt: number }>();
+const signedUrlRequests = new Map<string, Promise<string | null>>();
+let authCacheGeneration = 0;
+let authUserId: string | null | undefined;
+
+supabase.auth.onAuthStateChange((event, session) => {
+  const nextUserId = session?.user?.id ?? null;
+  if (authUserId !== undefined && shouldResetAvatarUrlCache(event, authUserId, nextUserId)) {
+    authCacheGeneration += 1;
+    signedUrlCache.clear();
+    signedUrlRequests.clear();
+  }
+  authUserId = nextUserId;
+});
 
 function isHeic(file: File): boolean {
   const t = file.type.toLowerCase();
@@ -32,7 +52,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-async function fileToImage(file: File): Promise<HTMLImageElement> {
+async function fileToImage(file: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file);
   try {
     return await loadImage(url);
@@ -64,13 +84,62 @@ async function imageToJpegBlob(img: HTMLImageElement, dim = AVATAR_DIM): Promise
 }
 
 /**
- * Нормализует выбранный файл в JPEG Blob размером 512×512.
- * Конвертирует HEIC/HEIF и неизвестные форматы через canvas.
- * Бросает понятную ошибку, если браузер не может декодировать файл.
+ * Resolves a database avatar reference to a short-lived URL.
+ * Avatar references are paths, never public URLs. Cache entries are kept
+ * shorter than the signed URL lifetime to limit the useful life of copied links.
  */
-export async function normalizeImageFile(
-  file: File,
-): Promise<{ blob: Blob; mime: string; ext: string }> {
+export async function resolveAvatarImageUrl(value: string | null | undefined): Promise<string | null> {
+  if (!value) return null;
+  const path = getAvatarStoragePath(value);
+  if (!path) return null;
+
+  const requestGeneration = authCacheGeneration;
+  const cacheKey = getAvatarCacheKey(requestGeneration, value);
+  const cached = signedUrlCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now() + 30_000) return cached.url;
+
+  const existing = signedUrlRequests.get(cacheKey);
+  if (existing) return existing;
+
+  const request = (async () => {
+    try {
+      const { data, error } = await supabase.storage
+        .from('avatars')
+        .createSignedUrl(path, AVATAR_SIGNED_URL_TTL_SECONDS);
+      if (error || !data?.signedUrl || requestGeneration !== authCacheGeneration) return null;
+
+      signedUrlCache.set(cacheKey, {
+        url: data.signedUrl,
+        expiresAt: Date.now() + (AVATAR_SIGNED_URL_TTL_SECONDS - 30) * 1000,
+      });
+      return data.signedUrl;
+    } catch {
+      return null;
+    }
+  })();
+
+  signedUrlRequests.set(cacheKey, request);
+  try {
+    return await request;
+  } finally {
+    if (signedUrlRequests.get(cacheKey) === request) {
+      signedUrlRequests.delete(cacheKey);
+    }
+  }
+}
+
+export function invalidateAvatarImageUrl(value: string | null | undefined): void {
+  if (!value) return;
+  const cacheKey = getAvatarCacheKey(authCacheGeneration, value);
+  signedUrlCache.delete(cacheKey);
+  signedUrlRequests.delete(cacheKey);
+}
+
+/**
+ * Prepares the original image for the interactive crop editor.
+ * Keep the original aspect ratio here; the editor performs the only crop.
+ */
+export async function prepareAvatarCropSource(file: File): Promise<Blob> {
   if (!file.type.startsWith('image/') && !isHeic(file)) {
     throw new Error('Можно загружать только изображения');
   }
@@ -78,71 +147,63 @@ export async function normalizeImageFile(
     throw new Error('Файл слишком большой. Выбери изображение до 20 МБ.');
   }
 
-  let workFile: File = file;
-
-  if (isHeic(file)) {
-    try {
-      const jpgBlob = await convertHeic(file);
-      workFile = new File([jpgBlob], 'photo.jpg', { type: 'image/jpeg' });
-    } catch {
-      throw new Error(
-        'Не удалось обработать HEIC-фото. Попробуй сделать снимок прямо в приложении или сохрани фото как JPG.',
-      );
-    }
-  }
+  if (!isHeic(file)) return file;
 
   try {
-    const img = await fileToImage(workFile);
-    const blob = await imageToJpegBlob(img);
-    return { blob, mime: 'image/jpeg', ext: 'jpg' };
-  } catch (firstErr) {
-    if (isHeic(file)) {
-      throw new Error(
-        'Не удалось обработать HEIC-фото. Попробуй сделать снимок прямо в приложении или сохрани фото как JPG.',
-      );
-    }
-    throw firstErr;
+    return await convertHeic(file);
+  } catch {
+    throw new Error(
+      'Не удалось обработать HEIC-фото. Попробуй сделать снимок прямо в приложении или сохрани фото как JPG.',
+    );
   }
 }
 
 /**
- * Обрезает выбранный файл в квадрат 512×512 (cover-crop по центру).
+ * Normalizes an image to a centered 512×512 JPEG.
+ * Use prepareAvatarCropSource when the user needs to choose the crop interactively.
  */
+export async function normalizeImageFile(
+  file: File,
+): Promise<{ blob: Blob; mime: string; ext: string }> {
+  const source = await prepareAvatarCropSource(file);
+  const img = await fileToImage(source);
+  const blob = await imageToJpegBlob(img);
+  return { blob, mime: 'image/jpeg', ext: 'jpg' };
+}
+
+/** Обрезает выбранный файл в квадрат 512×512 (cover-crop по центру). */
 export async function cropToSquareBlob(file: File): Promise<Blob> {
   const { blob } = await normalizeImageFile(file);
   return blob;
 }
 
 /**
- * Загружает обработанный аватар в storage bucket 'avatars' и возвращает
- * публичный URL с параметром кеш-бастинга.
+ * Uploads to the user's single allowed private avatar object.
+ * The database stores a path reference plus a version marker, not a public URL.
  */
 export async function uploadAvatarBlob(userId: string, blob: Blob, ext = 'jpg'): Promise<string> {
+  if (ext !== 'jpg') throw new Error('Поддерживается только JPEG');
   if (blob.size > AVATAR_MAX_BYTES) {
     throw new Error('Размер файла не должен превышать 2 МБ');
   }
-  const path = `${userId}/avatar-${Date.now()}.${ext}`;
+
+  const path = `${userId}/avatar.jpg`;
   const { error: upErr } = await supabase.storage
     .from('avatars')
-    .upload(path, blob, { cacheControl: '3600', upsert: true, contentType: 'image/jpeg' });
+    .upload(path, blob, { cacheControl: '0', upsert: true, contentType: 'image/jpeg' });
   if (upErr) throw upErr;
 
-  const { data } = supabase.storage.from('avatars').getPublicUrl(path);
-  return `${data.publicUrl}?v=${Date.now()}`;
+  const reference = `${path}?v=${Date.now()}`;
+  invalidateAvatarImageUrl(reference);
+  return reference;
 }
 
-/**
- * Удаляет файл аватара из storage по URL (если это наш bucket).
- */
-export async function removeAvatarFromStorage(url: string): Promise<void> {
-  try {
-    const marker = '/storage/v1/object/public/avatars/';
-    const idx = url.indexOf(marker);
-    if (idx === -1) return;
-    const path = decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
-    if (!path) return;
-    await supabase.storage.from('avatars').remove([path]);
-  } catch {
-    // best effort
-  }
+/** Removes the user's avatar object using either its path or a legacy URL. */
+export async function removeAvatarFromStorage(value: string): Promise<void> {
+  const path = getAvatarStoragePath(value);
+  if (!path) throw new Error('Недопустимый путь аватара');
+
+  const { error } = await supabase.storage.from('avatars').remove([path]);
+  if (error) throw error;
+  invalidateAvatarImageUrl(value);
 }

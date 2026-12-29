@@ -1,9 +1,9 @@
 import { ShieldCheck, Lock, EyeOff, UserX, Check } from 'lucide-react';
 
 const guarantees = [
-  'Никаких телефонов, школ и геолокации',
+  'Не просим школу, телефон или точный домашний адрес',
   'Переписка видна только двум участникам',
-  'Спам и буллинг модерируются сообществом',
+  'Доступны жалобы, блокировки и инструменты модерации',
   'Можно скрыть профиль из поиска в один тап',
 ];
 
@@ -11,7 +11,7 @@ const cards = [
   {
     icon: Lock,
     title: 'Минимум данных',
-    desc: 'Только ник и интересы. Мы не спрашиваем того, что не нужно для дружбы.',
+    desc: 'Для спортивного профиля достаточно ника и выбранных видов спорта. Не публикуй точный адрес и личные данные.',
   },
   {
     icon: EyeOff,
@@ -39,14 +39,13 @@ export default function Safety() {
               Дружба должна быть <span className="text-gradient-spark">безопасной</span>
             </h2>
             <p className="mt-5 max-w-xl text-lg text-white/65">
-              Искра создана для школьников и продумана так, чтобы общение
-              приносило радость, а не тревогу.
+              Спортивное общение должно оставаться безопасным. В ISKRA SPORT предусмотрены настройки приватности, блокировки и жалобы.
             </p>
 
             <ul className="mt-8 space-y-3">
               {guarantees.map((g) => (
                 <li key={g} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-spark-500 to-rose-500">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-spark-500">
                     <Check className="h-3.5 w-3.5 text-white" />
                   </span>
                   <span className="text-[15px] text-white/85">{g}</span>

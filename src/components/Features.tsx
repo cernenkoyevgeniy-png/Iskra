@@ -3,45 +3,45 @@ import { Search, MessageCircle, ShieldCheck, Users, Bell, Heart } from 'lucide-r
 const features = [
   {
     icon: Search,
-    title: 'Люди по интересам',
-    desc: 'Ищи по нику или увлечениям — музыка, игры, наука. Находи тех, кто на одной волне.',
-    accent: 'from-spark-500/30 to-spark-500/0',
-    iconColor: 'text-spark-300',
-  },
-  {
-    icon: MessageCircle,
-    title: 'Личные сообщения',
-    desc: 'Переписка видна только вам двоим. Никаких публичных лент и чужих комментариев.',
-    accent: 'from-rose-500/30 to-rose-500/0',
-    iconColor: 'text-rose-300',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Приватность',
-    desc: 'Не нужны телефон, школа, дата рождения и геолокация. Только ник и интересы.',
-    accent: 'from-ember-500/30 to-ember-500/0',
-    iconColor: 'text-ember-400',
+    title: 'Поиск спортсменов',
+    desc: 'Находи партнёров по виду спорта, уровню подготовки и общим целям.',
+    accent: 'from-spark-500/25 to-spark-500/0',
+    iconColor: 'text-spark-400',
   },
   {
     icon: Users,
-    title: 'Сообщества по темам',
-    desc: 'Объединяйся в группы по любимым играм, группам и хобби. Общее — в одно касание.',
-    accent: 'from-spark-500/30 to-rose-500/0',
-    iconColor: 'text-spark-300',
+    title: 'Спортивные сообщества',
+    desc: 'Создавай команды и клубы, вступай в группы по волейболу, футболу, бегу и другим направлениям.',
+    accent: 'from-spark-500/25 to-spark-500/0',
+    iconColor: 'text-spark-400',
+  },
+  {
+    icon: MessageCircle,
+    title: 'Общение и координация',
+    desc: 'Обсуждай тренировки и матчи в личных и групповых чатах.',
+    accent: 'from-spark-500/25 to-spark-500/0',
+    iconColor: 'text-spark-400',
   },
   {
     icon: Bell,
-    title: 'Тихие уведомления',
-    desc: 'Ты сам решаешь, что важно. Никаких шумных пушей — только то, что ты выбрал.',
-    accent: 'from-ember-500/30 to-spark-500/0',
-    iconColor: 'text-ember-400',
+    title: 'Совместные активности',
+    desc: 'Находи тренировки, игры и спортивные встречи в своём сообществе.',
+    accent: 'from-spark-500/25 to-spark-500/0',
+    iconColor: 'text-spark-400',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Контроль приватности',
+    desc: 'Управляй видимостью профиля, сообщениями и взаимодействиями. Блокировки и жалобы доступны внутри приложения.',
+    accent: 'from-spark-500/25 to-spark-500/0',
+    iconColor: 'text-spark-400',
   },
   {
     icon: Heart,
-    title: 'Дружба, а не лайки',
-    desc: 'Здесь нет гонки за охватами. Главная метрика — живое общение и тёплые диалоги.',
-    accent: 'from-rose-500/30 to-spark-500/0',
-    iconColor: 'text-rose-300',
+    title: 'Спорт объединяет',
+    desc: 'Собирай вокруг себя людей, которым интересны те же виды спорта и совместное развитие.',
+    accent: 'from-spark-500/25 to-spark-500/0',
+    iconColor: 'text-spark-400',
   },
 ];
 
@@ -54,11 +54,10 @@ export default function Features() {
             Возможности
           </span>
           <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-            Всё, чтобы <span className="text-gradient-spark">загореться</span> общением
+            Всё, чтобы <span className="text-gradient-spark">быть в игре</span>
           </h2>
           <p className="mt-5 text-lg text-white/65">
-            Искра собрала главное для дружбы по интересам — без лишнего шума
-            и публичного давления.
+            На одной платформе можно находить спортсменов, развивать сообщества и оставаться на связи.
           </p>
         </div>
 

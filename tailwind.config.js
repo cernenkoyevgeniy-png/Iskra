@@ -5,24 +5,24 @@ export default {
     extend: {
       fontFamily: {
         sans: ['"Manrope"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['"Unbounded"', '"Manrope"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Manrope"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
         ink: {
-          950: '#0a0710',
-          900: '#120c1c',
-          800: '#1c1428',
-          700: '#2a1d3c',
+          950: '#101114',
+          900: '#17191e',
+          800: '#202228',
+          700: '#2b2f36',
         },
         spark: {
-          50: '#fff7ed',
-          100: '#ffedd5',
-          200: '#fed7aa',
-          300: '#fdba74',
-          400: '#fb9a3c',
-          500: '#f97316',
-          600: '#ea580c',
-          700: '#c2410c',
+          50: '#fff3e8',
+          100: '#ffe3d0',
+          200: '#ffc7a3',
+          300: '#ffa66f',
+          400: '#ff853d',
+          500: '#ff6a00',
+          600: '#ea5800',
+          700: '#c94800',
         },
         ember: {
           400: '#fbbf24',
@@ -52,8 +52,8 @@ export default {
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
         sparkPulse: {
-          '0%,100%': { transform: 'scale(1)', filter: 'drop-shadow(0 0 12px rgba(249,115,22,0.6))' },
-          '50%': { transform: 'scale(1.06)', filter: 'drop-shadow(0 0 28px rgba(249,115,22,0.9))' },
+          '0%,100%': { transform: 'scale(1)', filter: 'drop-shadow(0 0 12px rgba(255,106,0,0.6))' },
+          '50%': { transform: 'scale(1.06)', filter: 'drop-shadow(0 0 28px rgba(255,106,0,0.9))' },
         },
       },
       animation: {

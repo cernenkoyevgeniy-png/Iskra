@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { LAUNCH_CITY } from '@/lib/types';
 
 export type MatchCard = {
   id: string;
@@ -6,6 +7,7 @@ export type MatchCard = {
   avatar_url: string | null;
   bio: string;
   interests: string[];
+  city: string | null;
   school: string | null;
   grade: string | null;
   common_interests: number;
@@ -29,8 +31,8 @@ export type MyMatch = {
   common_interests: number;
 };
 
-export async function getMatchCards(limit = 10): Promise<MatchCard[]> {
-  const { data, error } = await supabase.rpc('get_match_cards', { limit_count: limit });
+export async function getMatchCards(limit = 10, city = LAUNCH_CITY): Promise<MatchCard[]> {
+  const { data, error } = await supabase.rpc('get_match_cards', { limit_count: limit, city_filter: city });
   if (error) throw error;
   return (data ?? []) as MatchCard[];
 }

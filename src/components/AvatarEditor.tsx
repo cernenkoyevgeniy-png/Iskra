@@ -1,12 +1,14 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useRef, useState, useEffect } from 'react';
-import { normalizeImageFile, AVATAR_DIM, uploadAvatarBlob } from '@/lib/avatar';
+import { prepareAvatarCropSource, AVATAR_DIM, uploadAvatarBlob } from '@/lib/avatar';
+import { AVATAR_CROP_STAGE, getAvatarCropGeometry } from '@/lib/avatarCropGeometry.js';
 import { Loader2, Camera, Trash2, Check, X, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
 
 type Props = {
   userId: string;
   currentUrl: string | null;
-  onSaved: (url: string) => void;
-  onRemoved: () => void;
+  onSaved: (url: string) => void | Promise<void>;
+  onRemoved: () => void | Promise<void>;
 };
 
 export default function AvatarEditor({ userId, currentUrl, onSaved, onRemoved }: Props) {
@@ -29,10 +31,13 @@ export default function AvatarEditor({ userId, currentUrl, onSaved, onRemoved }:
               setErr(null);
               try {
                 const { removeAvatar } = await import('@/lib/profiles');
-                await removeAvatar(userId, currentUrl);
-                onRemoved();
+                const storageFileRemoved = await removeAvatar(userId, currentUrl);
+                await onRemoved();
+                if (!storageFileRemoved) {
+                  setErr('Фото убрано из профиля, но временный файл не удалось удалить из хранилища.');
+                }
               } catch (e) {
-                setErr(e instanceof Error ? e.message : 'Не удалось удалить фото');
+                setErr(safeErrorMessage(e, 'Не удалось удалить фото.'));
               } finally {
                 setBusy(false);
               }
@@ -50,8 +55,8 @@ export default function AvatarEditor({ userId, currentUrl, onSaved, onRemoved }:
         <CropModal
           userId={userId}
           onClose={() => setOpen(false)}
-          onSaved={(url) => {
-            onSaved(url);
+          onSaved={async (url) => {
+            await onSaved(url);
             setOpen(false);
           }}
         />
@@ -62,9 +67,10 @@ export default function AvatarEditor({ userId, currentUrl, onSaved, onRemoved }:
 
 function CropModal({
   userId, onClose, onSaved,
-}: { userId: string; onClose: () => void; onSaved: (url: string) => void }) {
+}: { userId: string; onClose: () => void; onSaved: (url: string) => void | Promise<void> }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [imgUrl, setImgUrl] = useState<string | null>(null);
+  const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -76,14 +82,15 @@ function CropModal({
     const f = e.target.files?.[0];
     if (!f) return;
     setErr(null);
+    setImageSize(null);
     try {
-      const { blob } = await normalizeImageFile(f);
-      const u = URL.createObjectURL(blob);
+      const source = await prepareAvatarCropSource(f);
+      const u = URL.createObjectURL(source);
       setImgUrl(u);
       setZoom(1);
       setOffset({ x: 0, y: 0 });
     } catch (e2) {
-      setErr(e2 instanceof Error ? e2.message : 'Не удалось открыть изображение');
+      setErr(safeErrorMessage(e2, 'Не удалось открыть изображение.'));
     } finally {
       if (inputRef.current) inputRef.current.value = '';
     }
@@ -95,16 +102,20 @@ function CropModal({
     };
   }, [imgUrl]);
 
+  const cropGeometry = imageSize
+    ? getAvatarCropGeometry(imageSize.width, imageSize.height, zoom, offset)
+    : null;
+
   const save = async () => {
-    if (!imgUrl) return;
+    if (!imgUrl || !imageSize) return;
     setBusy(true);
     setErr(null);
     try {
       const blob = await renderCroppedBlob(imgUrl, zoom, offset);
       const url = await uploadAvatarBlob(userId, blob, 'jpg');
-      onSaved(url);
+      await onSaved(url);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось сохранить фото');
+      setErr(safeErrorMessage(e, 'Не удалось сохранить фото.'));
     } finally {
       setBusy(false);
     }
@@ -124,12 +135,12 @@ function CropModal({
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl"
+        className="iskra-modal-card w-full max-w-md rounded-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
           <p className="font-display text-lg font-bold">Аватар</p>
-          <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Закрыть редактор аватара" className="rounded-full p-1.5 text-white/55 hover:bg-white/10 hover:text-white">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -149,9 +160,17 @@ function CropModal({
                 alt=""
                 draggable={false}
                 className="absolute left-1/2 top-1/2 max-h-none max-w-none select-none"
+                onLoad={(event) => {
+                  setImageSize({
+                    width: event.currentTarget.naturalWidth,
+                    height: event.currentTarget.naturalHeight,
+                  });
+                }}
                 style={{
-                  transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px) scale(${zoom})`,
-                  transformOrigin: 'center',
+                  width: cropGeometry ? `${cropGeometry.displayWidth}px` : undefined,
+                  height: cropGeometry ? `${cropGeometry.displayHeight}px` : undefined,
+                  visibility: cropGeometry ? 'visible' : 'hidden',
+                  transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px)`,
                 }}
               />
             ) : (
@@ -168,6 +187,7 @@ function CropModal({
                 onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))}
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/5"
                 title="Уменьшить"
+                aria-label="Уменьшить фото"
               >
                 <ZoomOut className="h-4 w-4" />
               </button>
@@ -184,6 +204,7 @@ function CropModal({
                 onClick={() => setZoom((z) => Math.min(3, +(z + 0.1).toFixed(2)))}
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/5"
                 title="Увеличить"
+                aria-label="Увеличить фото"
               >
                 <ZoomIn className="h-4 w-4" />
               </button>
@@ -194,6 +215,7 @@ function CropModal({
                 }}
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/5"
                 title="Сбросить"
+                aria-label="Сбросить кадрирование"
               >
                 <RotateCw className="h-4 w-4" />
               </button>
@@ -225,8 +247,8 @@ function CropModal({
           </button>
           <button
             onClick={save}
-            disabled={!imgUrl || busy}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            disabled={!imgUrl || !imageSize || busy}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-spark-600 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Сохранить
           </button>
@@ -244,7 +266,7 @@ async function renderCroppedBlob(
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const im = new Image();
     im.onload = () => {
-      if (im.naturalWidth === 0) {
+      if (im.naturalWidth === 0 || im.naturalHeight === 0) {
         reject(new Error('Не удалось загрузить изображение'));
         return;
       }
@@ -253,30 +275,30 @@ async function renderCroppedBlob(
     im.onerror = () => reject(new Error('Не удалось загрузить изображение'));
     im.src = imgUrl;
   });
-  const dim = AVATAR_DIM;
+
+  const crop = getAvatarCropGeometry(
+    img.naturalWidth,
+    img.naturalHeight,
+    zoom,
+    offset,
+    AVATAR_CROP_STAGE,
+    AVATAR_DIM,
+  );
   const canvas = document.createElement('canvas');
-  canvas.width = dim;
-  canvas.height = dim;
+  canvas.width = AVATAR_DIM;
+  canvas.height = AVATAR_DIM;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Не удалось обработать изображение');
 
-  const stage = 224;
-  const baseScale = Math.max(stage / img.naturalWidth, stage / img.naturalHeight);
-  const totalScale = baseScale * zoom;
-  const sw = img.naturalWidth * totalScale;
-  const sh = img.naturalHeight * totalScale;
-  const dx = (dim - sw) / 2 + (offset.x / stage) * dim;
-  const dy = (dim - sh) / 2 + (offset.y / stage) * dim;
   ctx.fillStyle = '#0b0b0f';
-  ctx.fillRect(0, 0, dim, dim);
-  ctx.drawImage(img, dx, dy, sw, sh);
+  ctx.fillRect(0, 0, AVATAR_DIM, AVATAR_DIM);
+  ctx.drawImage(img, crop.outputX, crop.outputY, crop.outputWidth, crop.outputHeight);
 
-  const blob = await new Promise<Blob>((resolve, reject) => {
+  return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (b) => (b && b.size > 0 ? resolve(b) : reject(new Error('Не удалось обработать изображение'))),
+      (blob) => (blob && blob.size > 0 ? resolve(blob) : reject(new Error('Не удалось обработать изображение'))),
       'image/jpeg',
       0.9,
     );
   });
-  return blob;
 }

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useAuth } from '@/lib/auth';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/lib/authContext';
 import {
   listMyGroups, createGroup, getGroup, listGroupMembers, addGroupMember,
   removeGroupMember, setGroupAdmin, leaveGroup, fetchGroupMessages, sendGroupMessage,
@@ -7,55 +7,109 @@ import {
   listMyInvitations, acceptInvitation, declineInvitation, type GroupInvitation,
 } from '@/lib/groups';
 import { searchProfiles } from '@/lib/profiles';
-import type { Group, GroupMessage, Profile } from '@/lib/types';
+import { LAUNCH_CITY, SPORT_CATEGORIES, type Group, type GroupMessage, type Profile } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import {
   Send, ArrowLeft, Loader2, AlertCircle, Users, Plus, X, Search, Crown,
-  UserMinus, Shield, LogOut, Check, Globe, Lock, UserPlus, Mail,
+  UserMinus, Shield, LogOut, Check, Globe, Lock, UserPlus, Mail, MapPin, Flag,
 } from 'lucide-react';
 import Avatar from './Avatar';
+import MessageReportDialog from './MessageReportDialog';
 
 type GroupMemberLite = { user_id: string; is_admin: boolean };
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  // Database/provider details are diagnostic information, not user-facing copy.
+  void error;
+  return fallback;
+}
 
 type View = 'my' | 'discover' | 'invites';
 
 export default function GroupsPage({ onBack }: { onBack: () => void }) {
+  const { profile } = useAuth();
+  const launchCity = profile?.city?.trim() || LAUNCH_CITY;
   const [view, setView] = useState<View>('my');
   const [groups, setGroups] = useState<(Group & { member_count: number })[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [savingGroup, setSavingGroup] = useState(false);
   const [name, setName] = useState('');
+  const [sportKey, setSportKey] = useState('volleyball');
   const [desc, setDesc] = useState('');
   const [isPublic, setIsPublic] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [activeGroup, setActiveGroup] = useState<Group | null>(null);
+  const [openingGroupId, setOpeningGroupId] = useState<string | null>(null);
   const [invitations, setInvitations] = useState<GroupInvitation[]>([]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
+    setErr(null);
+
+    // One failed side request (for example, invitations) must not hide
+    // the groups list that loaded successfully.
+    const [groupsResult, invitationsResult] = await Promise.allSettled([
+      listMyGroups(),
+      listMyInvitations(),
+    ]);
+    const loadErrors: string[] = [];
+
+    if (groupsResult.status === 'fulfilled') {
+      setGroups(groupsResult.value);
+    } else {
+      loadErrors.push(`Не удалось загрузить сообщества: ${getErrorMessage(groupsResult.reason, 'ошибка сервера')}`);
+    }
+
+    if (invitationsResult.status === 'fulfilled') {
+      setInvitations(invitationsResult.value);
+    } else {
+      loadErrors.push(`Не удалось загрузить приглашения: ${getErrorMessage(invitationsResult.reason, 'ошибка сервера')}`);
+    }
+
+    setErr(loadErrors.length > 0 ? loadErrors.join(' ') : null);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const handleOpenGroup = async (groupId: string) => {
+    if (openingGroupId) return;
+    setOpeningGroupId(groupId);
+    setErr(null);
     try {
-      const [groupsData, invData] = await Promise.all([listMyGroups(), listMyInvitations()]);
-      setGroups(groupsData);
-      setInvitations(invData);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка');
+      const full = await getGroup(groupId);
+      if (!full) throw new Error('Сообщество больше недоступно.');
+      setActiveGroup(full);
+    } catch (error) {
+      setErr(getErrorMessage(error, 'Не удалось открыть сообщество. Проверь подключение и повтори попытку.'));
     } finally {
-      setLoading(false);
+      setOpeningGroupId(null);
     }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
-
   const handleCreate = async () => {
-    if (!name.trim()) return;
+    const groupName = name.trim();
+    if (!groupName || savingGroup) return;
+
+    setSavingGroup(true);
     setErr(null);
     try {
-      await createGroup(name, desc, isPublic);
-      setName(''); setDesc(''); setIsPublic(true); setCreating(false);
+      const createdGroup = await createGroup(groupName, desc, isPublic, sportKey, launchCity);
+      setName('');
+      setSportKey('volleyball');
+      setDesc('');
+      setIsPublic(true);
+      setCreating(false);
       setView('my');
-      await load();
+
+      // Open the group returned by the atomic RPC immediately. The group is
+      // usable even if a separate list refresh later encounters an error.
+      setActiveGroup(createdGroup);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось создать');
+      setErr(getErrorMessage(e, 'Не удалось создать сообщество. Проверь подключение и повтори попытку.'));
+    } finally {
+      setSavingGroup(false);
     }
   };
 
@@ -64,40 +118,70 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-8 sm:px-6">
+    <div className="iskra-page mx-auto max-w-3xl px-5 py-8 sm:px-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onBack} aria-label="Назад к сообществам" className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
             <ArrowLeft className="h-5 w-5" />
           </button>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight">Группы</h1>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight">Сообщества</h1>
         </div>
         <button
           onClick={() => setCreating((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-105"
+          className="inline-flex items-center gap-1.5 rounded-full bg-spark-500 px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-105"
         >
           <Plus className="h-4 w-4" /> Создать
         </button>
       </div>
+
+      {err && (
+        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">{err}</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="shrink-0 rounded-full border border-rose-300/30 px-3 py-1.5 text-xs font-semibold text-rose-100 disabled:opacity-50"
+          >
+            Повторить
+          </button>
+        </div>
+      )}
 
       {creating && (
         <div className="mt-5 rounded-3xl border border-white/10 bg-ink-900/50 p-5">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Название группы"
+            placeholder="Название сообщества"
+            maxLength={100}
             className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
+          <p className="mt-2 inline-flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />Город сообщества: {launchCity}</p>
+          <label className="mt-3 block">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Вид спорта</span>
+            <select
+              value={sportKey}
+              onChange={(event) => setSportKey(event.target.value)}
+              className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white outline-none focus:border-spark-500/60"
+            >
+              {SPORT_CATEGORIES.map((sport) => (
+                <option key={sport.key} value={sport.key}>{sport.label}</option>
+              ))}
+            </select>
+          </label>
           <textarea
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
             rows={2}
+            maxLength={500}
             placeholder="Описание (необязательно)"
             className="mt-3 w-full resize-none rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
-          {/* Тип группы */}
+          {/* Тип сообщества */}
           <div className="mt-4">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-white/55">Тип группы</span>
+            <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-white/55">Тип сообщества</span>
             <div className="flex gap-2">
               <button
                 onClick={() => setIsPublic(true)}
@@ -129,10 +213,9 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
               </button>
             </div>
           </div>
-          {err && <p className="mt-3 text-sm text-rose-300">{err}</p>}
           <div className="mt-3 flex gap-2">
             <button onClick={() => setCreating(false)} className="flex-1 rounded-full border border-white/15 py-2.5 text-sm text-white/70">Отмена</button>
-            <button onClick={handleCreate} className="flex-1 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 py-2.5 text-sm font-semibold text-white">Создать</button>
+            <button onClick={handleCreate} disabled={savingGroup || !name.trim()} className="flex-1 rounded-full bg-spark-500 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{savingGroup ? 'Создаём…' : 'Создать'}</button>
           </div>
         </div>
       )}
@@ -143,53 +226,52 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           <button
             onClick={() => setView('my')}
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-              view === 'my' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
+              view === 'my' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
             }`}
           >
-            <Users className="h-4 w-4" /> Мои группы
+            <Users className="h-4 w-4" /> Мои сообщества
           </button>
           <button
             onClick={() => setView('discover')}
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-              view === 'discover' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
+              view === 'discover' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
             }`}
           >
             <Search className="h-4 w-4" /> Поиск
           </button>
-          {invitations.length > 0 && (
-            <button
-              onClick={() => setView('invites')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-                view === 'invites' ? 'bg-gradient-to-r from-spark-500 to-rose-500 text-white' : 'text-white/60 hover:text-white'
-              }`}
-            >
-              <Mail className="h-4 w-4" /> Приглашения
+          <button
+            onClick={() => setView('invites')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
+              view === 'invites' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
+            }`}
+          >
+            <Mail className="h-4 w-4" /> Приглашения
+            {invitations.length > 0 && (
               <span className="rounded-full bg-spark-500 px-1.5 text-[10px] font-bold text-white">{invitations.length}</span>
-            </button>
-          )}
+            )}
+          </button>
         </div>
       )}
 
       {view === 'my' && (
         <div className="mt-6 space-y-2">
           {loading && <p className="text-sm text-white/45">Загрузка...</p>}
-          {!loading && groups.length === 0 && (
+          {!loading && !err && groups.length === 0 && (
             <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
               <Users className="mx-auto h-10 w-10 text-white/30" />
-              <p className="mt-3 text-sm text-white/55">Пока нет групп</p>
+              <p className="mt-3 text-sm text-white/55">Пока нет сообществ</p>
               <p className="mt-1 text-xs text-white/40">Создай свою или найди публичную во вкладке «Поиск»</p>
             </div>
           )}
           {groups.map((g) => (
             <button
               key={g.id}
-              onClick={async () => {
-                const full = await getGroup(g.id);
-                if (full) setActiveGroup(full);
-              }}
-              className="card-hover flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-ink-900/50 p-4 text-left"
+              onClick={() => void handleOpenGroup(g.id)}
+              disabled={openingGroupId !== null}
+              aria-busy={openingGroupId === g.id}
+              className="card-hover flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-ink-900/50 p-4 text-left disabled:cursor-wait disabled:opacity-70"
             >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-spark-500/40 to-rose-500/30">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-spark-500/35">
                 <Users className="h-6 w-6 text-white" />
               </div>
               <div className="min-w-0 flex-1">
@@ -202,6 +284,8 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
                   )}
                 </div>
                 {g.description && <p className="truncate text-sm text-white/55">{g.description}</p>}
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-white/45"><MapPin className="h-3 w-3" />{SPORT_CATEGORIES.find((sport) => sport.key === g.sport_key)?.label ?? 'Спорт'} · {g.city || 'Город не указан'}</p>
+                
               </div>
               <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/70">{g.member_count}</span>
             </button>
@@ -209,7 +293,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
         </div>
       )}
 
-      {view === 'discover' && <DiscoverView onJoined={load} />}
+      {view === 'discover' && <DiscoverView onJoined={load} city={launchCity} />}
 
       {view === 'invites' && (
         <InvitationsView
@@ -221,39 +305,56 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   );
 }
 
-function DiscoverView({ onJoined }: { onJoined: () => void }) {
+function DiscoverView({ onJoined, city }: { onJoined: () => Promise<void> | void; city: string }) {
   const [query, setQuery] = useState('');
+  const [sportFilter, setSportFilter] = useState('all');
   const [results, setResults] = useState<PublicGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [joining, setJoining] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
+  const requestId = useRef(0);
+  const selectedSport = SPORT_CATEGORIES.find((sport) => sport.key === sportFilter);
+  const visibleResults = results;
 
-  const search = async () => {
+  const search = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
     setErr(null);
     try {
-      const list = await searchPublicGroups(query, 30);
-      setResults(list);
-      setSearched(true);
+      const list = await searchPublicGroups(query, 30, city, sportFilter === 'all' ? undefined : sportFilter);
+      if (currentRequest === requestId.current) {
+        setResults(list);
+        setSearched(true);
+      }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка поиска');
+      if (currentRequest === requestId.current) {
+        setErr(getErrorMessage(e, 'Не удалось выполнить поиск групп.'));
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
-  };
+  }, [query, city, sportFilter]);
 
-  useEffect(() => { search(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void search(); }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      requestId.current += 1;
+    };
+  }, [search]);
 
   const handleJoin = async (groupId: string) => {
     setJoining(groupId);
     setErr(null);
     try {
       await joinGroup(groupId);
-      setResults((prev) => prev.map((g) => g.id === groupId ? { ...g, is_member: true, member_count: g.member_count + 1 } : g));
-      onJoined();
+      // Re-read server state instead of guessing the member count. Another
+      // tab/session may have joined this group at the same time.
+      await search();
+      await onJoined();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось вступить');
+      setErr(getErrorMessage(e, 'Не удалось вступить в группу. Попробуй позже.'));
     } finally {
       setJoining(null);
     }
@@ -266,11 +367,25 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && search()}
-          placeholder="Поиск публичных групп по названию..."
+          placeholder="Поиск публичных сообществ по названию..."
           className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-3.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
         />
       </div>
+
+      <label className="mt-3 block">
+        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Вид спорта</span>
+        <select
+          value={sportFilter}
+          onChange={(event) => setSportFilter(event.target.value)}
+          className="w-full rounded-xl border border-white/10 bg-ink-900/60 px-3.5 py-3 text-sm text-white outline-none focus:border-spark-500/60"
+        >
+          <option value="all">Все виды спорта</option>
+          {SPORT_CATEGORIES.map((sport) => (
+            <option key={sport.key} value={sport.key}>{sport.label}</option>
+          ))}
+        </select>
+      </label>
+      <p className="mt-2 inline-flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />Публичные сообщества в городе: {city}</p>
 
       {err && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
@@ -280,19 +395,19 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
 
       <div className="mt-4 space-y-2">
         {loading && <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
-        {!loading && searched && results.length === 0 && (
+        {!loading && searched && visibleResults.length === 0 && (
           <div className="rounded-3xl border border-white/10 bg-ink-900/50 p-10 text-center">
             <Search className="mx-auto h-10 w-10 text-white/30" />
-            <p className="mt-3 text-sm text-white/55">Ничего не найдено</p>
-            <p className="mt-1 text-xs text-white/40">Попробуй другой запрос или создай свою группу</p>
+            <p className="mt-3 text-sm text-white/55">{selectedSport ? `Пока нет сообществ по направлению «${selectedSport?.label ?? "выбранному виду спорта"}»` : "Ничего не найдено"}</p>
+            <p className="mt-1 text-xs text-white/40">Попробуй другой запрос или создай своё сообщество</p>
           </div>
         )}
-        {results.map((g) => (
+        {visibleResults.map((g) => (
           <div
             key={g.id}
             className="flex items-center gap-3 rounded-2xl border border-white/10 bg-ink-900/50 p-4"
           >
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-spark-500/40 to-rose-500/30">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-spark-500/35">
               <Users className="h-6 w-6 text-white" />
             </div>
             <div className="min-w-0 flex-1">
@@ -311,7 +426,7 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
               <button
                 onClick={() => handleJoin(g.id)}
                 disabled={joining === g.id}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-4 py-2 text-xs font-semibold text-white transition-transform hover:scale-105 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-full bg-spark-500 px-4 py-2 text-xs font-semibold text-white transition-transform hover:scale-105 disabled:opacity-50"
               >
                 {joining === g.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
                 Вступить
@@ -324,88 +439,245 @@ function DiscoverView({ onJoined }: { onJoined: () => void }) {
   );
 }
 
+function mergeGroupMessage(
+  current: (GroupMessage & { sender_nickname: string })[],
+  incoming: GroupMessage,
+  nickname: string,
+): (GroupMessage & { sender_nickname: string })[] {
+  const merged = new Map(current.map((message) => [message.id, message]));
+  merged.set(incoming.id, { ...incoming, sender_nickname: nickname });
+  return [...merged.values()].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+  );
+}
+
 function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<(GroupMessage & { sender_nickname: string })[]>([]);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const suppressScrollRef = useRef(false);
   const [members, setMembers] = useState<(GroupMemberLite & { nickname: string; avatar_url: string | null })[]>([]);
+  const memberNamesRef = useRef<Map<string, string>>(new Map());
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [reportingMessageId, setReportingMessageId] = useState<string | null>(null);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
   const [showMembers, setShowMembers] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const refreshRequestId = useRef(0);
+  const pendingMessageIds = useRef(new Map<string, string>());
+  const sendingRef = useRef(false);
 
   const me = members.find((m) => m.user_id === user?.id);
   const isAdmin = !!me?.is_admin;
+  const existingMemberIds = useMemo(
+    () => new Set(members.map((member) => member.user_id)),
+    [members],
+  );
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
+    setErr(null);
     try {
-      const [msgs, mems] = await Promise.all([fetchGroupMessages(group.id), listGroupMembers(group.id)]);
+      const [messagesResult, membersResult] = await Promise.allSettled([
+        fetchGroupMessages(group.id),
+        listGroupMembers(group.id),
+      ]);
+
+      if (messagesResult.status === 'rejected') {
+        throw messagesResult.reason;
+      }
+
+      const msgs = messagesResult.value;
+      const mems = membersResult.status === 'fulfilled' ? membersResult.value : [];
       const memMap = new Map(mems.map((m) => [m.user_id, m.nickname]));
-      setMessages(msgs.map((m) => ({ ...m, sender_nickname: memMap.get(m.sender_id) ?? '...' })));
-      setMembers(mems.map((m) => ({ user_id: m.user_id, is_admin: m.is_admin, nickname: m.nickname, avatar_url: m.avatar_url })));
+      memberNamesRef.current = memMap;
+
+      setMessages((prev) => {
+        const merged = new Map(msgs.map((message) => [
+          message.id,
+          { ...message, sender_nickname: memMap.get(message.sender_id) ?? 'Участник' },
+        ]));
+        // Preserve messages delivered by Realtime while the initial load was pending.
+        for (const message of prev) merged.set(message.id, message);
+        return [...merged.values()].sort((a, b) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+        );
+      });
+      setHasOlder(msgs.length === 50);
+      setMembers(mems.map((m) => ({
+        user_id: m.user_id,
+        is_admin: m.is_admin,
+        nickname: m.nickname,
+        avatar_url: m.avatar_url,
+      })));
+
+      if (membersResult.status === 'rejected') {
+        setErr(`История сообщений загружена, но список участников недоступен: ${getErrorMessage(membersResult.reason, 'ошибка загрузки')}.`);
+      }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка');
+      setErr(getErrorMessage(e, 'Не удалось загрузить сообщения сообщества.'));
     } finally {
       setLoading(false);
     }
+  }, [group.id]);
+
+  const loadOlder = async () => {
+    const first = messages[0];
+    if (!first || loadingOlder) return;
+    setLoadingOlder(true);
+    setErr(null);
+    try {
+      const older = await fetchGroupMessages(group.id, first);
+      const names = new Map(members.map((member) => [member.user_id, member.nickname]));
+      suppressScrollRef.current = true;
+      setMessages((prev) => [...older.map((m) => ({ ...m, sender_nickname: names.get(m.sender_id) ?? 'Участник' })), ...prev]);
+      setHasOlder(older.length === 50);
+    } catch (e) {
+      setErr(getErrorMessage(e, 'Не удалось загрузить старые сообщения группы.'));
+    } finally {
+      setLoadingOlder(false);
+    }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [group.id]);
+  useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
+    let fallbackTimer: number | null = null;
+    let active = true;
+
+    const refreshVisibleMessages = async () => {
+      const requestId = ++refreshRequestId.current;
+      try {
+        const latest = await fetchGroupMessages(group.id);
+        if (!active || requestId !== refreshRequestId.current) return;
+        const names = memberNamesRef.current;
+        setMessages((prev) => {
+          const merged = new Map(prev.map((message) => [message.id, message]));
+          for (const message of latest) {
+            merged.set(message.id, {
+              ...message,
+              sender_nickname: names.get(message.sender_id) ?? 'Участник',
+            });
+          }
+          return [...merged.values()].sort((a, b) =>
+            a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+          );
+        });
+      } catch (error) {
+        if (active && requestId === refreshRequestId.current) {
+          setErr(getErrorMessage(error, 'Не удалось обновить сообщения сообщества.'));
+        }
+      }
+    };
+
+    const startFallback = () => {
+      if (fallbackTimer !== null) return;
+      fallbackTimer = window.setInterval(() => {
+        if (!document.hidden) void refreshVisibleMessages();
+      }, 30000);
+    };
+    const stopFallback = () => {
+      if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    };
+    const handleVisibilityChange = () => {
+      if (!document.hidden && fallbackTimer !== null) void refreshVisibleMessages();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    // Realtime is primary. Poll at a low rate only while the channel is unhealthy.
+
     const channel = supabase
       .channel(`group-${group.id}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'group_messages', filter: `group_id=eq.${group.id}` },
-        async (payload) => {
+        (payload) => {
           const m = payload.new as GroupMessage;
-          const mems = await listGroupMembers(group.id);
-          const mem = mems.find((x) => x.user_id === m.sender_id);
-          setMessages((prev) => {
-            if (prev.some((x) => x.id === m.id)) return prev;
-            const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.group_id === m.group_id && x.created_at <= m.created_at);
-            if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? { ...m, sender_nickname: mem?.nickname ?? '...' } : x);
-            return [...prev, { ...m, sender_nickname: mem?.nickname ?? '...' }];
-          });
+          const nickname = memberNamesRef.current.get(m.sender_id) ?? 'Участник';
+          setMessages((prev) => mergeGroupMessage(prev, m, nickname));
         },
       )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'group_messages', filter: `group_id=eq.${group.id}` },
+        (payload) => {
+          const removedId = (payload.old as { id?: string }).id;
+          if (removedId) setMessages((prev) => prev.filter((message) => message.id !== removedId));
+        },
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          stopFallback();
+          void refreshVisibleMessages();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          startFallback();
+        }
+      });
+    return () => {
+      active = false;
+      refreshRequestId.current += 1;
+      stopFallback();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      void supabase.removeChannel(channel);
+    };
   }, [group.id]);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+  useEffect(() => {
+    if (suppressScrollRef.current) {
+      suppressScrollRef.current = false;
+      return;
+    }
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
 
   const handleSend = async () => {
-    if (!text.trim()) return;
+    if (sendingRef.current || sending || !text.trim()) return;
     const body = text.trim();
+    const clientMessageId = pendingMessageIds.current.get(body) ?? crypto.randomUUID();
+    pendingMessageIds.current.set(body, clientMessageId);
+
+    if (messages.some((message) => message.client_message_id === clientMessageId)) {
+      pendingMessageIds.current.delete(body);
+      setText((current) => current === body ? '' : current);
+      setErr(null);
+      return;
+    }
+
+    sendingRef.current = true;
     setSending(true);
     setErr(null);
     try {
-      const m = await sendGroupMessage(group.id, body);
-      setMessages((prev) => {
-        if (prev.some((x) => x.id === m.id)) return prev;
-        return [...prev, { ...m, sender_nickname: 'ты' }];
-      });
-      setText('');
+      const m = await sendGroupMessage(group.id, body, clientMessageId);
+      setMessages((prev) => mergeGroupMessage(prev, m, 'ты'));
+      if (pendingMessageIds.current.get(body) === clientMessageId) {
+        pendingMessageIds.current.delete(body);
+      }
+      // Preserve text typed while the previous request was in flight.
+      setText((current) => current === body ? '' : current);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось отправить');
+      // Keep the draft and idempotency key for a safe retry after a timeout.
+      setErr(getErrorMessage(
+        e,
+        'Не удалось подтвердить отправку. Черновик сохранён. Нажми «Отправить» ещё раз — повтор не создаст копию сообщения.',
+      ));
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-4.5rem)] max-w-3xl flex-col">
-      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+    <div className="iskra-chat-view app-chat-view mx-auto flex max-w-3xl flex-col">
+      <div className="iskra-chat-header flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <button onClick={onBack} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-spark-500/40 to-rose-500/30">
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-spark-500/35">
           <Users className="h-5 w-5 text-white" />
         </div>
         <div className="min-w-0 flex-1">
@@ -419,26 +691,65 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           </div>
           <p className="text-xs text-white/45">{members.length} участников</p>
         </div>
-        <button onClick={() => setShowMembers((v) => !v)} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
+        <button type="button" onClick={() => setShowMembers((v) => !v)} aria-label={showMembers ? "Скрыть участников" : "Показать участников"} className="rounded-full p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <Users className="h-5 w-5" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4">
+      <div className="iskra-chat-messages app-chat-messages flex-1 overflow-y-auto px-4 py-4">
         <div className="space-y-2.5">
+          {hasOlder && !loading && (
+            <div className="flex justify-center">
+              <button onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/70 disabled:opacity-50">
+                {loadingOlder ? 'Загрузка…' : 'Загрузить предыдущие сообщения'}
+              </button>
+            </div>
+          )}
           {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
-          {err && <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200"><AlertCircle className="h-4 w-4" /> {err}</div>}
-          {!loading && messages.length === 0 && <p className="py-10 text-center text-sm text-white/45">Напиши первым в группе</p>}
+          {err && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1">{err}</span>
+              <button type="button" onClick={() => void load()} disabled={loading} className="shrink-0 rounded-full border border-rose-300/30 px-3 py-1 text-xs font-semibold disabled:opacity-50">Обновить</button>
+            </div>
+          )}
+          {!loading && !err && messages.length === 0 && <p className="py-10 text-center text-sm text-white/45">Напиши первым в сообществе</p>}
+          {reportNotice && (
+            <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-2 text-xs text-emerald-100">
+              {reportNotice}
+            </p>
+          )}
           {messages.map((m) => {
+            if (m.message_type === 'system') {
+              return (
+                <div key={m.id} className="flex justify-center py-1">
+                  <span className="max-w-[90%] rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-center text-xs text-white/50">
+                    {m.body}
+                  </span>
+                </div>
+              );
+            }
             const mine = m.sender_id === user?.id;
             return (
               <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-tr-sm bg-gradient-to-br from-spark-500 to-rose-500 text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
-                  {!mine && <p className="mb-0.5 text-[11px] font-semibold text-spark-300">{m.sender_nickname}</p>}
-                  <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                  <p className={`mt-1 text-[10px] ${mine ? 'text-white/70' : 'text-white/45'}`}>
-                    {new Date(m.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
-                  </p>
+                <div className="max-w-[80%]">
+                  <div className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-tr-sm bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
+                    {!mine && <p className="mb-0.5 text-[11px] font-semibold text-spark-300">{m.sender_nickname}</p>}
+                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    <p className={`mt-1 text-[10px] ${mine ? 'text-white/70' : 'text-white/45'}`}>
+                      {new Date(m.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                  {!mine && (
+                    <button
+                      type="button"
+                      onClick={() => { setReportNotice(null); setReportingMessageId(m.id); }}
+                      className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-white/40 transition-colors hover:bg-white/[0.05] hover:text-amber-200"
+                      aria-label="Пожаловаться на сообщение"
+                    >
+                      <Flag className="h-3 w-3" /> Пожаловаться
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -447,25 +758,36 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         </div>
       </div>
 
-      <div className="border-t border-white/10 p-3">
+      <div className="iskra-chat-composer border-t border-white/10 p-3">
         <div className="flex items-end gap-2">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void handleSend(); } }}
             rows={1}
-            placeholder="Сообщение в группу..."
-            className="max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
+            placeholder="Сообщение в чат сообщества..."
+            className="iskra-chat-input max-h-32 flex-1 resize-none rounded-2xl border border-white/10 bg-ink-900/60 px-3.5 py-2.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
           <button
+            type="button"
             onClick={handleSend}
+            aria-label="Отправить сообщение"
             disabled={sending || !text.trim()}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-spark-500 to-rose-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-spark-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
           >
             {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
           </button>
         </div>
       </div>
+
+      {reportingMessageId && (
+        <MessageReportDialog
+          messageType="group"
+          messageId={reportingMessageId}
+          onClose={() => setReportingMessageId(null)}
+          onSubmitted={() => setReportNotice('Жалоба отправлена. Спасибо, что помогаешь поддерживать безопасность сообществ.')}
+        />
+      )}
 
       {showMembers && (
         <MembersPanel
@@ -476,18 +798,19 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           onClose={() => setShowMembers(false)}
           onInvite={() => setInviteOpen(true)}
           onRefresh={load}
+          onLeave={onBack}
         />
       )}
 
       {inviteOpen && (
-        <InviteModal group={group} existingIds={new Set(members.map((m) => m.user_id))} onClose={() => setInviteOpen(false)} onInvited={load} />
+        <InviteModal group={group} existingIds={existingMemberIds} onClose={() => setInviteOpen(false)} onInvited={load} />
       )}
     </div>
   );
 }
 
 function MembersPanel({
-  group, members, isAdmin, meId, onClose, onInvite, onRefresh,
+  group, members, isAdmin, meId, onClose, onInvite, onRefresh, onLeave,
 }: {
   group: Group;
   members: (GroupMemberLite & { nickname: string; avatar_url: string | null })[];
@@ -495,26 +818,54 @@ function MembersPanel({
   meId: string;
   onClose: () => void;
   onInvite: () => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<void> | void;
+  onLeave: () => void;
 }) {
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+
   const handleRemove = async (uid: string) => {
-    if (uid === meId) return;
-    await removeGroupMember(group.id, uid);
-    onRefresh();
+    if (uid === meId || busyAction) return;
+    setBusyAction(uid);
+    setActionError(null);
+    try {
+      await removeGroupMember(group.id, uid);
+      await onRefresh();
+    } catch (error) {
+      setActionError(getErrorMessage(error, 'Не удалось удалить участника. Возможно, он уже вышел или является создателем сообщества.'));
+    } finally {
+      setBusyAction(null);
+    }
   };
   const handleToggleAdmin = async (uid: string, val: boolean) => {
-    await setGroupAdmin(group.id, uid, val);
-    onRefresh();
+    if (busyAction) return;
+    setBusyAction(uid);
+    setActionError(null);
+    try {
+      await setGroupAdmin(group.id, uid, val);
+      await onRefresh();
+    } catch (error) {
+      setActionError(getErrorMessage(error, 'Не удалось изменить права участника. Возможно, он уже покинул сообщество.'));
+    } finally {
+      setBusyAction(null);
+    }
   };
   const handleLeave = async () => {
-    await leaveGroup(group.id);
-    onClose();
-    window.location.reload();
+    if (busyAction) return;
+    setBusyAction('leave');
+    setActionError(null);
+    try {
+      await leaveGroup(group.id);
+      onLeave();
+    } catch (error) {
+      setActionError(getErrorMessage(error, 'Не удалось покинуть сообщество.'));
+      setBusyAction(null);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+      <div className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h2 className="font-display text-lg font-bold">Участники ({members.length})</h2>
@@ -531,13 +882,18 @@ function MembersPanel({
           <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10"><X className="h-5 w-5" /></button>
         </div>
         {isAdmin && (
-          <button onClick={onInvite} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-5 py-2.5 text-sm font-semibold text-white">
+          <button onClick={onInvite} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-spark-500 px-5 py-2.5 text-sm font-semibold text-white">
             <Plus className="h-4 w-4" /> Пригласить
           </button>
         )}
         {group.is_public && (
           <p className="mt-3 text-[11px] text-white/40">
-            Публичная группа: любой может найти её в поиске и вступить сам. Приглашение нужно только для частных групп.
+            Публичное сообщество: его может найти любой пользователь и вступить самостоятельно. Приглашение нужно только для частных групп.
+          </p>
+        )}
+        {actionError && (
+          <p role="alert" className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
+            {actionError}
           </p>
         )}
         <div className="mt-4 space-y-2">
@@ -548,10 +904,17 @@ function MembersPanel({
               {m.is_admin && <Crown className="h-4 w-4 text-ember-400" />}
               {isAdmin && m.user_id !== meId && (
                 <>
-                  <button onClick={() => handleToggleAdmin(m.user_id, !m.is_admin)} className="rounded-full p-1 text-white/55 hover:text-white" title="Админ">
+                  <button onClick={() => void handleToggleAdmin(m.user_id, !m.is_admin)} disabled={busyAction !== null} className="rounded-full p-1 text-white/55 hover:text-white disabled:opacity-40" title="Админ">
                     <Shield className="h-4 w-4" />
                   </button>
-                  <button onClick={() => handleRemove(m.user_id)} className="rounded-full p-1 text-white/55 hover:text-rose-300" title="Удалить">
+                  <button
+                    type="button"
+                    onClick={() => void handleRemove(m.user_id)}
+                    disabled={busyAction !== null || m.user_id === group.created_by}
+                    aria-label={m.user_id === group.created_by ? 'Нельзя исключить создателя сообщества' : 'Исключить участника'}
+                    className="rounded-full p-1 text-white/55 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
+                    title={m.user_id === group.created_by ? 'Создателя нельзя исключить — он может покинуть сообщество сам' : 'Исключить участника'}
+                  >
                     <UserMinus className="h-4 w-4" />
                   </button>
                 </>
@@ -559,8 +922,8 @@ function MembersPanel({
             </div>
           ))}
         </div>
-        <button onClick={handleLeave} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 py-2.5 text-sm text-white/80 hover:bg-white/5">
-          <LogOut className="h-4 w-4" /> Покинуть группу
+        <button onClick={() => void handleLeave()} disabled={busyAction !== null} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 py-2.5 text-sm text-white/80 hover:bg-white/5 disabled:opacity-50">
+          <LogOut className="h-4 w-4" /> Покинуть сообщество
         </button>
       </div>
     </div>
@@ -573,31 +936,51 @@ function InviteModal({
   group: Group;
   existingIds: Set<string>;
   onClose: () => void;
-  onInvited: () => void;
+  onInvited: () => Promise<void> | void;
 }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(false);
   const [inviting, setInviting] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
 
-  const search = async () => {
+  const search = useCallback(async () => {
+    const currentRequest = ++requestId.current;
     setLoading(true);
+    setError(null);
     try {
       const list = await searchProfiles({ query, limit: 20 });
-      setResults(list.filter((p) => !existingIds.has(p.id)));
+      if (currentRequest === requestId.current) {
+        setResults(list.filter((p) => !existingIds.has(p.id)));
+      }
+    } catch (cause) {
+      if (currentRequest === requestId.current) {
+        setError(getErrorMessage(cause, 'Не удалось найти пользователей.'));
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
-  };
+  }, [query, existingIds]);
 
-  useEffect(() => { search(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void search(); }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      requestId.current += 1;
+    };
+  }, [search]);
 
   const invite = async (uid: string) => {
+    if (inviting) return;
     setInviting(uid);
+    setError(null);
     try {
       await addGroupMember(group.id, uid);
-      onInvited();
+      await onInvited();
       onClose();
+    } catch (cause) {
+      setError(getErrorMessage(cause, 'Не удалось отправить приглашение.'));
     } finally {
       setInviting(null);
     }
@@ -605,9 +988,9 @@ function InviteModal({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+      <div className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold">Пригласить в группу</h2>
+          <h2 className="font-display text-lg font-bold">Пригласить в сообщество</h2>
           <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10"><X className="h-5 w-5" /></button>
         </div>
         <div className="relative mt-4">
@@ -615,20 +998,20 @@ function InviteModal({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && search()}
             placeholder="Поиск по нику..."
             className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-3.5 text-sm text-white placeholder-white/30 outline-none focus:border-spark-500/60"
           />
         </div>
-        <div className="mt-4 max-h-80 space-y-2 overflow-y-auto">
+        {error && <p role="alert" className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
+        <div className="mt-4 max-h-[45dvh] space-y-2 overflow-y-auto">
           {loading && <p className="text-sm text-white/45">Загрузка...</p>}
           {!loading && results.length === 0 && <p className="text-sm text-white/45">Никого не найдено</p>}
           {results.map((p) => (
             <div key={p.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-spark-500/40 to-rose-500/30 text-sm font-bold uppercase text-white">{p.nickname[0]}</div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-spark-500/35 text-sm font-bold uppercase text-white">{p.nickname[0]}</div>
               <span className="flex-1 text-sm text-white">{p.nickname}</span>
               <button
-                onClick={() => invite(p.id)}
+                onClick={() => void invite(p.id)}
                 disabled={inviting === p.id}
                 className="inline-flex items-center gap-1 rounded-full bg-spark-500/80 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
               >
@@ -647,7 +1030,7 @@ function InvitationsView({
   onRespond,
 }: {
   invitations: GroupInvitation[];
-  onRespond: () => void;
+  onRespond: () => Promise<void> | void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -657,9 +1040,9 @@ function InvitationsView({
     setErr(null);
     try {
       await acceptInvitation(id);
-      onRespond();
+      await onRespond();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка');
+      setErr(getErrorMessage(e, 'Не удалось обработать приглашение. Попробуй позже.'));
     } finally {
       setBusy(null);
     }
@@ -670,9 +1053,9 @@ function InvitationsView({
     setErr(null);
     try {
       await declineInvitation(id);
-      onRespond();
+      await onRespond();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка');
+      setErr(getErrorMessage(e, 'Не удалось обработать приглашение. Попробуй позже.'));
     } finally {
       setBusy(null);
     }
@@ -696,7 +1079,7 @@ function InvitationsView({
           key={inv.id}
           className="flex items-center gap-3 rounded-2xl border border-white/10 bg-ink-900/50 p-4"
         >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-spark-500/40 to-rose-500/30">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-spark-500/35">
             <Users className="h-6 w-6 text-white" />
           </div>
           <div className="min-w-0 flex-1">
@@ -707,7 +1090,7 @@ function InvitationsView({
           </div>
           <button
             onClick={() => handleDecline(inv.id)}
-            disabled={busy === inv.id}
+            disabled={busy !== null}
             className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/70 hover:text-white disabled:opacity-50"
           >
             {busy === inv.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
@@ -715,8 +1098,8 @@ function InvitationsView({
           </button>
           <button
             onClick={() => handleAccept(inv.id)}
-            disabled={busy === inv.id}
-            className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-spark-500 to-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            disabled={busy !== null}
+            className="inline-flex items-center gap-1 rounded-full bg-spark-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
             {busy === inv.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             Принять

@@ -1,14 +1,17 @@
 {
-  "name": "vite-react-typescript-starter",
+  "name": "iskra-sport",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json"
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "test": "node --test",
+    "test:integration": "node --test tests/integration/*.test.mjs",
+    "prebuild": "npm test && npm run typecheck && npm run lint -- --max-warnings=0"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
@@ -31,6 +34,9 @@
     "tailwindcss": "^3.4.1",
     "typescript": "^5.5.3",
     "typescript-eslint": "^8.3.0",
-    "vite": "^7.3.7"
+    "vite": "^7.3.8"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }
