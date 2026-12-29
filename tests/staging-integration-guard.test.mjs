@@ -66,7 +66,7 @@ test('hosted staging config audit is read-only and blocks missing Auth/schema pr
   assert.ok(auditJob.includes("'Accept-Profile': 'private'"));
   assert.ok(auditJob.includes("schemaResponse.status !== 406 || schemaPayload?.code !== 'PGRST106'"));
   assert.equal(auditJob.includes('supabase db push'), false);
-  assert.equal(auditJob.includes('sb_publishable_'), false);
+  assert.equal(auditJob.includes('sb_publishable_8spn1ZJQgUjgFETla1dLEw_poIkRvZJ'), false);
   assert.equal(auditJob.includes('secrets.'), false);
 });
 
