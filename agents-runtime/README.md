@@ -41,6 +41,7 @@ Then:
 
 ```bash
 npm run typecheck
+npm test
 npm run build
 npm run dev
 ```
@@ -76,8 +77,8 @@ curl -X POST http://127.0.0.1:8787/api/review \
 
 ## Verification
 
-GitHub Actions typecheck and production TypeScript build passed for this runtime on the `iskra/agents-setup` branch. This verifies compilation only; it does not prove a live model call, authentication behavior under load, or ChatGPT connectivity.
+The runtime CI runs TypeScript typechecking, automated profile-loading tests, and a production TypeScript build. Passing these checks verifies code-level behavior covered by those checks only; it does not prove a live model call, authentication behavior under load, or ChatGPT connectivity.
 
 ## Next milestone
 
-Add automated runtime tests and a reviewed MCP server transport for ChatGPT connectivity. A remote MCP endpoint also needs secure hosting and an authentication flow supported by the ChatGPT connector. That integration must be tested with a real invocation before claiming that agents are callable from the ChatGPT conversation.
+Add request/authentication tests around the HTTP handler and a reviewed MCP server transport for ChatGPT connectivity. A remote MCP endpoint also needs secure hosting and an authentication flow supported by the ChatGPT connector. That integration must be tested with a real invocation before claiming that agents are callable from the ChatGPT conversation.
