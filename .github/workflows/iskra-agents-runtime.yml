@@ -1,6 +1,7 @@
 name: Iskra Agents Runtime
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - iskra/agents-setup
@@ -19,7 +20,7 @@ permissions:
 
 concurrency:
   group: iskra-agents-runtime-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   verify-runtime:
