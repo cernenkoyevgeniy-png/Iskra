@@ -1,0 +1,47 @@
+name: Iskra Agents Runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - iskra/agents-setup
+      - iskra/agents-runtime-integration-2026-12-30
+      - iskra/main-reconciled-2026-12-30
+    paths:
+      - "agents-runtime/**"
+      - ".github/agents/**"
+      - ".github/workflows/iskra-agents-runtime.yml"
+  pull_request:
+    paths:
+      - "agents-runtime/**"
+      - ".github/agents/**"
+      - ".github/workflows/iskra-agents-runtime.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iskra-agents-runtime-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-runtime:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agents-runtime
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Automated tests
+        run: npm test
+      - name: Build
+        run: npm run build
