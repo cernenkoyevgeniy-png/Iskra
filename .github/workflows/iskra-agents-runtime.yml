@@ -38,5 +38,7 @@ jobs:
         run: npm install
       - name: Typecheck
         run: npm run typecheck
+      - name: Automated tests
+        run: npm test
       - name: Build
         run: npm run build
