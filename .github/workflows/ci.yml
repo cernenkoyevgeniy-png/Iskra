@@ -232,8 +232,9 @@ jobs:
           }
           NODE
 
-  # This is deliberately manual and migration-only by default. It never runs
-  # for pull_request or push events, and it is pinned to the dedicated staging ref.
+  # Explicit staging deployment entrypoint: a reviewed commit whose message
+  # starts with `deploy-stage:` on this dedicated non-production branch opts in.
+  # This job remains isolated to the fixed Iskra-staging project ref below.
   staging-migrations:
     needs: [verify, local-database, staging-config-audit]
     if: >-
