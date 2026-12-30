@@ -49,7 +49,9 @@ const server = createServer(async (request, response) => {
     return sendJson(response, 200, {
       status: "ok",
       mode: "read-only-analysis",
-      configured: Boolean(process.env.OPENAI_API_KEY && token),
+      provider: "local-ollama",
+      model: process.env.OLLAMA_MODEL?.trim() || "qwen3:4b",
+      runtimeTokenConfigured: Boolean(token),
     });
   }
 
@@ -59,10 +61,6 @@ const server = createServer(async (request, response) => {
 
   if (!authorized(request)) {
     return sendJson(response, 401, { error: "Unauthorized" });
-  }
-
-  if (!process.env.OPENAI_API_KEY) {
-    return sendJson(response, 503, { error: "OPENAI_API_KEY is not configured" });
   }
 
   if (!request.headers["content-type"]?.includes("application/json")) {
@@ -87,7 +85,6 @@ const server = createServer(async (request, response) => {
     if (error instanceof SyntaxError) {
       return sendJson(response, 400, { error: "Malformed JSON" });
     }
-    // Avoid returning stack traces, provider payloads, or secrets to callers.
     console.error("Iskra runtime request failed");
     return sendJson(response, 500, { error: "Internal runtime error" });
   }
