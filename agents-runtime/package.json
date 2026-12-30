@@ -14,7 +14,6 @@
     "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
-    "@openai/agents": "^0.25.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
