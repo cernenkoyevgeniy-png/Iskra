@@ -1,6 +1,6 @@
 # Iskra Agents Runtime
 
-A local, read-only multi-agent review prototype using the official OpenAI Agents SDK for TypeScript.
+A local, read-only multi-agent review prototype using Ollama and an open-weight local language model. Model inference runs on the machine hosting Ollama; no paid model API is used.
 
 ## What it does
 
@@ -18,13 +18,24 @@ A local, read-only multi-agent review prototype using the official OpenAI Agents
 - It is not yet connected to this ChatGPT conversation.
 - It does not persist tasks or agent transcripts.
 
+## Free local model
+
+The default is `qwen3:4b`, an Apache-2.0-licensed model distributed through Ollama. The model download is approximately 2.5 GB. Model inference is local and does not require an OpenAI API key or paid model subscription. Hardware requirements and response speed depend on the computer; local inference uses its CPU/GPU and memory.
+
+Install Ollama from its official website, then download the model:
+
+```bash
+ollama pull qwen3:4b
+ollama run qwen3:4b
+```
+
+Leave Ollama running while using the runtime. Its local API is expected at `http://127.0.0.1:11434`.
+
 ## Requirements
 
 - Node.js 22+
-- An OpenAI API key with API billing configured by the account owner.
-- A locally generated runtime bearer token.
-
-The SDK package is open source, but model/API calls are billed separately. One review currently makes five model calls: four specialist analyses in parallel plus one Coordinator synthesis. The total cost depends on the selected model and input/output length. Do not create an API key or enable billing solely for this prototype without the project owner's explicit decision. Never paste API keys or runtime tokens into chat, GitHub, or source files.
+- Ollama installed and running locally
+- A locally generated runtime bearer token
 
 ## Local setup
 
@@ -35,7 +46,7 @@ npm install
 cp .env.example .env
 ```
 
-Set `OPENAI_API_KEY` and a long random `ISKRA_RUNTIME_TOKEN` in the local `.env` file. Keep `.env` untracked.
+Set a long random `ISKRA_RUNTIME_TOKEN` in the local `.env` file. Keep `.env` untracked. No OpenAI API key or billing setup is needed.
 
 Then:
 
@@ -77,7 +88,7 @@ curl -X POST http://127.0.0.1:8787/api/review \
 
 ## Verification
 
-The runtime CI runs TypeScript typechecking, automated profile-loading tests, and a production TypeScript build. Passing these checks verifies code-level behavior covered by those checks only; it does not prove a live model call, authentication behavior under load, or ChatGPT connectivity.
+The runtime CI runs TypeScript typechecking, automated profile-loading tests, and a production TypeScript build. Passing these checks verifies code-level behavior covered by those checks only; it does not prove that Ollama is installed, that the selected model runs on the target hardware, or that ChatGPT connectivity works.
 
 ## Next milestone
 
