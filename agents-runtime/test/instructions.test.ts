@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadInstructions, type AgentRole } from "../src/instructions.js";
+import { loadInstructions, type AgentRole } from "../src/instructions.ts";
 
 const roles: AgentRole[] = [
   "coordinator",
