@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { LAUNCH_CITY } from '@/lib/types';
@@ -35,7 +36,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
       setCards(list);
       setIndex(0);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка загрузки карточек');
+      setErr(safeErrorMessage(e, 'Не удалось загрузить список партнёров.'));
     } finally {
       setLoading(false);
     }
@@ -47,7 +48,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
     try {
       setMatches(await listMyMatches());
     } catch (error) {
-      setMatchesError(error instanceof Error ? error.message : 'Не удалось загрузить список партнёров');
+      setMatchesError(safeErrorMessage(error, 'Не удалось загрузить список партнёров'));
     } finally {
       setMatchesLoading(false);
     }
@@ -73,7 +74,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
       }
       setIndex((i) => i + 1);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось сохранить выбор');
+      setErr(safeErrorMessage(e, 'Не удалось сохранить выбор партнёра.'));
     } finally {
       setActing(false);
     }

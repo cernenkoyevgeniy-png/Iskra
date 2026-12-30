@@ -19,13 +19,16 @@ test('Vercel response headers include a restrictive baseline and CSP', () => {
   assert.match(csp, /script-src 'self'/);
   assert.match(csp, /object-src 'none'/);
   assert.match(csp, /frame-ancestors 'none'/);
-  assert.match(csp, /https:\/\/fonts\.googleapis\.com/);
-  assert.match(csp, /https:\/\/fonts\.gstatic\.com/);
+  assert.match(csp, /style-src 'self' 'unsafe-inline'/);
+  assert.match(csp, /font-src 'self' data:/);
+  assert.doesNotMatch(csp, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
 
   const connectSrc = csp.match(/(?:^|;\s*)connect-src\s+([^;]+)/)?.[1] ?? '';
   assert.match(connectSrc, /'self'/);
-  assert.match(connectSrc, /https:\/\/exvtakhkwvfqhdsuajzk\.supabase\.co/);
-  assert.match(connectSrc, /wss:\/\/exvtakhkwvfqhdsuajzk\.supabase\.co/);
+  assert.ok(connectSrc.includes('https://exvtakhkwvfqhdsuajzk.supabase.co'));
+  assert.ok(connectSrc.includes('wss://exvtakhkwvfqhdsuajzk.supabase.co'));
+  assert.ok(connectSrc.includes('https://gukdrvrqjcffgtyzaqpn.supabase.co'));
+  assert.ok(connectSrc.includes('wss://gukdrvrqjcffgtyzaqpn.supabase.co'));
   assert.doesNotMatch(connectSrc, /(?:^|\s)https:?(?:\s|$)/);
   assert.doesNotMatch(connectSrc, /(?:^|\s)wss:?(?:\s|$)/);
 });

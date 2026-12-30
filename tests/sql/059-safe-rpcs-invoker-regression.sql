@@ -9,6 +9,9 @@ DECLARE
   v_admin uuid := gen_random_uuid();
   v_invitee uuid := gen_random_uuid();
   v_creator uuid := gen_random_uuid();
+  v_session_admin uuid := gen_random_uuid();
+  v_session_invitee uuid := gen_random_uuid();
+  v_session_creator uuid := gen_random_uuid();
   v_private_group uuid;
   v_public_group uuid;
 BEGIN
@@ -52,9 +55,19 @@ BEGIN
     now() - interval '1 second', now()
   );
 
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES
+    (v_session_admin, v_admin, now(), now()),
+    (v_session_invitee, v_invitee, now(), now()),
+    (v_session_creator, v_creator, now(), now());
+
+  PERFORM set_config('iskra.invoker.session_admin', v_session_admin::text, true);
+  PERFORM set_config('iskra.invoker.session_invitee', v_session_invitee::text, true);
+  PERFORM set_config('iskra.invoker.session_creator', v_session_creator::text, true);
+
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub',v_admin,'role','authenticated')::text,
+    json_build_object('sub',v_admin,'role','authenticated','session_id',v_session_admin)::text,
     true
   );
 
@@ -83,6 +96,9 @@ DECLARE
   v_admin uuid;
   v_invitee uuid;
   v_creator uuid;
+  v_session_admin uuid := current_setting('iskra.invoker.session_admin')::uuid;
+  v_session_invitee uuid := current_setting('iskra.invoker.session_invitee')::uuid;
+  v_session_creator uuid := current_setting('iskra.invoker.session_creator')::uuid;
   v_private_group uuid;
   v_public_group uuid;
   v_invitation uuid;
@@ -149,7 +165,7 @@ BEGIN
 
   -- Existing owned data remains visible only to the requesting user.
   PERFORM set_config('request.jwt.claims',
-    json_build_object('sub',v_admin,'role','authenticated')::text,true);
+    json_build_object('sub',v_admin,'role','authenticated','session_id',v_session_admin)::text,true);
   EXECUTE 'SET LOCAL ROLE authenticated';
 
   SELECT count(*) INTO v_count FROM public.list_conversations();
@@ -171,7 +187,7 @@ BEGIN
   -- Invitee can see their invitation to a private group, not arbitrary groups.
   EXECUTE 'RESET ROLE';
   PERFORM set_config('request.jwt.claims',
-    json_build_object('sub',v_admin,'role','authenticated')::text,true);
+    json_build_object('sub',v_admin,'role','authenticated','session_id',v_session_admin)::text,true);
   EXECUTE 'SET LOCAL ROLE authenticated';
   v_invitation := public.create_group_invitation(v_private_group,v_invitee);
   IF v_invitation IS NULL THEN
@@ -180,7 +196,7 @@ BEGIN
 
   EXECUTE 'RESET ROLE';
   PERFORM set_config('request.jwt.claims',
-    json_build_object('sub',v_invitee,'role','authenticated')::text,true);
+    json_build_object('sub',v_invitee,'role','authenticated','session_id',v_session_invitee)::text,true);
   EXECUTE 'SET LOCAL ROLE authenticated';
 
   SELECT count(*) INTO v_count FROM public.list_my_invitations();
@@ -206,7 +222,7 @@ BEGIN
   -- Group creation and creator-admin membership work under invoker RLS.
   EXECUTE 'RESET ROLE';
   PERFORM set_config('request.jwt.claims',
-    json_build_object('sub',v_creator,'role','authenticated')::text,true);
+    json_build_object('sub',v_creator,'role','authenticated','session_id',v_session_creator)::text,true);
   EXECUTE 'SET LOCAL ROLE authenticated';
   SELECT * INTO v_group
   FROM public.create_group('invoker-rpc-regression','temporary fixture',true);
@@ -224,13 +240,13 @@ BEGIN
   -- Decline is restricted to the invitee and pending state.
   EXECUTE 'RESET ROLE';
   PERFORM set_config('request.jwt.claims',
-    json_build_object('sub',v_admin,'role','authenticated')::text,true);
+    json_build_object('sub',v_admin,'role','authenticated','session_id',v_session_admin)::text,true);
   EXECUTE 'SET LOCAL ROLE authenticated';
   v_invitation := public.create_group_invitation(v_private_group,v_creator);
 
   EXECUTE 'RESET ROLE';
   PERFORM set_config('request.jwt.claims',
-    json_build_object('sub',v_creator,'role','authenticated')::text,true);
+    json_build_object('sub',v_creator,'role','authenticated','session_id',v_session_creator)::text,true);
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM public.decline_group_invitation(v_invitation);
 

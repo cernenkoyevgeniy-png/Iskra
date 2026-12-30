@@ -7,6 +7,7 @@ DECLARE
   v_create text;
   v_list text;
   v_review text;
+  v_operator_helper text;
   v_create_public oid := to_regprocedure('public.create_match_comment_report(uuid,text,text)');
   v_list_public oid := to_regprocedure('public.list_match_comment_reports(text)');
   v_review_public oid := to_regprocedure('public.review_match_comment_report(uuid,text,text,boolean)');
@@ -55,6 +56,9 @@ BEGIN
   v_review := pg_get_functiondef(
     'private.iskra_rpc_review_match_comment_report(uuid,text,text,boolean)'::regprocedure
   );
+  v_operator_helper := pg_get_functiondef(
+    'private.is_verified_safety_operator()'::regprocedure
+  );
 
   IF position('is_current_user_active' IN v_create) = 0
      OR position('event_safety_config' IN v_create) = 0
@@ -65,21 +69,24 @@ BEGIN
     RAISE EXCEPTION 'Creating a report must require the assigned adult operator while remaining available when publishing is paused';
   END IF;
 
-  IF position('operator_user_id' IN v_list) = 0
-     OR position('comment_exists' IN v_list) = 0
-     OR position('operator_verified' IN v_list) = 0
-     OR position('is_current_user_active' IN v_list) = 0 THEN
-    RAISE EXCEPTION 'Report queue must be restricted to the active assigned adult operator';
+  IF position('private.is_verified_safety_operator' IN v_list) = 0
+     OR position('comment_exists' IN v_list) = 0 THEN
+    RAISE EXCEPTION 'Report queue must use the active owner-controlled operator predicate';
   END IF;
 
-  IF position('is_current_user_active' IN v_review) = 0
-     OR position('app_metadata' IN v_review) = 0
-     OR position('operator_user_id' IN v_review) = 0
-     OR position('operator_verified' IN v_review) = 0
+  IF position('private.is_verified_safety_operator' IN v_review) = 0
      OR position('publishing_enabled' IN v_review) > 0
      OR position('match_comment_report_logs' IN v_review) = 0
      OR position('DELETE FROM public.match_comments' IN v_review) = 0 THEN
     RAISE EXCEPTION 'Review actions must require the assigned adult operator and remain available while publishing is paused';
+  END IF;
+
+  IF position('app_metadata' IN v_operator_helper) = 0
+     OR position('operator_user_id' IN v_operator_helper) = 0
+     OR position('operator_verified' IN v_operator_helper) = 0
+     OR position('safety_staff_assignments' IN v_operator_helper) = 0
+     OR position('is_current_user_active' IN v_operator_helper) = 0 THEN
+    RAISE EXCEPTION 'Shared operator predicate must enforce live sessions and the owner-controlled appointment ledger';
   END IF;
 
   IF NOT EXISTS (

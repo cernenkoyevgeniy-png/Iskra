@@ -10,6 +10,8 @@ import SparkMark from '@/components/SparkMark';
 
 import AuthScreen from '@/components/AuthScreen';
 import ResetPasswordScreen from '@/components/ResetPasswordScreen';
+import AccountRestrictionScreen from '@/components/AccountRestrictionScreen';
+import { getMyAccountEnforcementStatus, type AccountRestriction } from '@/lib/accountSafety';
 import AppNav, { type Tab } from '@/components/AppNav';
 const PeoplePage = lazy(() => import('@/components/PeoplePage'));
 const HomePage = lazy(() => import('@/components/HomePage'));
@@ -29,16 +31,15 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number | null>(null);
-  const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState(0);
+  const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState<number | null>(null);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
   // A lightweight in-app reminder for signed-in moderators. This is not a
   // substitute for a staffed duty rota or an external alerting channel.
   useEffect(() => {
-    if (!isModerator) {
-      setNewReportCount(0);
-      return;
-    }
+    // Never carry a previous account's moderator badge into a session switch.
+    setNewReportCount(0);
+    if (!isModerator) return;
 
     let active = true;
     let inFlight = false;
@@ -46,13 +47,18 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       if (inFlight) return;
       inFlight = true;
       try {
+        const { data: safetyRole, error: roleError } = await supabase.rpc('get_my_safety_role');
+        if (roleError || safetyRole !== 'operator') {
+          if (active) setNewReportCount(0);
+          return;
+        }
         const { data, error } = await supabase.rpc('count_new_reports');
         if (active && !error) {
           const count = Number(data);
           setNewReportCount(Number.isFinite(count) ? Math.max(0, count) : 0);
         }
-      } catch (error) {
-        console.warn('Could not refresh the moderator report counter', error);
+      } catch {
+        console.warn('Could not refresh the moderator report counter');
       } finally {
         inFlight = false;
       }
@@ -64,7 +70,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       active = false;
       window.clearInterval(timer);
     };
-  }, [isModerator]);
+  }, [isModerator, user?.id]);
 
   useEffect(() => {
     if (!user?.id) {
@@ -83,8 +89,9 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       try {
         const count = await getUnreadTotal();
         if (active) setUnreadMessagesCount(count);
-      } catch (error) {
-        console.warn('Could not refresh the unread message counter', error);
+      } catch {
+        if (active) setUnreadMessagesCount(null);
+        console.warn('Could not refresh the unread message counter');
       } finally {
         inFlight = false;
       }
@@ -99,10 +106,10 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   }, [user?.id]);
 
   useEffect(() => {
-    if (!user?.id) {
-      setUnreadMatchNotificationsCount(0);
-      return;
-    }
+    // null means the server count is not known yet (or the request failed).
+    // Never present an unavailable count as a misleading zero.
+    setUnreadMatchNotificationsCount(null);
+    if (!user?.id) return;
 
     let active = true;
     let inFlight = false;
@@ -112,8 +119,9 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
       try {
         const count = await countMyUnreadMatchNotifications();
         if (active) setUnreadMatchNotificationsCount(count);
-      } catch (error) {
-        console.warn('Could not refresh the unread match notification counter', error);
+      } catch {
+        if (active) setUnreadMatchNotificationsCount(null);
+        console.warn('Could not refresh the unread match notification counter');
       } finally {
         inFlight = false;
       }
@@ -158,7 +166,13 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
         }>
           {tab === 'home' && <HomePage onNavigate={navigateTo} onOpenChat={openChat} onSelectSport={selectSport} />}
           {tab === 'match' && <MatchPage onOpenChat={openChat} />}
-          {tab === 'matches' && <MatchesPage />}
+          {tab === 'matches' && (
+            <MatchesPage
+              onNotificationRead={() => setUnreadMatchNotificationsCount((current) =>
+                current === null ? null : Math.max(0, current - 1)
+              )}
+            />
+          )}
           {tab === 'people' && <PeoplePage onOpenChat={openChat} initialSport={peopleInitialSport} />}
           {tab === 'chats' && (
             <ChatsPage
@@ -179,6 +193,89 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
 
 function Gate() {
   const { session, user, profile, loading, profileError, recovery, refreshProfile, signOut } = useAuth();
+  const [restriction, setRestriction] = useState<AccountRestriction | null>(null);
+  const [restrictionChecking, setRestrictionChecking] = useState(false);
+  const [restrictionCheckError, setRestrictionCheckError] = useState(false);
+  const [restrictionStatusToken, setRestrictionStatusToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let firstCheck = true;
+    let checkInFlight = false;
+    let timer: number | null = null;
+
+    if (!session || loading || recovery) {
+      setRestriction(null);
+      setRestrictionChecking(false);
+      setRestrictionCheckError(false);
+      setRestrictionStatusToken(null);
+      return () => { active = false; };
+    }
+
+    setRestriction(null);
+    setRestrictionChecking(true);
+    setRestrictionCheckError(false);
+
+    const checkRestriction = async () => {
+      if (!active || checkInFlight) return;
+      checkInFlight = true;
+      try {
+        const value = await getMyAccountEnforcementStatus();
+        if (active) {
+          setRestriction(value);
+          setRestrictionCheckError(false);
+          setRestrictionStatusToken(session.access_token);
+        }
+      } catch {
+        // Fail closed in the UI when restriction state cannot be verified.
+        // RLS and guarded RPCs independently enforce the server-side decision.
+        if (active) {
+          setRestrictionCheckError(true);
+          setRestrictionStatusToken(null);
+        }
+      } finally {
+        checkInFlight = false;
+        if (active && firstCheck) setRestrictionChecking(false);
+        firstCheck = false;
+      }
+    };
+
+    void checkRestriction();
+    // A user may be restricted while already signed in. Re-check periodically
+    // only while this tab is visible; database RPCs remain authoritative.
+    timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void checkRestriction();
+    }, 30000);
+
+    return () => {
+      active = false;
+      if (timer !== null) window.clearInterval(timer);
+    };
+  }, [session, loading, recovery]);
+
+  const refreshAccountAccess = async () => {
+    const accessToken = session?.access_token;
+    if (!accessToken) {
+      setRestrictionCheckError(true);
+      throw new Error('Требуется активная сессия для проверки доступа.');
+    }
+
+    setRestrictionChecking(true);
+    setRestrictionCheckError(false);
+    try {
+      const currentRestriction = await getMyAccountEnforcementStatus();
+      setRestriction(currentRestriction);
+      setRestrictionCheckError(false);
+      setRestrictionStatusToken(accessToken);
+      if (!currentRestriction) await refreshProfile();
+    } catch (error) {
+      setRestrictionCheckError(true);
+      setRestrictionStatusToken(null);
+      throw error;
+    } finally {
+      setRestrictionChecking(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -196,8 +293,60 @@ function Gate() {
   // Восстановление пароля: сессия есть, но показываем форму нового пароля.
   if (recovery) return <ResetPasswordScreen />;
 
-  // Не оставляем пользователя на бесконечном спиннере при ошибке профиля.
+  // Restriction state belongs to the access token that was checked. On a
+  // fast account switch, never render the previous account's appeal details
+  // while the new session's status request is still in flight.
+  const restrictionStatusVerified = Boolean(
+    session.access_token && restrictionStatusToken === session.access_token
+  );
+
+  // A restricted user gets a minimal appeal-only screen only after the current
+  // session has verified its own restriction state.
+  if (restriction && restrictionStatusVerified) {
+    return <AccountRestrictionScreen key={restriction.enforcement_id} restriction={restriction} onRefresh={refreshAccountAccess} onSignOut={signOut} />;
+  }
+
+  // Never render ordinary app sections until the restriction status has been
+  // confirmed. A failed status RPC is an unknown state, not "unrestricted".
+
+  if (restrictionChecking || restrictionCheckError || !restrictionStatusVerified) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-ink-950 px-5 text-white">
+        <section className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center">
+          <Loader2 className="mx-auto h-10 w-10 text-white/60" />
+          <h1 className="mt-4 font-display text-lg font-bold">Проверяем доступ к аккаунту</h1>
+          <p role={restrictionCheckError ? 'alert' : 'status'} className="mt-2 text-sm leading-6 text-white/55">
+            {restrictionCheckError
+              ? 'Не удалось подтвердить статус аккаунта. Обычные разделы временно закрыты до успешной проверки.'
+              : 'Пожалуйста, подожди завершения проверки безопасности.'}
+          </p>
+          {restrictionCheckError && (
+            <>
+              <button
+                type="button"
+                onClick={() => void refreshAccountAccess().catch(() => undefined)}
+                className="mt-5 w-full rounded-full bg-gradient-to-r from-spark-500 to-spark-600 py-3 text-sm font-semibold"
+              >
+                Повторить проверку
+              </button>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="mt-2 w-full rounded-full border border-white/15 py-3 text-sm text-white/75"
+              >
+                Выйти из аккаунта
+              </button>
+            </>
+          )}
+        </section>
+      </main>
+    );
+  }
+
   if (!profile) {
+    if (restrictionChecking) {
+      return <div className="flex min-h-screen items-center justify-center bg-ink-950"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>;
+    }
     return (
       <div className="flex min-h-screen items-center justify-center bg-ink-950 px-5 text-white">
         <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center">
@@ -228,7 +377,7 @@ function Gate() {
     );
   }
 
-  return <AppShell isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'home'} />;
+  return <AppShell key={user?.id ?? 'signed-out'} isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'home'} />;
 }
 
 export default function App() {

@@ -15,6 +15,7 @@ DECLARE
   v_public_list_notifications oid := to_regprocedure('public.list_my_match_notifications(integer)');
   v_public_mark_read oid := to_regprocedure('public.mark_my_match_notification_read(uuid)');
   v_definition text;
+  v_operator_helper text;
   v_oid oid;
 BEGIN
   IF v_reports IS NULL OR v_logs IS NULL OR v_notifications IS NULL THEN
@@ -111,9 +112,8 @@ BEGIN
   v_definition := pg_get_functiondef(
     'private.iskra_rpc_list_match_reports(text)'::regprocedure
   );
-  IF position('operator_user_id = me' IN v_definition) = 0
-     OR position('operator_verified = true' IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'Only the designated verified adult operator may read match reports';
+  IF position('private.is_verified_safety_operator' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Only the designated active adult operator may read match reports';
   END IF;
 
   v_definition := pg_get_functiondef(
@@ -121,8 +121,18 @@ BEGIN
   );
   IF position('private.iskra_cancel_published_match_and_notify' IN v_definition) = 0
      OR position('match_unpublished' IN v_definition) = 0
-     OR position('operator_verified = true' IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'Match report moderation must support audited operator-only unpublishing';
+     OR position('private.is_verified_safety_operator' IN v_definition) = 0
+     OR position('publishing_enabled' IN v_definition) > 0 THEN
+    RAISE EXCEPTION 'Match report moderation must support audited active-operator-only unpublishing while publishing is paused';
+  END IF;
+
+  v_operator_helper := pg_get_functiondef('private.is_verified_safety_operator()'::regprocedure);
+  IF position('is_current_user_active' IN v_operator_helper) = 0
+     OR position('safety_staff_assignments' IN v_operator_helper) = 0
+     OR position('operator_user_id' IN v_operator_helper) = 0
+     OR position('operator_verified' IN v_operator_helper) = 0
+     OR position('app_metadata' IN v_operator_helper) = 0 THEN
+    RAISE EXCEPTION 'Shared operator guard must enforce live sessions and the owner-controlled assignment ledger';
   END IF;
 
   v_definition := pg_get_functiondef(

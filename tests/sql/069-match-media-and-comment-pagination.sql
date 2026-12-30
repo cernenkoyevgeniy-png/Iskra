@@ -56,14 +56,15 @@ BEGIN
     RAISE EXCEPTION 'Signed match-media reads must enforce symmetric block relationships';
   END IF;
 
-  IF position('event_safety_config' IN v_delete) = 0
+  IF position('private.is_verified_safety_operator()' IN v_delete) = 0
+     OR position('event_safety_config' IN v_delete) = 0
      OR position('operator_verified' IN v_delete) = 0 THEN
-    RAISE EXCEPTION 'Moderator file deletion must require the verified adult operator';
+    RAISE EXCEPTION 'Moderator file deletion must require the verified adult operator and matching legacy safety configuration';
   END IF;
 
-  IF position('event_safety_config' IN v_delete_comment) = 0
-     OR position('operator_verified' IN v_delete_comment) = 0 THEN
-    RAISE EXCEPTION 'Deleting another user comment must require the verified adult operator';
+  IF position('v_author_id <> me' IN v_delete_comment) = 0
+     OR position('private.is_verified_safety_operator()' IN v_delete_comment) = 0 THEN
+    RAISE EXCEPTION 'Deleting another user comment must require the current owner-appointed adult operator; self-deletion remains available';
   END IF;
 
   IF position('blocks' IN v_matches) = 0 THEN

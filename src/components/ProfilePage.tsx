@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
@@ -59,7 +60,7 @@ export default function ProfilePage() {
     void listMyReports()
       .then((items) => { if (active) setMyReports(items); })
       .catch((error: unknown) => {
-        if (active) setReportsError(error instanceof Error ? error.message : 'Не удалось загрузить жалобы');
+        if (active) setReportsError(safeErrorMessage(error, 'Не удалось загрузить жалобы'));
       })
       .finally(() => { if (active) setReportsLoading(false); });
     return () => { active = false; };
@@ -71,7 +72,7 @@ export default function ProfilePage() {
     try {
       setMyReports(await listMyReports());
     } catch (error) {
-      setReportsError(error instanceof Error ? error.message : 'Не удалось обновить жалобы');
+      setReportsError(safeErrorMessage(error, 'Не удалось обновить жалобы'));
     } finally {
       setReportsLoading(false);
     }
@@ -89,7 +90,7 @@ export default function ProfilePage() {
       await refreshProfile();
       setMsg({ kind: 'ok', text: 'Аватар обновлён' });
     } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Не удалось сохранить аватар' });
+      setMsg({ kind: 'err', text: safeErrorMessage(err, 'Не удалось сохранить аватар.') });
     }
   };
 
@@ -99,7 +100,7 @@ export default function ProfilePage() {
       await refreshProfile();
       setMsg({ kind: 'ok', text: 'Аватар удалён' });
     } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Не удалось обновить профиль' });
+      setMsg({ kind: 'err', text: safeErrorMessage(err, 'Не удалось обновить профиль.') });
     }
   };
 
@@ -133,7 +134,7 @@ export default function ProfilePage() {
       await refreshProfile();
       setMsg({ kind: 'ok', text: 'Профиль сохранён' });
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Ошибка сохранения';
+      const backendMessage = err instanceof Error ? err.message : '';
       const errorCode =
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: unknown }).code ?? '')
@@ -142,11 +143,11 @@ export default function ProfilePage() {
       // Do not call the revoked nickname-availability RPC from the client.
       if (
         errorCode === '23505'
-        || /duplicate key|unique constraint|profiles_nickname_ci_idx/i.test(errorMessage)
+        || /duplicate key|unique constraint|profiles_nickname_ci_idx/i.test(backendMessage)
       ) {
         setMsg({ kind: 'err', text: 'Этот никнейм уже занят' });
       } else {
-        setMsg({ kind: 'err', text: errorMessage });
+        setMsg({ kind: 'err', text: safeErrorMessage(err, 'Не удалось сохранить профиль. Проверь данные и повтори попытку.') });
       }
     } finally {
       setSaving(false);
@@ -160,7 +161,7 @@ export default function ProfilePage() {
       setBlocked(await listBlockedUsers());
     } catch (err) {
       setBlocked(null);
-      setBlockedError(err instanceof Error ? err.message : 'Не удалось загрузить список блокировок');
+      setBlockedError(safeErrorMessage(err, 'Не удалось загрузить список блокировок.'));
     } finally {
       setBlockedLoading(false);
     }
@@ -181,7 +182,7 @@ export default function ProfilePage() {
         const pageSize = 500;
         for (let offset = 0; offset < 25000; offset += pageSize) {
           const { data, error } = await queryPage(offset, offset + pageSize - 1);
-          if (error) throw new Error(error.message);
+          if (error) throw new Error('Не удалось подготовить экспорт данных.');
           const page = data ?? [];
           rows.push(...page);
           if (page.length < pageSize) return rows;
@@ -283,7 +284,7 @@ export default function ProfilePage() {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      setExportError(error instanceof Error ? error.message : 'Не удалось подготовить экспорт данных.');
+      setExportError(safeErrorMessage(error, 'Не удалось подготовить экспорт данных.'));
     } finally {
       setExporting(false);
     }
@@ -307,7 +308,7 @@ export default function ProfilePage() {
       // The local Supabase session is cleared by deleteOwnAccount. AuthProvider
       // switches the app back to the signed-out screen.
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : 'Не удалось удалить аккаунт');
+      setDeleteError(safeErrorMessage(err, 'Не удалось удалить аккаунт. Проверь подключение и повтори попытку.'));
     } finally {
       setDeleting(false);
     }
@@ -510,7 +511,7 @@ export default function ProfilePage() {
                       await unblockUser(b.id);
                       setBlocked((list) => (list ?? []).filter((x) => x.id !== b.id));
                     } catch (err) {
-                      setBlockedError(err instanceof Error ? err.message : 'Не удалось разблокировать пользователя');
+                      setBlockedError(safeErrorMessage(err, 'Не удалось разблокировать пользователя.'));
                     } finally {
                       setUnblockingId(null);
                     }

@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useRef, useState, useEffect } from 'react';
 import { prepareAvatarCropSource, AVATAR_DIM, uploadAvatarBlob } from '@/lib/avatar';
 import { AVATAR_CROP_STAGE, getAvatarCropGeometry } from '@/lib/avatarCropGeometry.js';
@@ -36,7 +37,7 @@ export default function AvatarEditor({ userId, currentUrl, onSaved, onRemoved }:
                   setErr('Фото убрано из профиля, но временный файл не удалось удалить из хранилища.');
                 }
               } catch (e) {
-                setErr(e instanceof Error ? e.message : 'Не удалось удалить фото');
+                setErr(safeErrorMessage(e, 'Не удалось удалить фото.'));
               } finally {
                 setBusy(false);
               }
@@ -89,7 +90,7 @@ function CropModal({
       setZoom(1);
       setOffset({ x: 0, y: 0 });
     } catch (e2) {
-      setErr(e2 instanceof Error ? e2.message : 'Не удалось открыть изображение');
+      setErr(safeErrorMessage(e2, 'Не удалось открыть изображение.'));
     } finally {
       if (inputRef.current) inputRef.current.value = '';
     }
@@ -114,7 +115,7 @@ function CropModal({
       const url = await uploadAvatarBlob(userId, blob, 'jpg');
       await onSaved(url);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось сохранить фото');
+      setErr(safeErrorMessage(e, 'Не удалось сохранить фото.'));
     } finally {
       setBusy(false);
     }

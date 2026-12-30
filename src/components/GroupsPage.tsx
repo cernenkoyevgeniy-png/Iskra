@@ -11,18 +11,16 @@ import { LAUNCH_CITY, SPORT_CATEGORIES, type Group, type GroupMessage, type Prof
 import { supabase } from '@/lib/supabase';
 import {
   Send, ArrowLeft, Loader2, AlertCircle, Users, Plus, X, Search, Crown,
-  UserMinus, Shield, LogOut, Check, Globe, Lock, UserPlus, Mail, MapPin,
+  UserMinus, Shield, LogOut, Check, Globe, Lock, UserPlus, Mail, MapPin, Flag,
 } from 'lucide-react';
 import Avatar from './Avatar';
+import MessageReportDialog from './MessageReportDialog';
 
 type GroupMemberLite = { user_id: string; is_admin: boolean };
 
 function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'object' && error !== null && 'message' in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === 'string' && message.trim()) return message;
-  }
+  // Database/provider details are diagnostic information, not user-facing copy.
+  void error;
   return fallback;
 }
 
@@ -241,17 +239,17 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
           >
             <Search className="h-4 w-4" /> Поиск
           </button>
-          {invitations.length > 0 && (
-            <button
-              onClick={() => setView('invites')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-                view === 'invites' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
-              }`}
-            >
-              <Mail className="h-4 w-4" /> Приглашения
+          <button
+            onClick={() => setView('invites')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
+              view === 'invites' ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'
+            }`}
+          >
+            <Mail className="h-4 w-4" /> Приглашения
+            {invitations.length > 0 && (
               <span className="rounded-full bg-spark-500 px-1.5 text-[10px] font-bold text-white">{invitations.length}</span>
-            </button>
-          )}
+            )}
+          </button>
         </div>
       )}
 
@@ -307,7 +305,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   );
 }
 
-function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }) {
+function DiscoverView({ onJoined, city }: { onJoined: () => Promise<void> | void; city: string }) {
   const [query, setQuery] = useState('');
   const [sportFilter, setSportFilter] = useState('all');
   const [results, setResults] = useState<PublicGroup[]>([]);
@@ -331,7 +329,7 @@ function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }
       }
     } catch (e) {
       if (currentRequest === requestId.current) {
-        setErr(e instanceof Error ? e.message : 'Ошибка поиска');
+        setErr(getErrorMessage(e, 'Не удалось выполнить поиск групп.'));
       }
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
@@ -351,10 +349,12 @@ function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }
     setErr(null);
     try {
       await joinGroup(groupId);
-      setResults((prev) => prev.map((g) => g.id === groupId ? { ...g, is_member: true, member_count: g.member_count + 1 } : g));
-      onJoined();
+      // Re-read server state instead of guessing the member count. Another
+      // tab/session may have joined this group at the same time.
+      await search();
+      await onJoined();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось вступить');
+      setErr(getErrorMessage(e, 'Не удалось вступить в группу. Попробуй позже.'));
     } finally {
       setJoining(null);
     }
@@ -439,6 +439,18 @@ function DiscoverView({ onJoined, city }: { onJoined: () => void; city: string }
   );
 }
 
+function mergeGroupMessage(
+  current: (GroupMessage & { sender_nickname: string })[],
+  incoming: GroupMessage,
+  nickname: string,
+): (GroupMessage & { sender_nickname: string })[] {
+  const merged = new Map(current.map((message) => [message.id, message]));
+  merged.set(incoming.id, { ...incoming, sender_nickname: nickname });
+  return [...merged.values()].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+  );
+}
+
 function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<(GroupMessage & { sender_nickname: string })[]>([]);
@@ -457,6 +469,8 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   const [inviteOpen, setInviteOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const refreshRequestId = useRef(0);
+  const pendingMessageIds = useRef(new Map<string, string>());
+  const sendingRef = useRef(false);
 
   const me = members.find((m) => m.user_id === user?.id);
   const isAdmin = !!me?.is_admin;
@@ -524,7 +538,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       setMessages((prev) => [...older.map((m) => ({ ...m, sender_nickname: names.get(m.sender_id) ?? 'Участник' })), ...prev]);
       setHasOlder(older.length === 50);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось загрузить старые сообщения');
+      setErr(getErrorMessage(e, 'Не удалось загрузить старые сообщения группы.'));
     } finally {
       setLoadingOlder(false);
     }
@@ -585,12 +599,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         (payload) => {
           const m = payload.new as GroupMessage;
           const nickname = memberNamesRef.current.get(m.sender_id) ?? 'Участник';
-          setMessages((prev) => {
-            if (prev.some((x) => x.id === m.id)) return prev;
-            const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.group_id === m.group_id && x.created_at <= m.created_at);
-            if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? { ...m, sender_nickname: nickname } : x);
-            return [...prev, { ...m, sender_nickname: nickname }];
-          });
+          setMessages((prev) => mergeGroupMessage(prev, m, nickname));
         },
       )
       .on(
@@ -627,20 +636,37 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   }, [messages]);
 
   const handleSend = async () => {
-    if (sending || !text.trim()) return;
+    if (sendingRef.current || sending || !text.trim()) return;
     const body = text.trim();
+    const clientMessageId = pendingMessageIds.current.get(body) ?? crypto.randomUUID();
+    pendingMessageIds.current.set(body, clientMessageId);
+
+    if (messages.some((message) => message.client_message_id === clientMessageId)) {
+      pendingMessageIds.current.delete(body);
+      setText((current) => current === body ? '' : current);
+      setErr(null);
+      return;
+    }
+
+    sendingRef.current = true;
     setSending(true);
     setErr(null);
     try {
-      const m = await sendGroupMessage(group.id, body);
-      setMessages((prev) => {
-        if (prev.some((x) => x.id === m.id)) return prev;
-        return [...prev, { ...m, sender_nickname: 'ты' }];
-      });
-      setText('');
+      const m = await sendGroupMessage(group.id, body, clientMessageId);
+      setMessages((prev) => mergeGroupMessage(prev, m, 'ты'));
+      if (pendingMessageIds.current.get(body) === clientMessageId) {
+        pendingMessageIds.current.delete(body);
+      }
+      // Preserve text typed while the previous request was in flight.
+      setText((current) => current === body ? '' : current);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось отправить');
+      // Keep the draft and idempotency key for a safe retry after a timeout.
+      setErr(getErrorMessage(
+        e,
+        'Не удалось подтвердить отправку. Черновик сохранён. Нажми «Отправить» ещё раз — повтор не создаст копию сообщения.',
+      ));
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -792,7 +818,7 @@ function MembersPanel({
   meId: string;
   onClose: () => void;
   onInvite: () => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<void> | void;
   onLeave: () => void;
 }) {
   const [actionError, setActionError] = useState<string | null>(null);
@@ -806,7 +832,7 @@ function MembersPanel({
       await removeGroupMember(group.id, uid);
       await onRefresh();
     } catch (error) {
-      setActionError(getErrorMessage(error, 'Не удалось удалить участника.'));
+      setActionError(getErrorMessage(error, 'Не удалось удалить участника. Возможно, он уже вышел или является создателем сообщества.'));
     } finally {
       setBusyAction(null);
     }
@@ -819,7 +845,7 @@ function MembersPanel({
       await setGroupAdmin(group.id, uid, val);
       await onRefresh();
     } catch (error) {
-      setActionError(getErrorMessage(error, 'Не удалось изменить права участника.'));
+      setActionError(getErrorMessage(error, 'Не удалось изменить права участника. Возможно, он уже покинул сообщество.'));
     } finally {
       setBusyAction(null);
     }
@@ -881,7 +907,14 @@ function MembersPanel({
                   <button onClick={() => void handleToggleAdmin(m.user_id, !m.is_admin)} disabled={busyAction !== null} className="rounded-full p-1 text-white/55 hover:text-white disabled:opacity-40" title="Админ">
                     <Shield className="h-4 w-4" />
                   </button>
-                  <button onClick={() => void handleRemove(m.user_id)} disabled={busyAction !== null} className="rounded-full p-1 text-white/55 hover:text-rose-300 disabled:opacity-40" title="Удалить">
+                  <button
+                    type="button"
+                    onClick={() => void handleRemove(m.user_id)}
+                    disabled={busyAction !== null || m.user_id === group.created_by}
+                    aria-label={m.user_id === group.created_by ? 'Нельзя исключить создателя сообщества' : 'Исключить участника'}
+                    className="rounded-full p-1 text-white/55 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
+                    title={m.user_id === group.created_by ? 'Создателя нельзя исключить — он может покинуть сообщество сам' : 'Исключить участника'}
+                  >
                     <UserMinus className="h-4 w-4" />
                   </button>
                 </>
@@ -903,7 +936,7 @@ function InviteModal({
   group: Group;
   existingIds: Set<string>;
   onClose: () => void;
-  onInvited: () => void;
+  onInvited: () => Promise<void> | void;
 }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Profile[]>([]);
@@ -997,7 +1030,7 @@ function InvitationsView({
   onRespond,
 }: {
   invitations: GroupInvitation[];
-  onRespond: () => void;
+  onRespond: () => Promise<void> | void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -1007,9 +1040,9 @@ function InvitationsView({
     setErr(null);
     try {
       await acceptInvitation(id);
-      onRespond();
+      await onRespond();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка');
+      setErr(getErrorMessage(e, 'Не удалось обработать приглашение. Попробуй позже.'));
     } finally {
       setBusy(null);
     }
@@ -1020,9 +1053,9 @@ function InvitationsView({
     setErr(null);
     try {
       await declineInvitation(id);
-      onRespond();
+      await onRespond();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка');
+      setErr(getErrorMessage(e, 'Не удалось обработать приглашение. Попробуй позже.'));
     } finally {
       setBusy(null);
     }
@@ -1057,7 +1090,7 @@ function InvitationsView({
           </div>
           <button
             onClick={() => handleDecline(inv.id)}
-            disabled={busy === inv.id}
+            disabled={busy !== null}
             className="inline-flex items-center gap-1 rounded-full border border-white/15 px-3 py-2 text-xs font-semibold text-white/70 hover:text-white disabled:opacity-50"
           >
             {busy === inv.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
@@ -1065,7 +1098,7 @@ function InvitationsView({
           </button>
           <button
             onClick={() => handleAccept(inv.id)}
-            disabled={busy === inv.id}
+            disabled={busy !== null}
             className="inline-flex items-center gap-1 rounded-full bg-spark-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
           >
             {busy === inv.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}

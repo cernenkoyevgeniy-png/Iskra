@@ -1,5 +1,6 @@
 -- Regression checks for consolidated permissive RLS policies.
 -- Structural checks ensure all former OR branches remain represented.
+-- Staff policies must use the current appointed role helpers, cached as InitPlans.
 BEGIN;
 
 DO $test$
@@ -71,17 +72,21 @@ BEGIN
   SELECT with_check INTO v_expr
   FROM pg_policies
   WHERE schemaname='public' AND tablename='report_logs'
-    AND policyname='report_logs_insert_moderator';
-  IF v_expr IS NULL OR position('SELECT auth.jwt()' IN v_expr)=0 THEN
-    RAISE EXCEPTION 'report_logs moderator check is not wrapped in an initplan: %',v_expr;
+    AND policyname='rlog_insert_moderator';
+  IF v_expr IS NULL
+     OR position('SELECT private.is_current_user_active()' IN v_expr)=0
+     OR position('SELECT private.is_verified_safety_operator()' IN v_expr)=0 THEN
+    RAISE EXCEPTION 'report_logs operator insert check must cache both active-session and assigned-operator guards as InitPlans: %',v_expr;
   END IF;
 
   SELECT qual || ' ' || with_check INTO v_expr
   FROM pg_policies
   WHERE schemaname='public' AND tablename='reports'
     AND policyname='reports_update_moderator';
-  IF v_expr IS NULL OR position('SELECT auth.jwt()' IN v_expr)=0 THEN
-    RAISE EXCEPTION 'reports moderator update check is not wrapped in an initplan: %',v_expr;
+  IF v_expr IS NULL
+     OR position('SELECT private.is_current_user_active()' IN v_expr)=0
+     OR position('SELECT private.is_verified_safety_operator()' IN v_expr)=0 THEN
+    RAISE EXCEPTION 'reports operator update check must cache both active-session and assigned-operator guards as InitPlans: %',v_expr;
   END IF;
 
   IF NOT (

@@ -9,6 +9,7 @@ DECLARE
   v_mark text;
   v_delete text;
   v_pending text;
+  v_operator_helper text;
   v_list_public oid := to_regprocedure('public.list_rejected_match_image_cleanup()');
   v_mark_public oid := to_regprocedure('public.mark_rejected_match_image_cleaned(text)');
 BEGIN
@@ -53,37 +54,41 @@ BEGIN
   v_pending := pg_get_functiondef(
     'private.iskra_rpc_list_pending_match_comment_images()'::regprocedure
   );
+  v_operator_helper := pg_get_functiondef(
+    'private.is_verified_safety_operator()'::regprocedure
+  );
 
-  IF position('operator_user_id' IN v_review) = 0
-     OR position('operator_verified' IN v_review) = 0
-     OR position('is_current_user_active' IN v_review) = 0
+  IF position('private.is_verified_safety_operator' IN v_review) = 0
      OR position('iskra_rejected_match_image_cleanup' IN v_review) = 0
      OR position('publishing_enabled' IN v_review) > 0 THEN
-    RAISE EXCEPTION 'Photo rejection must require assigned adult operator and create durable cleanup work while paused';
+    RAISE EXCEPTION 'Photo rejection must use the active operator ledger and create durable cleanup work while paused';
   END IF;
 
-  IF position('operator_user_id' IN v_list) = 0
-     OR position('operator_verified' IN v_list) = 0
-     OR position('is_current_user_active' IN v_list) = 0
+  IF position('is_current_user_active' IN v_operator_helper) = 0
+     OR position('safety_staff_assignments' IN v_operator_helper) = 0
+     OR position('app_metadata' IN v_operator_helper) = 0
+     OR position('operator_user_id' IN v_operator_helper) = 0
+     OR position('operator_verified' IN v_operator_helper) = 0 THEN
+    RAISE EXCEPTION 'Shared operator predicate must enforce live sessions and owner-controlled assignment';
+  END IF;
+
+  IF position('private.is_verified_safety_operator' IN v_list) = 0
      OR position('cleaned_at IS NULL' IN v_list) = 0 THEN
     RAISE EXCEPTION 'Only the assigned adult operator may list outstanding cleanup work';
   END IF;
 
-  IF position('operator_user_id' IN v_mark) = 0
-     OR position('operator_verified' IN v_mark) = 0
-     OR position('is_current_user_active' IN v_mark) = 0
+  IF position('private.is_verified_safety_operator' IN v_mark) = 0
      OR position('storage.objects' IN v_mark) = 0 THEN
     RAISE EXCEPTION 'Only the assigned adult operator may confirm cleanup after the Storage object is absent';
   END IF;
 
   IF position('iskra_rejected_match_image_cleanup' IN v_delete) = 0
-     OR position('cleaned_at IS NULL' IN v_delete) = 0 THEN
+     OR position('cleaned_at IS NULL' IN v_delete) = 0
+     OR position('private.is_verified_safety_operator()' IN v_delete) = 0 THEN
     RAISE EXCEPTION 'Storage delete policy must permit retrying queued rejected images';
   END IF;
 
-  IF position('is_current_user_active' IN v_pending) = 0
-     OR position('operator_user_id' IN v_pending) = 0
-     OR position('operator_verified' IN v_pending) = 0
+  IF position('private.is_verified_safety_operator' IN v_pending) = 0
      OR position('publishing_enabled' IN v_pending) > 0 THEN
     RAISE EXCEPTION 'Pending photo moderation queue must require the active assigned adult operator while remaining usable during a publishing pause';
   END IF;

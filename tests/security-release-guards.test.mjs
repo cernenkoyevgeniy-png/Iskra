@@ -11,9 +11,13 @@ const auth = await readFile(
   'utf8',
 );
 
-test('feature pull requests run CI without duplicate push-triggered runs', () => {
-  assert.match(workflow, /push:\s*\n\s+branches:\s*\[main\]/);
+test('feature pull requests run CI and only the explicit staging branch runs migration deployment', () => {
+  assert.match(workflow, /push:\s*\n\s+branches:\s*\[main, 'iskra\/audit-remediation-2026-12-27'\]/);
   assert.match(workflow, /pull_request:\s*\n\s+branches:\s*\[main, 'iskra\/\*\*'\]/);
+  const migrationsJob = workflow.split('  staging-migrations:\n')[1]?.split('\n  staging-edge-functions:\n')[0] ?? '';
+  assert.ok(migrationsJob.includes("github.event_name == 'push'"));
+  assert.ok(migrationsJob.includes("github.ref == 'refs/heads/iskra/audit-remediation-2026-12-27'"));
+  assert.ok(migrationsJob.includes("startsWith(github.event.head_commit.message, 'deploy-stage:')"));
 });
 
 test('full dependency audit fails closed on invalid output and moderate-or-higher advisories', () => {

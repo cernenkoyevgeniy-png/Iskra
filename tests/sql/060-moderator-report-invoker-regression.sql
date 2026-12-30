@@ -9,6 +9,8 @@ DECLARE
   v_reporter uuid := gen_random_uuid();
   v_target uuid := gen_random_uuid();
   v_moderator uuid := gen_random_uuid();
+  v_session_reporter uuid := gen_random_uuid();
+  v_session_moderator uuid := gen_random_uuid();
 BEGIN
   INSERT INTO auth.users (
     id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -49,6 +51,24 @@ BEGIN
     ),
     now() - interval '1 second', now()
   );
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES
+    (v_session_reporter, v_reporter, now(), now()),
+    (v_session_moderator, v_moderator, now(), now());
+
+  UPDATE private.event_safety_config
+  SET operator_user_id = v_moderator, operator_verified = true
+  WHERE singleton = true;
+
+  INSERT INTO private.safety_staff_assignments (
+    staff_role, user_id, verification_note, appointed_by_db_role
+  ) VALUES (
+    'operator', v_moderator,
+    'SQL fixture: verified adult operator for report moderation.',
+    'postgres'
+  );
+  PERFORM set_config('iskra.audit.session_reporter', v_session_reporter::text, true);
+  PERFORM set_config('iskra.audit.session_moderator', v_session_moderator::text, true);
 END;
 $fixtures$;
 
@@ -57,6 +77,8 @@ DECLARE
   v_reporter uuid;
   v_target uuid;
   v_moderator uuid;
+  v_session_reporter uuid := current_setting('iskra.audit.session_reporter')::uuid;
+  v_session_moderator uuid := current_setting('iskra.audit.session_moderator')::uuid;
   v_report uuid;
   v_status text;
   v_log_count int;
@@ -95,7 +117,7 @@ BEGIN
   -- Create a report fixture with a matching actor claim for the DB-side rate limit.
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub',v_reporter,'role','authenticated')::text,
+    json_build_object('sub',v_reporter,'role','authenticated','session_id',v_session_reporter)::text,
     true
   );
   INSERT INTO public.reports(reporter_id,reported_id,reason,status)
@@ -108,6 +130,7 @@ BEGIN
     json_build_object(
       'sub',v_moderator,
       'role','authenticated',
+      'session_id',v_session_moderator,
       'app_metadata',json_build_object('role','moderator')
     )::text,
     true
@@ -134,7 +157,7 @@ BEGIN
   EXECUTE 'RESET ROLE';
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub',v_reporter,'role','authenticated')::text,
+    json_build_object('sub',v_reporter,'role','authenticated','session_id',v_session_reporter)::text,
     true
   );
   EXECUTE 'SET LOCAL ROLE authenticated';

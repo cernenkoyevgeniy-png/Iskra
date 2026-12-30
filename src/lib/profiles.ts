@@ -127,7 +127,7 @@ export async function deleteOwnAccount(password: string): Promise<void> {
       Authorization: `Bearer ${authData.session.access_token}`,
     },
   });
-  if (error) throw new Error(error.message || 'Не удалось удалить аккаунт');
+  if (error) throw new Error('Не удалось удалить аккаунт. Проверь подключение и повтори попытку.');
   if (data?.deleted !== true) throw new Error('Сервер не подтвердил удаление аккаунта');
 
   // The Auth user is already deleted. Clear this browser's JWT locally;
@@ -171,8 +171,8 @@ export async function removeAvatar(userId: string, currentUrl: string): Promise<
   try {
     await removeAvatarFromStorage(currentUrl);
     return true;
-  } catch (error) {
-    console.error('Avatar reference cleared, but Storage cleanup failed', error);
+  } catch {
+    console.warn('Avatar reference cleared; Storage cleanup needs retry.');
     return false;
   }
 }

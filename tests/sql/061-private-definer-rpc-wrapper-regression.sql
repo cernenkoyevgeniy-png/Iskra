@@ -5,6 +5,7 @@ BEGIN;
 DO $test$
 DECLARE
   v_actor uuid := gen_random_uuid();
+  v_session_id uuid := gen_random_uuid();
   v_count int;
   v_cards jsonb;
   v_failed boolean;
@@ -28,6 +29,21 @@ BEGIN
     ),
     now(),
     now()
+  );
+
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES (v_session_id, v_actor, now(), now());
+
+  UPDATE private.event_safety_config
+  SET operator_user_id = v_actor, operator_verified = true
+  WHERE singleton = true;
+
+  INSERT INTO private.safety_staff_assignments (
+    staff_role, user_id, verification_note, appointed_by_db_role
+  ) VALUES (
+    'operator', v_actor,
+    'SQL fixture: verified adult operator for private RPC regression.',
+    'postgres'
   );
 
   IF EXISTS (
@@ -88,7 +104,7 @@ BEGIN
 
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub',v_actor,'role','authenticated')::text,
+    json_build_object('sub',v_actor,'role','authenticated','session_id',v_session_id)::text,
     true
   );
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -129,6 +145,7 @@ BEGIN
     json_build_object(
       'sub',v_actor,
       'role','authenticated',
+      'session_id',v_session_id,
       'app_metadata',json_build_object('role','moderator')
     )::text,
     true
@@ -137,7 +154,7 @@ BEGIN
 
   PERFORM set_config(
     'request.jwt.claims',
-    json_build_object('sub',v_actor,'role','authenticated')::text,
+    json_build_object('sub',v_actor,'role','authenticated','session_id',v_session_id)::text,
     true
   );
 

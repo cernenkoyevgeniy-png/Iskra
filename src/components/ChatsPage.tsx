@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
@@ -20,6 +21,14 @@ type Props = {
   onOpenGroups: () => void;
 };
 
+function mergeDirectMessage(current: DirectMessage[], incoming: DirectMessage): DirectMessage[] {
+  const merged = new Map(current.map((message) => [message.id, message]));
+  merged.set(incoming.id, incoming);
+  return [...merged.values()].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+  );
+}
+
 export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups }: Props) {
   const { user } = useAuth();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
@@ -39,7 +48,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       if (requestId === conversationsRequestId.current) setConversations(items);
     } catch (e) {
       if (requestId === conversationsRequestId.current) {
-        setConversationsError(e instanceof Error ? e.message : 'Не удалось загрузить список чатов');
+        setConversationsError(safeErrorMessage(e, 'Не удалось загрузить список чатов.'));
       }
     } finally {
       if (requestId === conversationsRequestId.current) setLoading(false);
@@ -60,7 +69,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       setConversationsError(null);
     } catch (error) {
       if (requestId === conversationsRequestId.current) {
-        setConversationsError(error instanceof Error ? error.message : 'Не удалось обновить список чатов');
+        setConversationsError(safeErrorMessage(error, 'Не удалось обновить список чатов'));
       }
     }
   }, []);
@@ -134,7 +143,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setInitialProfileError(error instanceof Error ? error.message : 'Не удалось открыть диалог.');
+          setInitialProfileError(safeErrorMessage(error, 'Не удалось открыть диалог.'));
         }
       })
       .finally(() => {
@@ -235,6 +244,8 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   const [deleting, setDeleting] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const refreshRequestId = useRef(0);
+  const pendingMessageIds = useRef(new Map<string, string>());
+  const sendingRef = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -252,7 +263,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       setHasOlder(list.length === 50);
       await markConversationRead(other.id);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Ошибка загрузки');
+      setErr(safeErrorMessage(e, 'Не удалось загрузить сообщения.'));
     } finally {
       setLoading(false);
     }
@@ -268,7 +279,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       setMessages((prev) => [...older, ...prev]);
       setHasOlder(older.length === 50);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось загрузить старые сообщения');
+      setErr(safeErrorMessage(e, 'Не удалось загрузить предыдущие сообщения.'));
     } finally {
       setLoadingOlder(false);
     }
@@ -295,7 +306,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         void markConversationRead(other.id).catch(() => undefined);
       } catch (error) {
         if (active && requestId === refreshRequestId.current) {
-          setErr(error instanceof Error ? error.message : 'Не удалось обновить сообщения.');
+          setErr(safeErrorMessage(error, 'Не удалось обновить сообщения.'));
         }
       }
     };
@@ -330,14 +341,9 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         (payload) => {
           const m = payload.new as DirectMessage;
           if (m.sender_id === other.id) {
-            setMessages((prev) => {
-              if (prev.some((x) => x.id === m.id)) return prev;
-              const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.recipient_id === m.recipient_id && x.created_at <= m.created_at);
-              if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? m : x);
-              return [...prev, m];
-            });
+            setMessages((prev) => mergeDirectMessage(prev, m));
             void markConversationRead(other.id).catch((error: unknown) => {
-              setErr(error instanceof Error ? error.message : 'Не удалось отметить сообщения прочитанными.');
+              setErr(safeErrorMessage(error, 'Не удалось отметить сообщения прочитанными.'));
             });
           }
         },
@@ -353,12 +359,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
         (payload) => {
           const m = payload.new as DirectMessage;
           if (m.recipient_id === other.id) {
-            setMessages((prev) => {
-              if (prev.some((x) => x.id === m.id)) return prev;
-              const placeholderIdx = prev.findIndex((x) => x.body === m.body && x.sender_id === m.sender_id && x.recipient_id === m.recipient_id && x.created_at <= m.created_at);
-              if (placeholderIdx >= 0) return prev.map((x, i) => i === placeholderIdx ? m : x);
-              return [...prev, m];
-            });
+            setMessages((prev) => mergeDirectMessage(prev, m));
           }
         },
       )
@@ -417,20 +418,40 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   }, [messages]);
 
   const handleSend = async () => {
-    if (sending || !text.trim()) return;
+    if (sendingRef.current || sending || !text.trim()) return;
     const body = text.trim();
+    const clientMessageId = pendingMessageIds.current.get(body) ?? crypto.randomUUID();
+    pendingMessageIds.current.set(body, clientMessageId);
+
+    // Realtime or a refresh may already have confirmed this exact logical send.
+    const alreadyVisible = messages.some((message) => message.client_message_id === clientMessageId);
+    if (alreadyVisible) {
+      pendingMessageIds.current.delete(body);
+      setText((current) => current === body ? '' : current);
+      setErr(null);
+      return;
+    }
+
+    sendingRef.current = true;
     setSending(true);
     setErr(null);
     try {
-      const m = await sendDirectMessage(other.id, body);
-      setMessages((prev) => {
-        if (prev.some((x) => x.id === m.id)) return prev;
-        return [...prev, m];
-      });
-      setText('');
+      const m = await sendDirectMessage(other.id, body, clientMessageId);
+      setMessages((prev) => mergeDirectMessage(prev, m));
+      if (pendingMessageIds.current.get(body) === clientMessageId) {
+        pendingMessageIds.current.delete(body);
+      }
+      // Do not erase text typed while the network request was in flight.
+      setText((current) => current === body ? '' : current);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось отправить');
+      // Keep both the draft and its idempotency key. Retrying the same body
+      // uses the same key, so a committed-but-unacknowledged insert won't duplicate.
+      setErr(safeErrorMessage(
+        e,
+        'Не удалось подтвердить отправку. Черновик сохранён. Нажми «Отправить» ещё раз — повтор не создаст копию сообщения.',
+      ));
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -448,7 +469,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
       );
       setConfirmDeleteId(null);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Не удалось удалить сообщение');
+      setErr(safeErrorMessage(e, 'Не удалось удалить сообщение.'));
     } finally {
       setDeleting(false);
     }

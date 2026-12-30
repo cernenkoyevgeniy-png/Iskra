@@ -22,6 +22,26 @@ BEGIN
     now(),
     now()
   );
+
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES (
+    '00000000-0000-4000-8000-000000000109'::uuid,
+    '00000000-0000-4000-8000-000000000099'::uuid,
+    now(), now()
+  );
+
+  UPDATE private.event_safety_config
+  SET operator_user_id = '00000000-0000-4000-8000-000000000099'::uuid,
+      operator_verified = true
+  WHERE singleton = true;
+
+  INSERT INTO private.safety_staff_assignments (
+    staff_role, user_id, verification_note, appointed_by_db_role
+  ) VALUES (
+    'operator', '00000000-0000-4000-8000-000000000099'::uuid,
+    'SQL fixture: verified adult operator for moderator count test.',
+    'postgres'
+  );
 END;
 $fixture$;
 
@@ -64,6 +84,7 @@ BEGIN
     json_build_object(
       'sub', '00000000-0000-4000-8000-000000000099',
       'role', 'authenticated',
+      'session_id', '00000000-0000-4000-8000-000000000109',
       'app_metadata', json_build_object('role', 'moderator')
     )::text,
     true
@@ -80,6 +101,7 @@ BEGIN
     json_build_object(
       'sub', '00000000-0000-4000-8000-000000000099',
       'role', 'authenticated',
+      'session_id', '00000000-0000-4000-8000-000000000109',
       'app_metadata', json_build_object('role', 'user')
     )::text,
     true

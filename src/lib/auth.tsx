@@ -23,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (requestId !== profileRequestId.current) return;
     if (error) {
       setProfile(null);
-      setProfileError(error.message);
+      setProfileError('Не удалось загрузить профиль. Проверь подключение и повтори попытку.');
       throw error;
     }
     if (!data) {
@@ -65,11 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const done = () => setLoading(false);
       if (uid) {
         loadProfile(uid)
-          .catch((error) => {
-            console.error('profile load failed', error);
+          .catch(() => {
+            console.error('profile load failed');
             if (mounted) {
               setProfile(null);
-              setProfileError(error instanceof Error ? error.message : 'Не удалось загрузить профиль');
+              setProfileError('Не удалось загрузить профиль. Проверь подключение и повтори попытку.');
             }
           })
           .finally(() => { if (mounted) done(); });
@@ -77,8 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         done();
       }
-    }).catch((error) => {
-      console.error('session load failed', error);
+    }).catch(() => {
+      console.error('session load failed');
       if (mounted && !authStateChanged) {
         setSession(null);
         setUser(null);
@@ -122,8 +122,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setProfile(null);
               setProfileError(null);
             }
-          } catch (error) {
-            console.error('profile load failed after auth change', error);
+          } catch {
+            console.error('profile load failed after auth change');
             setProfile(null);
           } finally {
             if (mounted) setLoading(false);

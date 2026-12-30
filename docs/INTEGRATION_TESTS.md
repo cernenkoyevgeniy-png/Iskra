@@ -1,6 +1,6 @@
 # Iskra — интеграционные тесты двух аккаунтов
 
-Интеграционный набор находится в `tests/integration/supabase-two-account.test.mjs`. Он проверяет реальные клиентские сессии только в отдельном disposable staging-проекте Supabase.
+Интеграционный набор находится в `tests/integration/supabase-two-account.test.mjs`. Он проверяет реальные клиентские сессии либо на одноразовой локальной Supabase-БД в CI, либо на отдельном disposable staging-проекте Supabase. Удалённая интеграция никогда не использует подключённую БД приложения.
 
 ## Жёсткая изоляция от рабочей базы
 
@@ -25,7 +25,10 @@ URL проверяется по точному hostname, HTTPS, отсутств
 - DM: отправка, запрет редактирования, однократное мягкое удаление, запрет восстановления и физического удаления;
 - блокировка: исчезновение диалога из RPC у обеих сторон и отказ в новом DM в обоих направлениях;
 - read receipt личного сообщения;
-- внутренние helper RPC недоступны как public RPC.
+- внутренние helper RPC недоступны как public RPC;
+- схема `private` не включена в PostgREST/Data API Exposed Schemas: прямой запрос к `private.account_enforcements` и вызов `private.is_current_user_active()` должны возвращать `406 PGRST106` для `anon` и обеих авторизованных тестовых сессий.
+
+Проверка private-schema выполняется через реальный HTTP Data API с `Accept-Profile` / `Content-Profile`, поэтому она проверяет именно список exposed schemas, а не только SQL grants. В локальном Supabase CLI по умолчанию exposed только core schemas; для hosted staging этот тест дополнительно подтверждает Dashboard-конфигурацию через поведение API.
 
 Набор opt-in: обычный `npm test` не обращается к удалённой базе и не использует тестовые учётные записи.
 
@@ -51,17 +54,18 @@ URL проверяется по точному hostname, HTTPS, отсутств
 
 ## GitHub Actions
 
-Нужно включить repository variable `ISKRA_RUN_INTEGRATION_TESTS=true` и добавить secrets:
+Нужно включить repository variables `ISKRA_RUN_INTEGRATION_TESTS=true` и `ISKRA_STAGING_PUBLISHABLE_KEY=sb_publishable_...` (только от Iskra-staging), а также добавить secrets:
 
 - `ISKRA_TEST_SUPABASE_URL`
 - `ISKRA_STAGING_SUPABASE_PROJECT_REF`
-- `ISKRA_TEST_SUPABASE_ANON_KEY`
 - `ISKRA_TEST_USER_A_EMAIL`
 - `ISKRA_TEST_USER_A_PASSWORD`
 - `ISKRA_TEST_USER_B_EMAIL`
 - `ISKRA_TEST_USER_B_PASSWORD`
 
 Тесты запускаются только на выделенных тестовых аккаунтах и проекте. Не используйте для них подключённый проект Iskra или любые реальные пользовательские аккаунты.
+
+Публичный ключ `ISKRA_STAGING_PUBLISHABLE_KEY` хранится как GitHub Actions repository variable, а не secret. Workflow передаёт его в runtime-переменную `ISKRA_TEST_SUPABASE_ANON_KEY`; service-role/secret key для клиентских интеграционных тестов не используется.
 
 ## Локальный двухаккаунтный smoke-test
 
@@ -77,9 +81,11 @@ URL проверяется по точному hostname, HTTPS, отсутств
 
 ## CORS для Edge Function удаления аккаунта
 
-По умолчанию браузерные запросы на удаление аккаунта принимаются только с двух точных origin: стабильного публичного адреса `https://iskra-audit-preview.vercel.app` и закреплённого Preview-алиаса ветки `https://iskra-audit-preview-git-iskra-visual-polish-2026-12-24-iskra15.vercel.app`. Wildcard-доступ для Vercel Preview hostname отключён. Для иных деплоев добавляй только проверенный точный origin через `APP_ALLOWED_ORIGINS`.
+Текущая реализация не содержит встроенных production/Preview-доменов. Разрешённые браузерные origin поступают только из Edge Function secret `APP_ALLOWED_ORIGINS`; если переменная отсутствует или пуста, браузерный запрос с заголовком `Origin` не получает разрешающий CORS-заголовок и закрывается по умолчанию. Это намеренный fail-closed режим.
 
-Для отдельного проверенного домена (например, конкретного staging/preview deployment) добавь его в Supabase Edge Function secret `APP_ALLOWED_ORIGINS` как точный origin; несколько значений разделяются запятыми. Используй только canonical HTTPS origins без path/query/fragment. Для локальной разработки `http://localhost:5173` допускается только при явном добавлении в эту переменную. Не используй wildcard-домены и удаляй временные origins после тестирования.
+Перед браузерным QA или production настрой только точные canonical HTTPS origins, которые принадлежат и контролируются оператором. Значения разделяются запятыми; wildcard, произвольные Preview hostnames, path, query и fragment запрещены. Для локальной разработки `http://localhost:5173` допускается только при явном добавлении в эту переменную, и его нужно удалить после тестирования.
+
+Не копируй старые Preview URL из прежних CI-документов. После смены deployment hostname отдельно проверь точный origin и настрой secret в соответствующей Supabase Edge Function environment. Запрос без заголовка `Origin` остаётся допустимым только для небраузерного клиента, но функция всё равно требует действительный Bearer-токен и подтверждает свежесть текущей Auth-сессии перед удалением.
 
 Запросы без заголовка `Origin` остаются допустимыми для небраузерных клиентов, но функция всё равно требует действительный Bearer-токен и подтверждает свежесть именно текущей сессии перед удалением.
 
@@ -112,7 +118,7 @@ URL проверяется по точному hostname, HTTPS, отсутств
 - `tests/sql/077-reported-image-evidence-retention.sql` — сохранение снимков жалоб до решения взрослого оператора.
 - `tests/sql/078-my-orphaned-match-media.sql` — собственная очередь восстановления незакреплённых загрузок.
 
-Все SQL preflight-скрипты должны исполняться только в изолированной staging-базе после применения миграций в установленном порядке. Они используют транзакции с `ROLLBACK`, но сам запуск всё равно требует корректной тестовой базы.
+Все SQL preflight-скрипты исполняются на чистой одноразовой локальной Supabase-БД в CI или на отдельно выделенной disposable staging-базе после применения миграций в установленном порядке. Не запускай их на подключённой рабочей БД или Production без отдельного согласованного плана. Скрипты используют транзакции с `ROLLBACK`, но сам запуск всё равно требует корректной тестовой базы.
 
 ## Прочие обязательные проверки до запуска
 
@@ -124,3 +130,7 @@ URL проверяется по точному hostname, HTTPS, отсутств
 - Назначить совершеннолетнего оператора и подготовить модерацию, эскалацию и процесс работы с жалобами.
 
 **Не включай публичную регистрацию, публикацию матчей или комментарии до завершения внешней правовой и safeguarding-проверки.**
+
+## Hosted Auth signup gate
+
+The hosted two-account integration (`ISKRA_RUN_INTEGRATION_TESTS=true`) first reads `GET /auth/v1/settings` using the project's publishable/anon key and requires `disable_signup === true`. Local two-account CI deliberately skips this remote-only assertion because its disposable accounts are created through the local Auth Admin API. A hosted staging run therefore cannot pass while public signup is enabled. This check is evidence for the declared staging project only; verify the connected test project's Auth setting separately in its Dashboard / Auth settings endpoint.

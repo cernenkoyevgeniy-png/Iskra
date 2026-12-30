@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2, ShieldCheck, RefreshCw, History, Flag, ImagePlus, Check, XCircle } from 'lucide-react';
 import MatchMediaImage from '@/components/MatchMediaImage';
+import AccountSafetyPanel from '@/components/AccountSafetyPanel';
 import { supabase } from '@/lib/supabase';
+
+type StaffRole = 'operator' | 'appeal_reviewer' | 'none' | 'conflict';
 
 type ReportRow = {
   id: string;
@@ -124,7 +127,10 @@ const statusLabel = (value: string | null) =>
     : statuses.find((status) => status.value === value)?.label ?? value ?? '—';
 
 export default function ModerationPage() {
-  const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports' | 'match_reports' | 'message_reports'>('reports');
+  const [view, setView] = useState<'reports' | 'history' | 'match_images' | 'match_comment_reports' | 'match_reports' | 'message_reports' | 'account_safety'>('reports');
+  const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
+  const [staffRoleLoading, setStaffRoleLoading] = useState(true);
+  const [staffRoleCheckFailed, setStaffRoleCheckFailed] = useState(false);
   const [reports, setReports] = useState<ReportRow[]>([]);
   const [history, setHistory] = useState<ModerationLogRow[]>([]);
   const [matchImages, setMatchImages] = useState<MatchImageReviewRow[]>([]);
@@ -159,6 +165,58 @@ export default function ModerationPage() {
   const historyRequestId = useRef(0);
   filterRef.current = filter;
 
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+    const refreshStaffRole = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      try {
+        const { data, error: roleError } = await supabase.rpc('get_my_safety_role');
+        if (roleError) throw roleError;
+        if (!active) return;
+        const role = data as StaffRole;
+        setStaffRole(role === 'operator' || role === 'appeal_reviewer' || role === 'conflict' ? role : 'none');
+        setStaffRoleCheckFailed(false);
+      } catch {
+        if (active) {
+          setStaffRoleCheckFailed(true);
+          setStaffRole('none');
+        }
+      } finally {
+        inFlight = false;
+        if (active) setStaffRoleLoading(false);
+      }
+    };
+
+    void refreshStaffRole();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refreshStaffRole();
+    }, 15000);
+    window.addEventListener('focus', refreshStaffRole);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshStaffRole);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (staffRole === 'appeal_reviewer') setView('account_safety');
+    else if (staffRole === 'operator' && view === 'account_safety') setView('reports');
+  }, [staffRole, view]);
+
+  useEffect(() => {
+    if (staffRole === 'operator') return;
+    setReports([]);
+    setHistory([]);
+    setMatchImages([]);
+    setRejectedImageCleanup([]);
+    setMatchCommentReports([]);
+    setMatchReports([]);
+    setMessageReports([]);
+  }, [staffRole]);
+
   const load = useCallback(async () => {
     const requestId = ++reportsRequestId.current;
     const selectedFilter = filterRef.current;
@@ -170,14 +228,14 @@ export default function ModerationPage() {
       });
       if (requestId !== reportsRequestId.current) return;
       if (rpcError) {
-        setError(rpcError.message);
+        setError('Не удалось выполнить действие модерации.');
         setReports([]);
       } else {
         setReports((data ?? []) as ReportRow[]);
       }
-    } catch (cause) {
+    } catch {
       if (requestId === reportsRequestId.current) {
-        setError(cause instanceof Error ? cause.message : 'Не удалось загрузить жалобы.');
+        setError('Не удалось загрузить жалобы.');
         setReports([]);
       }
     } finally {
@@ -192,8 +250,8 @@ export default function ModerationPage() {
       const { data, error: rpcError } = await supabase.rpc('list_pending_match_comment_images');
       if (rpcError) throw rpcError;
       setMatchImages((data ?? []) as MatchImageReviewRow[]);
-    } catch (cause) {
-      setMatchImagesError(cause instanceof Error ? cause.message : 'Не удалось загрузить фото на проверку.');
+    } catch {
+      setMatchImagesError('Не удалось загрузить фото на проверку.');
       setMatchImages([]);
     } finally {
       setMatchImagesLoading(false);
@@ -207,8 +265,8 @@ export default function ModerationPage() {
       const { data, error: rpcError } = await supabase.rpc('list_rejected_match_image_cleanup');
       if (rpcError) throw rpcError;
       setRejectedImageCleanup((data ?? []) as MatchImageCleanupRow[]);
-    } catch (cause) {
-      setRejectedImageCleanupError(cause instanceof Error ? cause.message : 'Не удалось загрузить очередь очистки фото.');
+    } catch {
+      setRejectedImageCleanupError('Не удалось загрузить очередь очистки фото.');
       setRejectedImageCleanup([]);
     } finally {
       setRejectedImageCleanupLoading(false);
@@ -222,8 +280,8 @@ export default function ModerationPage() {
       const { data, error: rpcError } = await supabase.rpc('list_match_comment_reports', { p_status: null });
       if (rpcError) throw rpcError;
       setMatchCommentReports((data ?? []) as MatchCommentReportRow[]);
-    } catch (cause) {
-      setMatchCommentReportsError(cause instanceof Error ? cause.message : 'Не удалось загрузить жалобы на комментарии.');
+    } catch {
+      setMatchCommentReportsError('Не удалось загрузить жалобы на комментарии.');
       setMatchCommentReports([]);
     } finally {
       setMatchCommentReportsLoading(false);
@@ -237,8 +295,8 @@ export default function ModerationPage() {
       const { data, error: rpcError } = await supabase.rpc('list_match_reports', { p_status: null });
       if (rpcError) throw rpcError;
       setMatchReports((data ?? []) as MatchReportRow[]);
-    } catch (cause) {
-      setMatchReportsError(cause instanceof Error ? cause.message : 'Не удалось загрузить жалобы на матчи.');
+    } catch {
+      setMatchReportsError('Не удалось загрузить жалобы на матчи.');
       setMatchReports([]);
     } finally {
       setMatchReportsLoading(false);
@@ -252,10 +310,8 @@ export default function ModerationPage() {
       const { data, error: rpcError } = await supabase.rpc('list_message_reports', { p_status: null });
       if (rpcError) throw rpcError;
       setMessageReports((data ?? []) as MessageReportRow[]);
-    } catch (cause) {
-      setMessageReportsError(cause instanceof Error
-        ? cause.message
-        : 'Очередь сообщений доступна только назначенному взрослому оператору.');
+    } catch {
+      setMessageReportsError('Очередь сообщений доступна только назначенному взрослому оператору.');
       setMessageReports([]);
     } finally {
       setMessageReportsLoading(false);
@@ -305,9 +361,9 @@ export default function ModerationPage() {
       setHistory([...userLogs, ...commentLogs, ...matchLogs].sort((a, b) =>
         b.created_at.localeCompare(a.created_at)
       ).slice(0, 100));
-    } catch (cause) {
+    } catch {
       if (requestId === historyRequestId.current) {
-        setHistoryError(cause instanceof Error ? cause.message : 'Не удалось загрузить историю модерации.');
+        setHistoryError('Не удалось загрузить историю модерации.');
         setHistory([]);
       }
     } finally {
@@ -316,13 +372,18 @@ export default function ModerationPage() {
   }, []);
 
   useEffect(() => {
+    if (staffRole !== 'operator') return;
     void load();
     return () => {
       reportsRequestId.current += 1;
       historyRequestId.current += 1;
     };
-  }, [filter, load]);
+  }, [filter, load, staffRole]);
   useEffect(() => {
+    if (staffRole !== 'operator') {
+      historyRequestId.current += 1;
+      return;
+    }
     if (view === 'history') void loadHistory();
     else historyRequestId.current += 1;
     if (view === 'match_images') {
@@ -332,9 +393,10 @@ export default function ModerationPage() {
     if (view === 'match_comment_reports') void loadMatchCommentReports();
     if (view === 'match_reports') void loadMatchReports();
     if (view === 'message_reports') void loadMessageReports();
-  }, [view, loadHistory, loadMatchImages, loadRejectedImageCleanup, loadMatchCommentReports, loadMatchReports, loadMessageReports]);
+  }, [view, loadHistory, loadMatchImages, loadRejectedImageCleanup, loadMatchCommentReports, loadMatchReports, loadMessageReports, staffRole]);
 
   const refreshCurrentView = () => {
+    if (staffRole !== 'operator') return;
     if (view === 'history') void loadHistory();
     else if (view === 'match_images') {
       void loadMatchImages();
@@ -347,7 +409,7 @@ export default function ModerationPage() {
   };
 
   const removeRejectedImageAndConfirm = async (path: string) => {
-    const { error: storageError } = await supabase.storage.from('match-media').remove([path]);
+    await supabase.storage.from('match-media').remove([path]);
     // The confirmation RPC checks storage.objects itself. This also handles an
     // ambiguous network failure where Storage deleted the object but the response
     // was lost: it can mark the item only when the object is truly absent.
@@ -355,8 +417,7 @@ export default function ModerationPage() {
       p_image_path: path,
     });
     if (markError) {
-      const storageMessage = storageError ? storageError.message + '. ' : '';
-      throw new Error(storageMessage + markError.message);
+      throw new Error('Не удалось обновить очередь фото после удаления из хранилища.');
     }
   };
 
@@ -367,9 +428,9 @@ export default function ModerationPage() {
     try {
       await removeRejectedImageAndConfirm(row.image_path);
       await loadRejectedImageCleanup();
-    } catch (cause) {
+    } catch {
       await loadRejectedImageCleanup();
-      setRejectedImageCleanupError(cause instanceof Error ? cause.message : 'Не удалось очистить отклонённое фото.');
+      setRejectedImageCleanupError('Не удалось очистить отклонённое фото.');
     } finally {
       setSaving(null);
     }
@@ -389,16 +450,15 @@ export default function ModerationPage() {
         let cleanupFailure: string | null = null;
         try {
           await removeRejectedImageAndConfirm(row.image_path);
-        } catch (cause) {
-          cleanupFailure = 'Фото отклонено; файл добавлен в очередь повторной очистки. ' +
-            (cause instanceof Error ? cause.message : '');
+        } catch {
+          cleanupFailure = 'Фото отклонено; файл добавлен в очередь повторной очистки. Проверь очередь очистки позднее.';
         }
         await loadRejectedImageCleanup();
         if (cleanupFailure) setRejectedImageCleanupError(cleanupFailure);
       }
       await loadMatchImages();
-    } catch (cause) {
-      setMatchImagesError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по фото.');
+    } catch {
+      setMatchImagesError('Не удалось сохранить решение по фото.');
     } finally {
       setSaving(null);
     }
@@ -417,7 +477,7 @@ export default function ModerationPage() {
       if (rpcError) throw rpcError;
 
       if (removeComment && report.comment_image_path) {
-        const { error: storageError } = await supabase.storage
+        await supabase.storage
           .from('match-media')
           .remove([report.comment_image_path]);
         const { error: markError } = await supabase.rpc('mark_match_comment_report_image_cleaned', {
@@ -425,15 +485,14 @@ export default function ModerationPage() {
         });
         if (markError) {
           await loadMatchCommentReports();
-          const storageMessage = storageError ? storageError.message + '. ' : '';
-          throw new Error(storageMessage + 'Фото осталось в очереди очистки: ' + markError.message);
+          throw new Error('Не удалось очистить фото; файл оставлен в очереди повторной очистки.');
         }
       }
 
       await loadMatchCommentReports();
       if (view === 'history') await loadHistory();
-    } catch (cause) {
-      setMatchCommentReportsError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по жалобе.');
+    } catch {
+      setMatchCommentReportsError('Не удалось сохранить решение по жалобе.');
     } finally {
       setSaving(null);
     }
@@ -444,7 +503,7 @@ export default function ModerationPage() {
     setSaving(report.report_id);
     setMatchCommentReportsError(null);
     try {
-      const { error: storageError } = await supabase.storage
+      await supabase.storage
         .from('match-media')
         .remove([report.comment_image_path]);
 
@@ -452,12 +511,11 @@ export default function ModerationPage() {
         p_report_id: report.report_id,
       });
       if (markError) {
-        const storageMessage = storageError ? storageError.message + '. ' : '';
-        throw new Error(storageMessage + markError.message);
+        throw new Error('Не удалось очистить фото из хранилища.');
       }
       await loadMatchCommentReports();
-    } catch (cause) {
-      setMatchCommentReportsError(cause instanceof Error ? cause.message : 'Не удалось очистить фото из хранилища.');
+    } catch {
+      setMatchCommentReportsError('Не удалось очистить фото из хранилища.');
     } finally {
       setSaving(null);
     }
@@ -480,8 +538,8 @@ export default function ModerationPage() {
       });
       if (rpcError) throw rpcError;
       await loadMessageReports();
-    } catch (cause) {
-      setMessageReportsError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по жалобе.');
+    } catch {
+      setMessageReportsError('Не удалось сохранить решение по жалобе.');
     } finally {
       setSaving(null);
     }
@@ -505,8 +563,8 @@ export default function ModerationPage() {
       if (rpcError) throw rpcError;
       await loadMatchReports();
       if (view === 'history') await loadHistory();
-    } catch (cause) {
-      setMatchReportsError(cause instanceof Error ? cause.message : 'Не удалось сохранить решение по жалобе на матч.');
+    } catch {
+      setMatchReportsError('Не удалось сохранить решение по жалобе на матч.');
     } finally {
       setSaving(null);
     }
@@ -522,18 +580,41 @@ export default function ModerationPage() {
         p_note: notes[report.id]?.trim() || null,
       });
       if (rpcError) {
-        setError(rpcError.message);
+        setError('Не удалось выполнить действие модерации.');
       } else {
         await load();
         // Keep the audit panel fresh when a decision is made from the reports view.
         if (view === 'history') await loadHistory();
       }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось обновить статус жалобы.');
+    } catch {
+      setError('Не удалось обновить статус жалобы.');
     } finally {
       setSaving(null);
     }
   };
+
+  if (staffRoleLoading) {
+    return (
+      <section className="iskra-page mx-auto max-w-5xl px-5 py-8 sm:px-6">
+        <p className="text-sm text-white/60">Проверяем полномочия сотрудника безопасности…</p>
+      </section>
+    );
+  }
+
+  if (staffRole !== 'operator' && staffRole !== 'appeal_reviewer') {
+    return (
+      <section className="iskra-page mx-auto max-w-5xl px-5 py-8 sm:px-6">
+        <h1 className="font-display text-2xl font-extrabold">Доступ к модерации закрыт</h1>
+        <p role={staffRoleCheckFailed ? 'alert' : 'status'} className="mt-2 text-sm text-white/50">
+          {staffRole === 'conflict'
+            ? 'У аккаунта обнаружены несовместимые роли. Владелец базы должен исправить назначения.'
+            : staffRoleCheckFailed
+              ? 'Не удалось подтвердить полномочия на сервере. Доступ остаётся закрытым; проверка автоматически повторится при возвращении на вкладку и через 15 секунд.'
+              : 'Для аккаунта не найдено действующее назначение взрослого сотрудника безопасности.'}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="iskra-page mx-auto max-w-5xl px-5 py-8 sm:px-6">
@@ -543,18 +624,27 @@ export default function ModerationPage() {
             <ShieldCheck className="h-6 w-6 text-spark-300" />
             <h1 className="font-display text-2xl font-extrabold tracking-tight">Модерация</h1>
           </div>
-          <p className="mt-1 text-sm text-white/50">Очередь жалоб и журнал решений модераторов.</p>
+          <p className="mt-1 text-sm text-white/50">
+            {staffRole === 'operator'
+              ? 'Оператор безопасности: жалобы, события, сообщения и проверки.'
+              : 'Независимый рецензент: доступ только к отдельной очереди апелляций.'}
+          </p>
         </div>
-        <button
-          onClick={refreshCurrentView}
-          disabled={view === 'reports' ? loading : view === 'history' ? historyLoading : view === 'match_comment_reports' ? matchCommentReportsLoading : view === 'match_reports' ? matchReportsLoading : matchImagesLoading}
-          className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 disabled:opacity-50"
-        >
-          <RefreshCw className="h-4 w-4" /> Обновить
-        </button>
+        {view !== 'account_safety' && (
+          <button
+            onClick={refreshCurrentView}
+            disabled={view === 'reports' ? loading : view === 'history' ? historyLoading : view === 'match_comment_reports' ? matchCommentReportsLoading : view === 'match_reports' ? matchReportsLoading : matchImagesLoading}
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 disabled:opacity-50"
+          >
+            <RefreshCw className="h-4 w-4" /> Обновить
+          </button>
+        )}
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Раздел модерации">
+        {staffRole === 'operator' && (
+          <>
+
         <button
           type="button"
           role="tab"
@@ -608,6 +698,17 @@ export default function ModerationPage() {
           className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'message_reports' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
         >
           <Flag className="h-4 w-4" /> Жалобы на сообщения
+        </button>
+          </>
+        )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'account_safety'}
+          onClick={() => setView('account_safety')}
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${view === 'account_safety' ? 'border-spark-400 bg-spark-500/20 text-white' : 'border-white/10 text-white/60'}`}
+        >
+          <ShieldCheck className="h-4 w-4" /> Безопасность аккаунтов
         </button>
       </div>
 
@@ -878,6 +979,7 @@ export default function ModerationPage() {
           )}
         </div>
       )}
+      {view === 'account_safety' && <AccountSafetyPanel />}
     </section>
   );
 }

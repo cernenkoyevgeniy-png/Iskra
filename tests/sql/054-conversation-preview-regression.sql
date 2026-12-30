@@ -5,6 +5,8 @@ DO $test$
 DECLARE
   v_sender uuid := gen_random_uuid();
   v_recipient uuid := gen_random_uuid();
+  v_sender_session uuid := gen_random_uuid();
+  v_recipient_session uuid := gen_random_uuid();
   v_nickname_a text := 'preview_a_' || substr(gen_random_uuid()::text, 1, 8);
   v_nickname_b text := 'preview_b_' || substr(gen_random_uuid()::text, 1, 8);
   v_older_id uuid;
@@ -42,6 +44,11 @@ BEGIN
     now(), now()
   );
 
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES
+    (v_sender_session, v_sender, now(), now()),
+    (v_recipient_session, v_recipient, now(), now());
+
   IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = v_sender)
      OR NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = v_recipient) THEN
     RAISE EXCEPTION 'Test auth users did not create their profiles';
@@ -49,6 +56,11 @@ BEGIN
 
   PERFORM set_config('request.jwt.claim.sub', v_sender::text, true);
   PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', v_sender, 'role', 'authenticated', 'session_id', v_sender_session)::text,
+    true
+  );
 
   INSERT INTO public.direct_messages(sender_id, recipient_id, body, created_at)
   VALUES (v_sender, v_recipient, 'temporary unread DM', now() - interval '1 minute')
@@ -63,6 +75,11 @@ BEGIN
   WHERE id = v_deleted_id;
 
   PERFORM set_config('request.jwt.claim.sub', v_recipient::text, true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', v_recipient, 'role', 'authenticated', 'session_id', v_recipient_session)::text,
+    true
+  );
 
   SELECT * INTO v_conversation
   FROM public.list_conversations() c
@@ -80,6 +97,11 @@ BEGIN
 
   -- The sender must see the same deleted-message placeholder in the other direction.
   PERFORM set_config('request.jwt.claim.sub', v_sender::text, true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', v_sender, 'role', 'authenticated', 'session_id', v_sender_session)::text,
+    true
+  );
   SELECT * INTO v_conversation
   FROM public.list_conversations() c
   WHERE c.other_user_id = v_recipient;

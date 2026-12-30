@@ -9,6 +9,8 @@ DO $create_test_users$
 DECLARE
   v_user_a uuid := gen_random_uuid();
   v_user_b uuid := gen_random_uuid();
+  v_session_a uuid := gen_random_uuid();
+  v_session_b uuid := gen_random_uuid();
   v_nick_a text := 'audit_' || substr(gen_random_uuid()::text, 1, 8);
   v_nick_b text := 'audit_' || substr(gen_random_uuid()::text, 1, 8);
 BEGIN
@@ -42,8 +44,29 @@ BEGIN
     now(), now()
   );
 
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+  VALUES
+    (v_session_a, v_user_a, now(), now()),
+    (v_session_b, v_user_b, now(), now());
+
+  -- In this rollback-only fixture, A is the specifically appointed adult
+  -- operator; B remains an ordinary moderator for negative authorization tests.
+  UPDATE private.event_safety_config
+  SET operator_user_id = v_user_a, operator_verified = true
+  WHERE singleton = true;
+
+  INSERT INTO private.safety_staff_assignments (
+    staff_role, user_id, verification_note, appointed_by_db_role
+  ) VALUES (
+    'operator', v_user_a,
+    'SQL fixture: verified adult operator for report moderation.',
+    'postgres'
+  );
+
   PERFORM set_config('iskra.audit.user_a', v_user_a::text, true);
   PERFORM set_config('iskra.audit.user_b', v_user_b::text, true);
+  PERFORM set_config('iskra.audit.session_a', v_session_a::text, true);
+  PERFORM set_config('iskra.audit.session_b', v_session_b::text, true);
 END
 $create_test_users$;
 
@@ -53,6 +76,8 @@ DO $audit$
 DECLARE
   v_user_a uuid := current_setting('iskra.audit.user_a')::uuid;
   v_user_b uuid := current_setting('iskra.audit.user_b')::uuid;
+  v_session_a uuid := current_setting('iskra.audit.session_a')::uuid;
+  v_session_b uuid := current_setting('iskra.audit.session_b')::uuid;
   v_claims jsonb;
   v_public_group_id uuid;
   v_private_group_id uuid;
@@ -69,6 +94,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   UPDATE public.profiles
@@ -115,6 +144,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   UPDATE public.profiles
@@ -142,6 +175,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   SELECT g.id INTO v_private_group_id
@@ -158,6 +195,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   SELECT count(*) INTO v_count
@@ -181,6 +222,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   INSERT INTO public.direct_messages(sender_id, recipient_id, body)
@@ -192,6 +237,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   SELECT count(*) INTO v_count
@@ -221,6 +270,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   PERFORM public.record_swipe(v_user_b, 'like');
@@ -258,12 +311,44 @@ BEGIN
     RAISE EXCEPTION 'TEST_FAIL: non-moderator changed report status';
   END IF;
 
-  -- Simulate a trusted moderator JWT; status update must be written to audit log.
+  -- A moderator without the adult-operator appointment cannot read or decide reports.
+  v_claims := jsonb_build_object(
+    'sub', v_user_b, 'role', 'authenticated',
+    'app_metadata', jsonb_build_object('role', 'moderator'),
+    'user_metadata', '{}'::jsonb
+  );
+  v_claims := v_claims || jsonb_build_object('session_id', v_session_b);
+  PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  PERFORM set_config('request.jwt.claims', v_claims::text, true);
+
+  v_rejected := false;
+  BEGIN
+    PERFORM * FROM public.list_reports('new');
+  EXCEPTION WHEN raise_exception THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAIL: unverified moderator read the report queue';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    PERFORM public.update_report_status(v_report_id, 'reviewing', 'unauthorized adult check');
+  EXCEPTION WHEN raise_exception THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'TEST_FAIL: unverified moderator changed report status';
+  END IF;
+
+  -- A specifically appointed and verified operator can read and decide; action is audited.
   v_claims := jsonb_build_object(
     'sub', v_user_a, 'role', 'authenticated',
     'app_metadata', jsonb_build_object('role', 'moderator'),
     'user_metadata', '{}'::jsonb
   );
+  v_claims := v_claims || jsonb_build_object('session_id', v_session_a);
+  PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
   PERFORM public.update_report_status(v_report_id, 'reviewing', 'audit checked');
 
@@ -272,7 +357,7 @@ BEGIN
   WHERE report_id = v_report_id
     AND new_status = 'reviewing';
   IF v_count <> 1 THEN
-    RAISE EXCEPTION 'TEST_FAIL: moderator decision was not audited';
+    RAISE EXCEPTION 'TEST_FAIL: verified adult operator decision was not audited';
   END IF;
 
   -- Blocking must hide previous DMs from both participants and deny new DMs.
@@ -281,6 +366,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   INSERT INTO public.blocks(blocker_id, blocked_id)
@@ -298,6 +387,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   SELECT count(*) INTO v_count
@@ -324,6 +417,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   -- A creator cannot bypass ownership transfer with a direct membership DELETE.
@@ -343,6 +440,10 @@ BEGIN
     'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb
   );
   PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_claims := v_claims || jsonb_build_object(
+    'session_id',
+    CASE WHEN (v_claims ->> 'sub')::uuid = v_user_a THEN v_session_a ELSE v_session_b END
+  );
   PERFORM set_config('request.jwt.claims', v_claims::text, true);
 
   IF NOT private.is_group_admin(v_public_group_id)
