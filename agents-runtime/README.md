@@ -24,7 +24,7 @@ A local, read-only multi-agent review prototype using the official OpenAI Agents
 - An OpenAI API key with API billing configured by the account owner.
 - A locally generated runtime bearer token.
 
-The SDK package is open source, but model/API calls are billed separately. Do not create an API key or enable billing solely for this prototype without the project owner's explicit decision. Never paste API keys or runtime tokens into chat, GitHub, or source files.
+The SDK package is open source, but model/API calls are billed separately. One review currently makes five model calls: four specialist analyses in parallel plus one Coordinator synthesis. The total cost depends on the selected model and input/output length. Do not create an API key or enable billing solely for this prototype without the project owner's explicit decision. Never paste API keys or runtime tokens into chat, GitHub, or source files.
 
 ## Local setup
 
@@ -74,6 +74,10 @@ curl -X POST http://127.0.0.1:8787/api/review \
 - Before adding GitHub tools, scope them to a dedicated branch and read-only access first.
 - Production Supabase access, migrations, deployment, merges, and destructive actions remain outside this runtime and require explicit approval.
 
+## Verification
+
+GitHub Actions typecheck and production TypeScript build passed for this runtime on the `iskra/agents-setup` branch. This verifies compilation only; it does not prove a live model call, authentication behavior under load, or ChatGPT connectivity.
+
 ## Next milestone
 
-Add automated tests and a reviewed MCP server transport for ChatGPT connectivity. That integration must be tested with a real invocation before claiming that agents are callable from the ChatGPT conversation.
+Add automated runtime tests and a reviewed MCP server transport for ChatGPT connectivity. A remote MCP endpoint also needs secure hosting and an authentication flow supported by the ChatGPT connector. That integration must be tested with a real invocation before claiming that agents are callable from the ChatGPT conversation.
