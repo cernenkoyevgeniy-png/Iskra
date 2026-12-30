@@ -1,4 +1,3 @@
-import { Agent, run } from "@openai/agents";
 import { loadInstructions } from "./instructions.js";
 
 export interface TaskInput {
@@ -13,10 +12,9 @@ export interface SpecialistResult {
   output: string;
 }
 
-function modelOption(): { model?: string } {
-  const model = process.env.OPENAI_MODEL?.trim();
-  return model ? { model } : {};
-}
+const ollamaBaseUrl = (process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434").replace(/\/$/, "");
+const ollamaModel = process.env.OLLAMA_MODEL?.trim() || "qwen3:4b";
+const requestTimeoutMs = 180_000;
 
 function buildTaskPrompt(input: TaskInput): string {
   return [
@@ -32,28 +30,61 @@ function buildTaskPrompt(input: TaskInput): string {
   ].join("\n");
 }
 
+async function askLocalModel(instructions: string, prompt: string): Promise<string> {
+  const response = await fetch(`${ollamaBaseUrl}/api/chat`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(requestTimeoutMs),
+    body: JSON.stringify({
+      model: ollamaModel,
+      stream: false,
+      messages: [
+        { role: "system", content: instructions },
+        { role: "user", content: prompt },
+      ],
+      options: { temperature: 0.2 },
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Local model request failed (${response.status}): ${detail.slice(0, 500)}`);
+  }
+
+  const payload: unknown = await response.json();
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("message" in payload) ||
+    typeof payload.message !== "object" ||
+    payload.message === null ||
+    !("content" in payload.message) ||
+    typeof payload.message.content !== "string"
+  ) {
+    throw new Error("Local model returned an invalid chat response.");
+  }
+
+  const output = payload.message.content.trim();
+  if (!output) throw new Error("Local model returned an empty response.");
+  return output;
+}
+
 async function invokeSpecialist(
   role: SpecialistResult["role"],
   instructions: string,
   prompt: string,
 ): Promise<SpecialistResult> {
   try {
-    const agent = new Agent({
-      name: `Iskra ${role[0]!.toUpperCase()}${role.slice(1)}`,
-      instructions,
-      ...modelOption(),
-    });
-    const result = await run(agent, prompt);
     return {
       role,
       status: "completed",
-      output: String(result.finalOutput ?? "No final output returned."),
+      output: await askLocalModel(instructions, prompt),
     };
   } catch (error) {
     return {
       role,
       status: "failed",
-      output: error instanceof Error ? error.message : "Unknown agent failure.",
+      output: error instanceof Error ? error.message : "Unknown local model failure.",
     };
   }
 }
@@ -76,19 +107,6 @@ export async function runIskraReview(input: TaskInput) {
     invokeSpecialist("qa", qaInstructions, prompt),
   ]);
 
-  const coordinator = new Agent({
-    name: "Iskra Coordinator",
-    instructions: [
-      coordinatorInstructions,
-      "",
-      "You are synthesizing four specialist reports.",
-      "Do not erase disagreements or convert failed reviews into success.",
-      "Do not claim tests or external checks ran. Only report evidence explicitly supplied.",
-      "End with blockers and a list of actions requiring human approval.",
-    ].join("\n"),
-    ...modelOption(),
-  });
-
   const synthesisPrompt = [
     `Original task: ${input.task}`,
     `Repository ref: ${input.repositoryRef}`,
@@ -107,15 +125,16 @@ export async function runIskraReview(input: TaskInput) {
     "3. Security and QA blockers.",
     "4. Missing evidence and next checks.",
     "5. Actions requiring explicit owner approval.",
+    "Do not erase disagreements or convert failed reviews into success.",
+    "Do not claim tests or external checks ran. Only report evidence explicitly supplied.",
   ].join("\n");
 
   let synthesis: string;
   try {
-    const result = await run(coordinator, synthesisPrompt);
-    synthesis = String(result.finalOutput ?? "Coordinator returned no final output.");
+    synthesis = await askLocalModel(coordinatorInstructions, synthesisPrompt);
   } catch (error) {
     synthesis = "Coordinator synthesis failed. Preserve and inspect the specialist reports individually. " +
-      (error instanceof Error ? error.message : "Unknown coordinator failure.");
+      (error instanceof Error ? error.message : "Unknown local model failure.");
   }
 
   return {
@@ -124,5 +143,7 @@ export async function runIskraReview(input: TaskInput) {
     specialists,
     synthesis,
     executionMode: "read-only-analysis",
+    modelProvider: "local-ollama",
+    model: ollamaModel,
   } as const;
 }
