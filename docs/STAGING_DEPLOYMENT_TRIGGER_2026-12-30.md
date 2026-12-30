@@ -12,4 +12,4 @@ Scope:
 - Do not modify the connected shared project `exvtakhkwvfqhdsuajzk`, Production, or GitHub `main`.
 - Do not open public registration, event publishing, or offline-match publishing.
 
-The workflow must fail closed if the staging-only database password or exact Session Pooler hostname is missing or invalid. Migration history is verified by the workflow after `supabase db push`.Staging deployment requeste ddeploy-stage: apply reviewed migrations to isolated Iskra-staging
+The workflow must fail closed if the staging-only database password or exact Session Pooler hostname is missing or invalid. Migration history is verified by the workflow after `supabase db push`.Staging deployment requeste 
