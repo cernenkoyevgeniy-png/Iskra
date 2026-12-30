@@ -72,17 +72,24 @@ test('hosted staging config audit is read-only and blocks missing Auth/schema pr
 
 const migrationsJob = workflow.split('  staging-migrations:\n')[1]?.split('\n  staging-edge-functions:\n')[0] ?? '';
 
-test('staging migrations use a pinned direct database URL without broader API-token permissions or test accounts', () => {
+test('staging migrations read pooler config separately and use only a pinned direct database credential', () => {
   assert.ok(workflow.includes('deploy_staging_migrations:'));
   assert.ok(migrationsJob.includes("github.event_name == 'workflow_dispatch' && inputs.deploy_staging_migrations == true"));
   assert.ok(migrationsJob.includes("startsWith(github.event.head_commit.message, 'deploy-stage:')"));
-  assert.equal(migrationsJob.includes('secrets.SUPABASE_ACCESS_TOKEN'), false);
-  assert.ok(migrationsJob.includes('secrets.ISKRA_STAGING_DB_PASSWORD'));
-  assert.ok(migrationsJob.includes('gukdrvrqjcffgtyzaqpn'));
-  assert.ok(migrationsJob.includes('db.${ref}.supabase.co:5432/postgres'));
-  assert.ok(migrationsJob.includes("url.searchParams.set('sslmode', 'require')"));
-  assert.ok(migrationsJob.includes('supabase db push --db-url "$SUPABASE_STAGING_DB_URL" --yes'));
-  assert.ok(migrationsJob.includes('supabase migration list --db-url "$SUPABASE_STAGING_DB_URL"'));
+  const poolerDiscovery = migrationsJob.split('      - name: Verify the fixed staging target')[0] ?? '';
+  const directUrlSetup = migrationsJob.split('      - name: Verify the fixed staging target')[1]?.split('      - name: Apply the complete repository migration chain')[0] ?? '';
+  const migrationApply = migrationsJob.split('      - name: Apply the complete repository migration chain')[1] ?? '';
+  assert.ok(poolerDiscovery.includes('secrets.SUPABASE_ACCESS_TOKEN'));
+  assert.ok(poolerDiscovery.includes('/config/database/pooler'));
+  assert.ok(poolerDiscovery.includes('curl --fail-with-body'));
+  assert.ok(directUrlSetup.includes('secrets.ISKRA_STAGING_DB_PASSWORD'));
+  assert.ok(directUrlSetup.includes('gukdrvrqjcffgtyzaqpn'));
+  assert.ok(directUrlSetup.includes('db.${ref}.supabase.co:5432/postgres'));
+  assert.ok(directUrlSetup.includes("url.searchParams.set('sslmode', 'require')"));
+  assert.equal(directUrlSetup.includes('secrets.SUPABASE_ACCESS_TOKEN'), false);
+  assert.ok(migrationApply.includes('supabase db push --db-url "$SUPABASE_STAGING_DB_URL" --yes'));
+  assert.ok(migrationApply.includes('supabase migration list --db-url "$SUPABASE_STAGING_DB_URL"'));
+  assert.equal(migrationApply.includes('SUPABASE_ACCESS_TOKEN'), false);
   assert.equal(migrationsJob.includes('ISKRA_TEST_USER_A_EMAIL'), false);
   assert.equal(migrationsJob.includes('ISKRA_TEST_USER_B_EMAIL'), false);
   assert.equal(migrationsJob.includes('exvtakhkwvfqhdsuajzk'), true);
