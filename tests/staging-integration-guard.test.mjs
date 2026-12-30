@@ -72,21 +72,20 @@ test('hosted staging config audit is read-only and blocks missing Auth/schema pr
 
 const migrationsJob = workflow.split('  staging-migrations:\n')[1]?.split('\n  staging-edge-functions:\n')[0] ?? '';
 
-test('staging migrations read pooler config separately and use only a pinned direct database credential', () => {
+test('staging migrations use a pinned shared Session Pooler URL and database-only credentials', () => {
   assert.ok(workflow.includes('deploy_staging_migrations:'));
   assert.ok(migrationsJob.includes("github.event_name == 'workflow_dispatch' && inputs.deploy_staging_migrations == true"));
   assert.ok(migrationsJob.includes("startsWith(github.event.head_commit.message, 'deploy-stage:')"));
-  const poolerDiscovery = migrationsJob.split('      - name: Verify the fixed staging target')[0] ?? '';
-  const directUrlSetup = migrationsJob.split('      - name: Verify the fixed staging target')[1]?.split('      - name: Apply the complete repository migration chain')[0] ?? '';
+  const connectionSetup = migrationsJob.split('      - name: Verify the shared Session Pooler target')[1]?.split('      - name: Apply the complete repository migration chain')[0] ?? '';
   const migrationApply = migrationsJob.split('      - name: Apply the complete repository migration chain')[1] ?? '';
-  assert.ok(poolerDiscovery.includes('secrets.SUPABASE_ACCESS_TOKEN'));
-  assert.ok(poolerDiscovery.includes('/config/database/pooler'));
-  assert.ok(poolerDiscovery.includes('curl --fail-with-body'));
-  assert.ok(directUrlSetup.includes('secrets.ISKRA_STAGING_DB_PASSWORD'));
-  assert.ok(directUrlSetup.includes('gukdrvrqjcffgtyzaqpn'));
-  assert.ok(directUrlSetup.includes('db.${ref}.supabase.co:5432/postgres'));
-  assert.ok(directUrlSetup.includes("url.searchParams.set('sslmode', 'require')"));
-  assert.equal(directUrlSetup.includes('secrets.SUPABASE_ACCESS_TOKEN'), false);
+  assert.ok(connectionSetup.includes('secrets.ISKRA_STAGING_DB_PASSWORD'));
+  assert.ok(connectionSetup.includes('vars.ISKRA_STAGING_POOLER_HOST'));
+  assert.ok(connectionSetup.includes('gukdrvrqjcffgtyzaqpn'));
+  assert.ok(connectionSetup.includes('postgres.${ref}'));
+  assert.ok(connectionSetup.includes('pooler\\.supabase\\.com'));
+  assert.ok(connectionSetup.includes('address.family === 4'));
+  assert.ok(connectionSetup.includes("url.searchParams.set('sslmode', 'require')"));
+  assert.equal(connectionSetup.includes('SUPABASE_ACCESS_TOKEN'), false);
   assert.ok(migrationApply.includes('supabase db push --db-url "$SUPABASE_STAGING_DB_URL" --yes'));
   assert.ok(migrationApply.includes('supabase migration list --db-url "$SUPABASE_STAGING_DB_URL"'));
   assert.equal(migrationApply.includes('SUPABASE_ACCESS_TOKEN'), false);
