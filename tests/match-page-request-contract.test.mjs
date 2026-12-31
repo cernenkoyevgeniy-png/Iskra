@@ -34,3 +34,11 @@ test('sports partner cards use only the explicit city-scoped server RPC', () => 
   assert.match(matchService, /supabase\.rpc\('get_match_cards', \{\s*limit_count: limit,\s*city_filter: city\s*\}\)/);
   assert.doesNotMatch(matchService, /supabase\.rpc\('get_match_cards', \{\s*limit_count: limit\s*\}\)/);
 });
+
+
+const profileService = await readFile(new URL('../src/lib/profiles.ts', import.meta.url), 'utf8');
+
+test('people recommendations use only the explicit city-scoped server RPC', () => {
+  assert.match(profileService, /supabase\.rpc\('list_recommended', \{\s*limit_count: limit,\s*city_filter: city\s*\}\)/);
+  assert.doesNotMatch(profileService, /supabase\.rpc\('list_recommended', \{\s*limit_count: limit\s*\}\)/);
+});
