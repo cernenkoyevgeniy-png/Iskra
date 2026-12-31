@@ -248,33 +248,57 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
-      - name: Require deploy credentials and verify the fixed staging target
+      # Use the project-specific PostgreSQL credential so migration deployment
+      # does not require the separate project_admin_read permission for supabase link.
+      - name: Dry-run, apply and verify migrations on Iskra-staging
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.ISKRA_STAGING_DB_PASSWORD }}
+          ISKRA_STAGING_DB_PASSWORD: ${{ secrets.ISKRA_STAGING_DB_PASSWORD }}
           ISKRA_STAGING_SUPABASE_PROJECT_REF: gukdrvrqjcffgtyzaqpn
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$SUPABASE_ACCESS_TOKEN" || -z "$SUPABASE_DB_PASSWORD" ]]; then
-            echo "Missing SUPABASE_ACCESS_TOKEN or ISKRA_STAGING_DB_PASSWORD."
+          if [[ -z "${ISKRA_STAGING_DB_PASSWORD:-}" ]]; then
+            echo "Missing ISKRA_STAGING_DB_PASSWORD."
             exit 1
           fi
           if [[ "$ISKRA_STAGING_SUPABASE_PROJECT_REF" != "gukdrvrqjcffgtyzaqpn" || "$ISKRA_STAGING_SUPABASE_PROJECT_REF" == "exvtakhkwvfqhdsuajzk" ]]; then
             echo "Refusing to deploy: target is not the fixed Iskra-staging project."
             exit 1
           fi
-      - name: Apply the complete repository migration chain to Iskra-staging
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.ISKRA_STAGING_DB_PASSWORD }}
-          ISKRA_STAGING_SUPABASE_PROJECT_REF: gukdrvrqjcffgtyzaqpn
-        shell: bash
-        run: |
-          set -euo pipefail
-          supabase link --project-ref "$ISKRA_STAGING_SUPABASE_PROJECT_REF"
-          supabase db push --linked --yes
-          supabase migration list --linked
+
+          DATABASE_URL="$(node --input-type=module <<'NODE'
+          const projectRef = process.env.ISKRA_STAGING_SUPABASE_PROJECT_REF;
+          const password = process.env.ISKRA_STAGING_DB_PASSWORD;
+          if (projectRef !== 'gukdrvrqjcffgtyzaqpn' || !password) {
+            throw new Error('Invalid fixed staging target or missing database password.');
+          }
+          const url = new URL(
+            `postgresql://postgres.${projectRef}@aws-1-eu-west-1.pooler.supabase.com:5432/postgres`,
+          );
+          url.password = password;
+          process.stdout.write(url.toString());
+          NODE
+          )"
+          export DATABASE_URL
+          echo "::add-mask::$DATABASE_URL"
+
+          node --input-type=module <<'NODE'
+          const url = new URL(process.env.DATABASE_URL ?? '');
+          if (
+            url.protocol !== 'postgresql:' ||
+            url.hostname !== 'aws-1-eu-west-1.pooler.supabase.com' ||
+            url.username !== 'postgres.gukdrvrqjcffgtyzaqpn' ||
+            url.pathname !== '/postgres' ||
+            !url.password
+          ) {
+            throw new Error('Database URL did not resolve to the pinned Iskra-staging pooler.');
+          }
+          console.log('PASS: database target is the pinned Iskra-staging pooler.');
+          NODE
+
+          supabase db push --db-url "$DATABASE_URL" --dry-run
+          supabase db push --db-url "$DATABASE_URL" --yes
+          supabase migration list --db-url "$DATABASE_URL"
 
   # Edge Functions remain a separate opt-in because deployment is not useful
   # until the owner configures exact allowed origins and a real alert receiver.
