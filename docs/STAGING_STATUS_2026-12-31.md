@@ -171,13 +171,33 @@ The no-policy tables are intentionally deny-by-default for several private or un
 **Release decision: NO-GO.** Keep public signup and match/event publishing disabled. Local CI and this staging hotfix do not establish production readiness.
 
 
-## Controlled migration deployment
+## Controlled migration deployment — blocked by project permission
 
-After successful CI #1242, the release-candidate branch is requesting the
-pinned, migration-only deployment gate for the fixed Iskra-staging project
-ref `gukdrvrqjcffgtyzaqpn`. The push gate checks the required staging access
-token and database password, links only that fixed ref, runs
-`supabase db push --linked --yes`, and prints the migration history.
+After successful local CI #1242, the pinned migration-only gate was run as
+GitHub Actions #1244 against the fixed Iskra-staging project
+ref `gukdrvrqjcffgtyzaqpn`.
 
-This gate does not deploy Edge Functions or run hosted two-account tests.
-Production and the shared project remain outside the target allow-list.
+- `verify`: SUCCESS.
+- `local-database`: SUCCESS; the complete repository migration chain applied
+  to a clean local database and all SQL regressions passed.
+- `staging-config-audit`: SUCCESS.
+- `staging-migrations`: FAILED before `supabase db push` could start.
+- Exact blocker: the Supabase access token used by GitHub Actions is missing
+  `project_admin_read` for the target project. The credential-presence and
+  fixed-target checks passed, but `supabase link` could not retrieve remote
+  project status.
+- The hosted migration history therefore remains at 119 applied versions
+  through `20261228000800_repair_group_invitation_lifecycle`. The four new
+  repository migrations above are **not yet recorded** in hosted migration
+  history.
+
+The four restrictive staging hotfixes documented above remain active in the
+isolated staging database. They have not been mistaken for versioned CLI
+migrations. A project owner/administrator must grant the GitHub Actions
+Supabase token the required read/admin permission for this staging project;
+do not paste access tokens or database passwords into chat.
+
+This migration-only gate does not deploy Edge Functions or run hosted
+two-account tests. Production and the shared application project remain
+outside the target allow-list. No production or shared-project changes were
+made.
