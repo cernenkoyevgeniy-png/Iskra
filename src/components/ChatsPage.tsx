@@ -156,6 +156,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
   if (activeUser && activeId) {
     return (
       <ConversationView
+        key={activeUser.id}
         other={activeUser}
         onBack={() => { setActiveUser(null); setActiveId(null); loadConversations(); }}
       />
