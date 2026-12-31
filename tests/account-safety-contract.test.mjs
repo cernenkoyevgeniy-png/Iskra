@@ -152,6 +152,6 @@ test('moderation navigation follows the live owner-controlled safety role, not a
   assert.match(gate, /safetyRoleToken === currentAccessToken/);
   assert.match(gate, /safetyRole === 'operator' \|\| safetyRole === 'appeal_reviewer'/);
   assert.match(gate, /window\.setInterval[\s\S]*?15000/);
-  assert.match(gate, /if \(!isModerator && tab === 'moderation'\)/);
+  assert.match(gate, /if \(isModerator \|\| tab !== 'moderation'\) return;/);
   assert.doesNotMatch(gate, /const isModerator = user\?\.app_metadata\?\.role/);
 });
