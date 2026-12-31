@@ -215,6 +215,26 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       'The city-scoped sports partner-card RPC must honour its explicit city filter',
     );
 
+    // The legacy one-argument recommendations RPC has no city constraint.
+    const legacyCitylessRecommendations = await accountA.rpc('list_recommended', {
+      limit_count: 10,
+    });
+    assert.ok(
+      legacyCitylessRecommendations.error,
+      'The city-less recommendations RPC must be denied to authenticated clients',
+    );
+
+    const cityScopedRecommendations = await accountA.rpc('list_recommended', {
+      limit_count: 10,
+      city_filter: '__iskra_ci_no_such_city__',
+    });
+    ensureNoError(cityScopedRecommendations.error, 'Call city-scoped recommendations RPC');
+    assert.deepEqual(
+      cityScopedRecommendations.data ?? [],
+      [],
+      'The city-scoped recommendations RPC must honour its explicit city filter',
+    );
+
     const profileB = await accountB.rpc('get_profile_visible', { target_id: userB.id });
     ensureNoError(profileB.error, 'Load Account B privacy settings');
     originalDmPrivacy = profileB.data?.dm_privacy ?? 'all';
