@@ -185,38 +185,56 @@ BEGIN
 
   v_category := CASE WHEN v_event_type = 'match' THEN 'matches' ELSE 'events' END;
 
-  IF NEW.status = 'registered' THEN
-    v_notification_title := CASE
-      WHEN v_event_type = 'match' THEN 'Новая запись на матч'
-      ELSE 'Новая запись на тренировку'
-    END;
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status = 'registered' THEN
+      v_notification_title := CASE
+        WHEN v_event_type = 'match' THEN 'Новая запись на матч'
+        ELSE 'Новая запись на тренировку'
+      END;
 
-    PERFORM private.iskra_write_user_activity_notification(
-      v_created_by,
-      v_category,
-      'event_registration_created',
-      v_notification_title,
-      'Новый участник записался: «' || COALESCE(v_title, 'активность') || '»',
-      NEW.user_id,
-      'event',
-      NEW.event_id,
-      'event-registration:created:' || NEW.id::text
-    );
-  ELSIF TG_OP = 'UPDATE'
-        AND OLD.status = 'registered'
-        AND NEW.status = 'cancelled'
-        AND v_event_status <> 'cancelled' THEN
-    PERFORM private.iskra_write_user_activity_notification(
-      v_created_by,
-      v_category,
-      'event_registration_cancelled',
-      'Участник отменил запись',
-      'Запись отменена: «' || COALESCE(v_title, 'активность') || '»',
-      NEW.user_id,
-      'event',
-      NEW.event_id,
-      'event-registration:cancelled:' || NEW.id::text
-    );
+      PERFORM private.iskra_write_user_activity_notification(
+        v_created_by,
+        v_category,
+        'event_registration_created',
+        v_notification_title,
+        'Новый участник записался: «' || COALESCE(v_title, 'активность') || '»',
+        NEW.user_id,
+        'event',
+        NEW.event_id,
+        'event-registration:created:' || NEW.id::text
+      );
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.status = 'registered'
+       AND NEW.status = 'cancelled'
+       AND v_event_status <> 'cancelled' THEN
+      PERFORM private.iskra_write_user_activity_notification(
+        v_created_by,
+        v_category,
+        'event_registration_cancelled',
+        'Участник отменил запись',
+        'Запись отменена: «' || COALESCE(v_title, 'активность') || '»',
+        NEW.user_id,
+        'event',
+        NEW.event_id,
+        'event-registration:cancelled:' || NEW.id::text
+      );
+    ELSIF OLD.status = 'cancelled' AND NEW.status = 'registered' THEN
+      PERFORM private.iskra_write_user_activity_notification(
+        v_created_by,
+        v_category,
+        'event_registration_created',
+        CASE WHEN v_event_type = 'match' THEN 'Новая запись на матч' ELSE 'Новая запись на тренировку' END,
+        'Новый участник записался: «' || COALESCE(v_title, 'активность') || '»',
+        NEW.user_id,
+        'event',
+        NEW.event_id,
+        'event-registration:reactivated:' || NEW.id::text || ':' || NEW.updated_at::text
+      );
+    END IF;
   END IF;
 
   RETURN NEW;
@@ -608,7 +626,13 @@ BEGIN
     WHERE dm.recipient_id = me
       AND dm.read_at IS NULL
       AND dm.deleted_at IS NULL
-      AND md5('dm:' || dm.sender_id::text)::uuid = p_notification_id;
+      AND md5('dm:' || dm.sender_id::text)::uuid = p_notification_id
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.blocks b
+        WHERE (b.blocker_id = me AND b.blocked_id = dm.sender_id)
+           OR (b.blocker_id = dm.sender_id AND b.blocked_id = me)
+      );
   ELSIF p_kind = 'match_notification' THEN
     UPDATE public.match_notifications mn
     SET read_at = now()
@@ -670,7 +694,13 @@ BEGIN
   SET read_at = now()
   WHERE recipient_id = me
     AND read_at IS NULL
-    AND deleted_at IS NULL;
+    AND deleted_at IS NULL
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.blocks b
+      WHERE (b.blocker_id = me AND b.blocked_id = public.direct_messages.sender_id)
+         OR (b.blocker_id = public.direct_messages.sender_id AND b.blocked_id = me)
+    );
   GET DIAGNOSTICS v_changed = ROW_COUNT;
   v_total := v_total + v_changed;
 
