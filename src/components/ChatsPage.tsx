@@ -1,5 +1,5 @@
 import { safeErrorMessage } from '@/lib/safeErrorMessage';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
   fetchConversations, fetchDirectMessages, sendDirectMessage, markConversationRead,
@@ -7,9 +7,10 @@ import {
 } from '@/lib/messages';
 import { getProfile } from '@/lib/profiles';
 import type { DirectMessage, Profile } from '@/lib/types';
+import { filterConversations } from '@/lib/conversationSearch';
 import { supabase } from '@/lib/supabase';
 import {
-  Send, ArrowLeft, Loader2, AlertCircle, MessageCircle, Users, Trash2, Flag,
+  Send, ArrowLeft, Loader2, AlertCircle, MessageCircle, Users, Trash2, Flag, Search, X,
 } from 'lucide-react';
 import SparkMark from './SparkMark';
 import Avatar from './Avatar';
@@ -34,10 +35,16 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [activeUser, setActiveUser] = useState<Profile | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [initialProfileError, setInitialProfileError] = useState<string | null>(null);
   const conversationsRequestId = useRef(0);
+  const visibleConversations = useMemo(
+    () => filterConversations(conversations, searchQuery, unreadOnly),
+    [conversations, searchQuery, unreadOnly],
+  );
 
   const loadConversations = useCallback(async () => {
     const requestId = ++conversationsRequestId.current;
@@ -175,7 +182,58 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
         </button>
       </div>
 
-      <div className="mt-6 space-y-2">
+      {conversations.length > 0 && (
+        <section className="mt-5 space-y-3" aria-label="Поиск и фильтры чатов">
+          <label className="relative block">
+            <span className="sr-only">Поиск по имени собеседника или последнему сообщению</span>
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden="true" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              maxLength={80}
+              placeholder="Имя собеседника или последнее сообщение"
+              aria-label="Поиск по личным чатам"
+              className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-11 text-sm text-white placeholder-white/35 outline-none transition-colors focus:border-spark-500/60 focus:ring-2 focus:ring-spark-500/20"
+            />
+            {searchQuery.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Очистить поиск по чатам"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-white/50 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex rounded-full border border-white/10 bg-ink-900/60 p-1" role="group" aria-label="Фильтр личных чатов">
+              <button
+                type="button"
+                aria-pressed={!unreadOnly}
+                onClick={() => setUnreadOnly(false)}
+                className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${!unreadOnly ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'}`}
+              >
+                Все
+              </button>
+              <button
+                type="button"
+                aria-pressed={unreadOnly}
+                onClick={() => setUnreadOnly(true)}
+                className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${unreadOnly ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'}`}
+              >
+                Непрочитанные
+              </button>
+            </div>
+            <span className="text-xs tabular-nums text-white/40">
+              {visibleConversations.length} из {conversations.length}
+            </span>
+          </div>
+        </section>
+      )}
+
+      <div className="mt-4 space-y-2">
         {conversationsError && (
           <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
             <span>{conversationsError}</span>
@@ -196,7 +254,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
             <p className="mt-1 text-xs text-white/40">Найди спортсмена во вкладке «Найти» и напиши первым</p>
           </div>
         )}
-        {conversations.map((c) => (
+        {visibleConversations.map((c) => (
           <button
             key={c.other_user_id}
             onClick={() => {
@@ -224,6 +282,22 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
             )}
           </button>
         ))}
+        {!loading && !conversationsError && conversations.length > 0 && visibleConversations.length === 0 && (
+          <div className="rounded-3xl border border-white/10 bg-ink-900/50 px-6 py-9 text-center">
+            <Search className="mx-auto h-8 w-8 text-white/30" aria-hidden="true" />
+            <p className="mt-3 text-sm font-semibold text-white/75">
+              {unreadOnly && searchQuery.trim().length === 0 ? 'Непрочитанных диалогов нет' : 'Подходящие диалоги не найдены'}
+            </p>
+            <p className="mt-1 text-xs text-white/40">Измени запрос или сбрось фильтры.</p>
+            <button
+              type="button"
+              onClick={() => { setSearchQuery(''); setUnreadOnly(false); }}
+              className="mt-3 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-white/70 transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400"
+            >
+              Сбросить фильтры
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

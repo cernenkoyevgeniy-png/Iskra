@@ -65,8 +65,10 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
 
   useEffect(() => {
     setUnreadActivityCount(null);
+    setUnreadMessagesCount(null);
     if (!user?.id) {
       setUnreadActivityCount(0);
+      setUnreadMessagesCount(0);
       return;
     }
     let active = true;
@@ -133,39 +135,6 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
       window.clearInterval(timer);
     };
   }, [isModerator, user?.id]);
-
-  useEffect(() => {
-    if (!user?.id) {
-      setUnreadMessagesCount(0);
-      return;
-    }
-
-    let active = true;
-    let inFlight = false;
-    // null means the initial count for this signed-in account is not known yet.
-    // Never carry another account's count across a session switch.
-    setUnreadMessagesCount(null);
-    const refreshUnreadCount = async () => {
-      if (inFlight) return;
-      inFlight = true;
-      try {
-        const count = await getUnreadTotal();
-        if (active) setUnreadMessagesCount(count);
-      } catch {
-        if (active) setUnreadMessagesCount(null);
-        console.warn('Could not refresh the unread message counter');
-      } finally {
-        inFlight = false;
-      }
-    };
-
-    void refreshUnreadCount();
-    const timer = window.setInterval(() => { void refreshUnreadCount(); }, 30000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [user?.id]);
 
   const navigateTo = (nextTab: Tab) => {
     setTab(nextTab);
