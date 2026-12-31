@@ -59,12 +59,19 @@ BEGIN
       'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb)::text, true);
 
   INSERT INTO public.groups (id, name, description, created_by, is_public, city, sport_key)
-  VALUES
-    (v_group, 'Search group visible', '', v_a, true, 'Москва', 'volleyball'),
-    (v_other_group, 'Search group private', '', v_c, false, 'Москва', 'volleyball');
+  VALUES (v_group, 'Search group visible', '', v_a, true, 'Москва', 'volleyball');
 
   INSERT INTO public.group_members (group_id, user_id, is_admin)
   VALUES (v_group, v_a, true);
+
+  PERFORM set_config('request.jwt.claim.sub', v_c::text, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', v_c, 'role', 'authenticated', 'session_id', v_session_c,
+      'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb)::text, true);
+  INSERT INTO public.groups (id, name, description, created_by, is_public, city, sport_key)
+  VALUES (v_other_group, 'Search group private', '', v_c, false, 'Москва', 'volleyball');
+  INSERT INTO public.group_members (group_id, user_id, is_admin)
+  VALUES (v_other_group, v_c, true);
 
   PERFORM set_config('request.jwt.claim.sub', v_b::text, true);
   PERFORM set_config('request.jwt.claims',
@@ -109,10 +116,18 @@ BEGIN
   VALUES (v_a, v_b, 'Волейбол мой план')
   RETURNING id INTO v_dm_self;
 
+  PERFORM set_config('request.jwt.claim.sub', v_b::text, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', v_b, 'role', 'authenticated', 'session_id', v_session_b,
+      'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb)::text, true);
   INSERT INTO public.direct_messages (sender_id, recipient_id, body, deleted_at)
   VALUES (v_b, v_a, 'Волейбол удалённое сообщение', now())
   RETURNING id INTO v_dm_deleted;
 
+  PERFORM set_config('request.jwt.claim.sub', v_a::text, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', v_a, 'role', 'authenticated', 'session_id', v_session_a,
+      'app_metadata', '{}'::jsonb, 'user_metadata', '{}'::jsonb)::text, true);
   INSERT INTO public.blocks (blocker_id, blocked_id)
   VALUES (v_a, v_c);
 

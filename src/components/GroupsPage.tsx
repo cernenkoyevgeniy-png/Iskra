@@ -735,21 +735,22 @@ function GroupChatView({
   }, [group.id, markVisibleMessagesRead, user?.id]);
 
   useEffect(() => {
-    if (initialMessageId && !targetScrollAttemptedRef.current && !loading) {
-      const target = document.getElementById(`group-message-${initialMessageId}`);
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        targetScrollAttemptedRef.current = true;
-        return;
+    if (initialMessageId) {
+      if (!targetScrollAttemptedRef.current && !loading) {
+        const target = document.getElementById(`group-message-${initialMessageId}`);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          targetScrollAttemptedRef.current = true;
+        }
       }
+      suppressScrollRef.current = false;
+      return;
     }
     if (suppressScrollRef.current) {
       suppressScrollRef.current = false;
       return;
     }
-    if (!initialMessageId || targetScrollAttemptedRef.current) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading, initialMessageId]);
 
   const handleSend = async () => {
