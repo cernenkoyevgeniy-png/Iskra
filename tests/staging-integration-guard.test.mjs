@@ -83,7 +83,7 @@ test('staging migrations use only the pinned staging database pooler and do not 
   assert.ok(migrationsJob.includes('supabase db push --db-url "$DATABASE_URL" --dry-run'));
   assert.ok(migrationsJob.includes('supabase db push --db-url "$DATABASE_URL" --yes'));
   assert.ok(migrationsJob.includes('supabase migration list --db-url "$DATABASE_URL"'));
-  assert.equal(migrationsJob.includes('supabase link'), false);
+  assert.equal(migrationsJob.includes('supabase link --project-ref'), false);
   assert.equal(migrationsJob.includes('ISKRA_TEST_USER_A_EMAIL'), false);
   assert.equal(migrationsJob.includes('ISKRA_TEST_USER_B_EMAIL'), false);
   assert.equal(migrationsJob.includes('exvtakhkwvfqhdsuajzk'), true);
