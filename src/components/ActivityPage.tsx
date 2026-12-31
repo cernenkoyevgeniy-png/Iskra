@@ -92,7 +92,13 @@ export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChan
 
   useEffect(() => {
     void refresh();
-    return () => { requestIdRef.current += 1; };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refresh(true);
+    }, 30000);
+    return () => {
+      requestIdRef.current += 1;
+      window.clearInterval(timer);
+    };
   }, [refresh]);
 
   const unreadCount = items.filter((item) => item.read_at === null).length;
