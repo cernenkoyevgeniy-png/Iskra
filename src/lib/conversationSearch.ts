@@ -8,7 +8,7 @@ function normalizeSearchText(value: string): string {
   return value
     .normalize('NFKC')
     .toLocaleLowerCase('ru-RU')
-    .replaceAll('ё', 'е');
+    .replace(/ё/g, 'е');
 }
 
 export function filterConversations<T extends ConversationSearchFields>(

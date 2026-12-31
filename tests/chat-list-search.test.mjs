@@ -11,7 +11,7 @@ test('chat list search is local, bounded, and searches only returned conversatio
   assert.match(helper, /unreadOnly && conversation\.unread <= 0/);
   assert.match(helper, /normalize\('NFKC'\)/);
   assert.match(helper, /toLocaleLowerCase\('ru-RU'\)/);
-  assert.match(helper, /replaceAll\('ё', 'е'\)/);
+  assert.match(helper, /replace\(\/ё\/g, 'е'\)/);
   assert.match(helper, /terms\.every/);
   assert.doesNotMatch(helper, /supabase|fetch\(|\.from\(/i);
   assert.match(component, /maxLength=\{80\}/);
