@@ -138,7 +138,7 @@ export default function AppNav({
             <SparkMark className="h-7 w-7" />
             <span className="font-display text-lg font-extrabold tracking-tight">ISKRA <span className="text-spark-500">SPORT</span></span>
           </div>
-          <nav aria-label="Основная навигация" className="flex items-center gap-1">
+          <nav aria-label="Основная навигация" className="flex min-w-0 max-w-[calc(100vw-16rem)] items-center gap-1 overflow-x-auto">
             {items.map((item) => (
               <button
                 key={item.key}
@@ -146,7 +146,7 @@ export default function AppNav({
                 aria-current={tab === item.key ? 'page' : undefined}
                 aria-label={accessibleLabel(item.key)}
                 onClick={() => onChange(item.key)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === item.key ? 'bg-spark-500 text-white shadow-lg shadow-spark-500/20' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === item.key ? 'bg-spark-500 text-white shadow-lg shadow-spark-500/20' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}
               >
                 <item.icon className="h-4 w-4" aria-hidden="true" />
                 {item.label}
