@@ -131,7 +131,8 @@ export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChan
     }
 
     if (item.kind === 'mutual_sports_match') {
-      onNavigate('match');
+      if (item.actor_id) onOpenChat(item.actor_id);
+      else setError('Не удалось открыть диалог с участником совпадения.');
       return;
     }
 
