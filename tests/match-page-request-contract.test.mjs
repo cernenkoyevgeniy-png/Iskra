@@ -27,9 +27,10 @@ test('rapid repeated swipes are serialized and late actions are ignored after un
   assert.match(page, /actingRef\.current = false/);
 });
 
+
 const matchService = await readFile(new URL('../src/lib/match.ts', import.meta.url), 'utf8');
 
 test('sports partner cards use only the explicit city-scoped server RPC', () => {
-  assert.match(matchService, /supabase\\.rpc\\('get_match_cards', \\{\\s*limit_count: limit,\\s*city_filter: city\\s*\\}\\)/);
-  assert.doesNotMatch(matchService, /supabase\\.rpc\\('get_match_cards', \\{\\s*limit_count: limit\\s*\\}\\)/);
+  assert.match(matchService, /supabase\.rpc\('get_match_cards', \{\s*limit_count: limit,\s*city_filter: city\s*\}\)/);
+  assert.doesNotMatch(matchService, /supabase\.rpc\('get_match_cards', \{\s*limit_count: limit\s*\}\)/);
 });
