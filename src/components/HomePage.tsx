@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight,
   Handshake, MapPin, MessageCircle, Search, ShieldCheck,
-  Users, Zap,
+  RefreshCw, Users, Zap,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { LAUNCH_CITY, SPORT_CATEGORIES } from '@/lib/types';
@@ -39,11 +39,15 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
   const [recommendationsError, setRecommendationsError] = useState<string | null>(null);
   const [communities, setCommunities] = useState<(Group & { member_count: number })[]>([]);
   const [communitiesLoading, setCommunitiesLoading] = useState(true);
+  const [communitiesError, setCommunitiesError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
     setRecommendationsLoading(true);
     setCommunitiesLoading(true);
+    setRecommendationsError(null);
+    setCommunitiesError(false);
 
     void Promise.allSettled([
       listRecommended(4, city),
@@ -62,14 +66,16 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
 
       if (communitiesResult.status === 'fulfilled') {
         setCommunities(communitiesResult.value.slice(0, 3));
+        setCommunitiesError(false);
       } else {
         setCommunities([]);
+        setCommunitiesError(true);
       }
       setCommunitiesLoading(false);
     });
 
     return () => { active = false; };
-  }, [city, profile?.id]);
+  }, [city, profile?.id, reloadKey]);
 
   return (
     <div className="iskra-home mx-auto max-w-6xl px-4 pb-12 pt-5 sm:px-6 sm:pt-8">
@@ -187,7 +193,14 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
                 <p className="font-bold text-white">{recommendationsError ? 'Рекомендации пока недоступны' : 'Пока нет подходящих профилей'}</p>
                 <p className="mt-1 text-sm text-white/50">{recommendationsError || 'Добавь любимые виды спорта в профиль — так будет проще найти единомышленников.'}</p>
               </div>
-              <button type="button" onClick={() => onNavigate('profile')} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15">Настроить профиль <ChevronRight className="h-4 w-4" /></button>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                {recommendationsError && (
+                  <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-xs font-bold text-white/80 hover:bg-white/10">
+                    <RefreshCw className="h-3.5 w-3.5" /> Повторить
+                  </button>
+                )}
+                <button type="button" onClick={() => onNavigate('profile')} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15">Настроить профиль <ChevronRight className="h-4 w-4" /></button>
+              </div>
             </div>
           </div>
         )}
@@ -210,6 +223,12 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
                   <ChevronRight className="h-4 w-4 shrink-0 text-white/35" />
                 </button>
               ))}
+            </div>
+          ) : communitiesError ? (
+            <div className="rounded-2xl border border-dashed border-rose-400/20 p-5">
+              <p className="text-sm font-bold text-white">Не удалось загрузить сообщества</p>
+              <p className="mt-1 text-xs leading-5 text-white/45">Проверь подключение и повтори запрос. Список не был заменён пустым состоянием.</p>
+              <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-spark-300"><RefreshCw className="h-3.5 w-3.5" /> Повторить</button>
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-white/15 p-5">
