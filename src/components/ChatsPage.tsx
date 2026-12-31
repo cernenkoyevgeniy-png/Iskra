@@ -275,7 +275,7 @@ export default function ChatsPage({
   if (activeUser && activeId) {
     return (
       <ConversationView
-        key={`${activeUser.id}:${activeMessageId ?? 'latest'}`}
+        key={activeUser.id}
         other={activeUser}
         initialMessageId={activeMessageId}
         onBack={() => {
