@@ -634,7 +634,7 @@ function GroupChatView({
       fallbackTimer = null;
     };
     const handleVisibilityChange = () => {
-      if (!document.hidden && fallbackTimer !== null) void refreshVisibleMessages();
+      if (!document.hidden) void refreshVisibleMessages();
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     // Realtime is primary. Poll at a low rate only while the channel is unhealthy.

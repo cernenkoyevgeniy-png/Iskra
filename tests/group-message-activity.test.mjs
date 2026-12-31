@@ -26,6 +26,7 @@ test('group chat records reads through the server and excludes hidden tabs', asy
 
   assert.match(component, /markMyGroupMessagesRead\(group\.id\)/);
   assert.match(component, /document\.visibilityState === 'hidden'/);
+  assert.match(component, /if \(!document\.hidden\) void refreshVisibleMessages\(\);/);
   assert.match(component, /message_type === 'user'/);
   assert.match(migration, /private\.is_group_member\(p_group_id\)/);
   assert.match(migration, /m\.created_at >= gm\.joined_at/);
