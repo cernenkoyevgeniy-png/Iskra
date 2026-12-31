@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity, Bell, CalendarDays, CheckCheck, ChevronRight, Flag, Handshake,
   Loader2, MessageCircle, RefreshCw, ShieldCheck, Users,
@@ -68,24 +68,31 @@ export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChan
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const refresh = useCallback(async (quiet = false) => {
+    const requestId = ++requestIdRef.current;
     if (quiet) setRefreshing(true);
     else setLoading(true);
     setError(null);
     try {
       const result = await listMyActivityNotifications(filter, 60);
-      setItems(result);
+      if (requestId === requestIdRef.current) setItems(result);
     } catch (cause) {
-      setError(safeErrorMessage(cause, 'Не удалось загрузить центр активности.'));
+      if (requestId === requestIdRef.current) {
+        setError(safeErrorMessage(cause, 'Не удалось загрузить центр активности.'));
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [filter]);
 
   useEffect(() => {
     void refresh();
+    return () => { requestIdRef.current += 1; };
   }, [refresh]);
 
   const unreadCount = items.filter((item) => item.read_at === null).length;
