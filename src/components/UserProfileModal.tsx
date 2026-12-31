@@ -1,5 +1,6 @@
 import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useEffect, useState } from 'react';
+import { useDialogFocus } from '@/lib/dialogFocus';
 import { useAuth } from '@/lib/authContext';
 import { getProfileVisible, isBlocked, blockUser, unblockUser, reportUser } from '@/lib/profiles';
 import { recordSwipe } from '@/lib/match';
@@ -37,6 +38,8 @@ export default function UserProfileModal({
   const [liking, setLiking] = useState(false);
   const [likeResult, setLikeResult] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
 
   useEffect(() => {
     let alive = true;
@@ -122,8 +125,17 @@ export default function UserProfileModal({
   const createdAt = profile?.created_at ?? '';
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      role="presentation"
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="iskra-profile-dialog-title"
+        tabIndex={-1}
         className="iskra-profile-sheet flex max-h-[92dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -132,7 +144,7 @@ export default function UserProfileModal({
           <div className="flex items-center gap-3">
             <Avatar url={avatarUrl} name={nickname} size="lg" className="!h-16 !w-16 !text-2xl" />
             <div>
-              <p className="font-display text-lg font-bold">{nickname}</p>
+              <h2 id="iskra-profile-dialog-title" className="font-display text-lg font-bold">{nickname}</h2>
               <p className="mt-1 flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />{city}</p>
               {createdAt && (
                 <p className="text-xs text-white/45">В ISKRA SPORT с {new Date(createdAt).toLocaleDateString('ru-RU')}</p>
