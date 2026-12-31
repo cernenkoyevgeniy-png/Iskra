@@ -11,6 +11,10 @@ function securityHeaders(supabaseUrl) {
   return new Map(headers.map((entry) => [entry.key.toLowerCase(), entry.value]));
 }
 
+function directive(csp, name) {
+  return csp.match(new RegExp(`(?:^|;\\s*)${name}\\s+([^;]+)`))?.[1] ?? '';
+}
+
 test('Vercel response headers retain the restrictive baseline and CSP', () => {
   const values = securityHeaders(STAGING_URL);
   const csp = values.get('content-security-policy') ?? '';
@@ -26,30 +30,40 @@ test('Vercel response headers retain the restrictive baseline and CSP', () => {
   assert.match(csp, /frame-ancestors 'none'/);
   assert.match(csp, /style-src 'self' 'unsafe-inline'/);
   assert.match(csp, /font-src 'self' data:/);
-  assert.doesNotMatch(csp, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
+  assert.doesNotMatch(csp, /fonts\\.googleapis\\.com|fonts\\.gstatic\\.com/);
 });
 
 test('Preview CSP permits the isolated staging Supabase project only', () => {
   const csp = securityHeaders(STAGING_URL).get('content-security-policy') ?? '';
-  const connectSrc = csp.match(/(?:^|;\s*)connect-src\s+([^;]+)/)?.[1] ?? '';
+  const connectSrc = directive(csp, 'connect-src');
+  const imgSrc = directive(csp, 'img-src');
 
   assert.match(connectSrc, /'self'/);
   assert.ok(connectSrc.includes(STAGING_URL));
   assert.ok(connectSrc.includes('wss://gukdrvrqjcffgtyzaqpn.supabase.co'));
   assert.ok(!connectSrc.includes(PRODUCTION_URL));
   assert.ok(!connectSrc.includes('wss://exvtakhkwvfqhdsuajzk.supabase.co'));
-  assert.doesNotMatch(connectSrc, /(?:^|\s)https:?(?:\s|$)/);
-  assert.doesNotMatch(connectSrc, /(?:^|\s)wss:?(?:\s|$)/);
+  assert.doesNotMatch(connectSrc, /(?:^|\\s)https:?(?:\\s|$)/);
+  assert.doesNotMatch(connectSrc, /(?:^|\\s)wss:?(?:\\s|$)/);
+
+  assert.deepEqual(imgSrc.split(/\\s+/), ["'self'", 'data:', 'blob:', STAGING_URL]);
+  assert.ok(!imgSrc.includes(PRODUCTION_URL));
+  assert.doesNotMatch(imgSrc, /(?:^|\\s)https:(?:\\s|$)/);
 });
 
 test('Production CSP permits the shared Supabase project only', () => {
   const csp = securityHeaders(PRODUCTION_URL).get('content-security-policy') ?? '';
-  const connectSrc = csp.match(/(?:^|;\s*)connect-src\s+([^;]+)/)?.[1] ?? '';
+  const connectSrc = directive(csp, 'connect-src');
+  const imgSrc = directive(csp, 'img-src');
 
   assert.ok(connectSrc.includes(PRODUCTION_URL));
   assert.ok(connectSrc.includes('wss://exvtakhkwvfqhdsuajzk.supabase.co'));
   assert.ok(!connectSrc.includes(STAGING_URL));
   assert.ok(!connectSrc.includes('wss://gukdrvrqjcffgtyzaqpn.supabase.co'));
+
+  assert.deepEqual(imgSrc.split(/\\s+/), ["'self'", 'data:', 'blob:', PRODUCTION_URL]);
+  assert.ok(!imgSrc.includes(STAGING_URL));
+  assert.doesNotMatch(imgSrc, /(?:^|\\s)https:(?:\\s|$)/);
 });
 
 test('CSP generation rejects missing, non-HTTPS and non-Supabase origins', () => {
