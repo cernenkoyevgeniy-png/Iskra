@@ -1,5 +1,5 @@
 import { safeErrorMessage } from '@/lib/safeErrorMessage';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { LAUNCH_CITY } from '@/lib/types';
 import { getMatchCards, recordSwipe, listMyMatches, type MatchCard, type MyMatch } from '@/lib/match';
@@ -28,55 +28,88 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const [profileFallback, setProfileFallback] = useState<Partial<{ nickname: string; avatar_url: string | null; bio: string; interests: string[]; city: string | null; school: string | null; grade: string | null }> | undefined>(undefined);
 
+  // Ignore out-of-order results and late completions after this screen unmounts.
+  const cardsRequestId = useRef(0);
+  const matchesRequestId = useRef(0);
+  const swipeRequestId = useRef(0);
+  const actingRef = useRef(false);
+
   const loadCards = async () => {
+    // Do not replace the card deck while a swipe is being committed.
+    if (actingRef.current) return;
+    const requestId = ++cardsRequestId.current;
     setLoading(true);
     setErr(null);
     try {
       const list = await getMatchCards(20, profile?.city?.trim() || LAUNCH_CITY);
+      if (requestId !== cardsRequestId.current) return;
       setCards(list);
       setIndex(0);
     } catch (e) {
-      setErr(safeErrorMessage(e, 'Не удалось загрузить список партнёров.'));
+      if (requestId === cardsRequestId.current) {
+        setErr(safeErrorMessage(e, 'Не удалось загрузить список партнёров.'));
+      }
     } finally {
-      setLoading(false);
+      if (requestId === cardsRequestId.current) setLoading(false);
     }
   };
 
   const loadMatches = async () => {
+    const requestId = ++matchesRequestId.current;
     setMatchesLoading(true);
     setMatchesError(null);
     try {
-      setMatches(await listMyMatches());
+      const list = await listMyMatches();
+      if (requestId === matchesRequestId.current) setMatches(list);
     } catch (error) {
-      setMatchesError(safeErrorMessage(error, 'Не удалось загрузить список партнёров'));
+      if (requestId === matchesRequestId.current) {
+        setMatchesError(safeErrorMessage(error, 'Не удалось загрузить список партнёров'));
+      }
     } finally {
-      setMatchesLoading(false);
+      if (requestId === matchesRequestId.current) setMatchesLoading(false);
     }
   };
 
   useEffect(() => {
-    if (view === 'cards' && cards.length === 0) loadCards();
-    if (view === 'matches') loadMatches();
+    if (view === 'cards' && cards.length === 0) void loadCards();
+    if (view === 'matches') void loadMatches();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
+  useEffect(() => () => {
+    cardsRequestId.current += 1;
+    matchesRequestId.current += 1;
+    swipeRequestId.current += 1;
+    actingRef.current = false;
+  }, []);
+
   const handleAction = async (action: 'like' | 'skip') => {
     const card = cards[index];
-    if (!card || acting) return;
+    // A ref closes the double-click window before React has rendered disabled state.
+    if (!card || actingRef.current) return;
+    const actionId = ++swipeRequestId.current;
+    actingRef.current = true;
     setActing(true);
     setErr(null);
     try {
       const res = await recordSwipe(card.id, action);
+      if (actionId !== swipeRequestId.current) return;
       if (action === 'like' && res.matched) {
         setMatchPartner(card);
         setToast('Вы выбрали друг друга как спортивных партнёров. Можно связаться.');
         await loadMatches();
       }
+      if (actionId !== swipeRequestId.current) return;
       setIndex((i) => i + 1);
     } catch (e) {
-      setErr(safeErrorMessage(e, 'Не удалось сохранить выбор партнёра.'));
+      if (actionId === swipeRequestId.current) {
+        setErr(safeErrorMessage(e, 'Не удалось сохранить выбор партнёра.'));
+      }
     } finally {
-      setActing(false);
+      if (actionId === swipeRequestId.current) {
+        actingRef.current = false;
+        setActing(false);
+      }
     }
   };
 
