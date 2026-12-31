@@ -26,25 +26,25 @@ test('Vercel response headers retain the restrictive baseline and CSP', () => {
   assert.match(csp, /frame-ancestors 'none'/);
   assert.match(csp, /style-src 'self' 'unsafe-inline'/);
   assert.match(csp, /font-src 'self' data:/);
-  assert.doesNotMatch(csp, /fonts\\.googleapis\\.com|fonts\\.gstatic\\.com/);
+  assert.doesNotMatch(csp, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
 });
 
 test('Preview CSP permits the isolated staging Supabase project only', () => {
   const csp = securityHeaders(STAGING_URL).get('content-security-policy') ?? '';
-  const connectSrc = csp.match(/(?:^|;\\s*)connect-src\\s+([^;]+)/)?.[1] ?? '';
+  const connectSrc = csp.match(/(?:^|;\s*)connect-src\s+([^;]+)/)?.[1] ?? '';
 
   assert.match(connectSrc, /'self'/);
   assert.ok(connectSrc.includes(STAGING_URL));
   assert.ok(connectSrc.includes('wss://gukdrvrqjcffgtyzaqpn.supabase.co'));
   assert.ok(!connectSrc.includes(PRODUCTION_URL));
   assert.ok(!connectSrc.includes('wss://exvtakhkwvfqhdsuajzk.supabase.co'));
-  assert.doesNotMatch(connectSrc, /(?:^|\\s)https:?(?:\\s|$)/);
-  assert.doesNotMatch(connectSrc, /(?:^|\\s)wss:?(?:\\s|$)/);
+  assert.doesNotMatch(connectSrc, /(?:^|\s)https:?(?:\s|$)/);
+  assert.doesNotMatch(connectSrc, /(?:^|\s)wss:?(?:\s|$)/);
 });
 
 test('Production CSP permits the shared Supabase project only', () => {
   const csp = securityHeaders(PRODUCTION_URL).get('content-security-policy') ?? '';
-  const connectSrc = csp.match(/(?:^|;\\s*)connect-src\\s+([^;]+)/)?.[1] ?? '';
+  const connectSrc = csp.match(/(?:^|;\s*)connect-src\s+([^;]+)/)?.[1] ?? '';
 
   assert.ok(connectSrc.includes(PRODUCTION_URL));
   assert.ok(connectSrc.includes('wss://exvtakhkwvfqhdsuajzk.supabase.co'));
