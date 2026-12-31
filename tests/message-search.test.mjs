@@ -26,8 +26,8 @@ test('message search uses server-side full-text indexes and an authenticated-onl
 
 test('server search preserves deleted-message, block, group-membership and system-message boundaries', () => {
   assert.match(migration, /dm\.deleted_at IS NULL/);
-  assert.match(migration, /private\.has_block\([\s\S]*?me,[\s\S]*?\)/);
-  assert.match(migration, /private\.has_block\([\s\S]*?\),[\s\S]*?me/);
+  assert.equal((migration.match(/private\.has_block\(/g) ?? []).length, 2);
+  assert.match(migration, /CASE WHEN dm\.sender_id = me THEN dm\.recipient_id ELSE dm\.sender_id END,\\s*me/);
   assert.match(migration, /msg\.message_type = 'user'/);
   assert.match(migration, /membership\.user_id = me/);
   assert.match(migration, /char_length\(v_query_text\) > 100/);

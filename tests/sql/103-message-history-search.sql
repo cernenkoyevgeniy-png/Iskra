@@ -78,8 +78,8 @@ BEGIN
 
   IF position('auth.uid()' IN v_definition) = 0
      OR position('private.is_current_user_active()' IN v_definition) = 0
-     OR position('private.has_block(me, case when dm.sender_id = me then dm.recipient_id else dm.sender_id end)' IN v_definition) = 0
-     OR position('private.has_block(case when dm.sender_id = me then dm.recipient_id else dm.sender_id end, me)' IN v_definition) = 0
+     OR position('private.has_block( me, case when dm.sender_id = me then dm.recipient_id else dm.sender_id end )' IN v_definition) = 0
+     OR position('private.has_block( case when dm.sender_id = me then dm.recipient_id else dm.sender_id end, me )' IN v_definition) = 0
      OR position('dm.deleted_at is null' IN v_definition) = 0
      OR position('public.group_members' IN v_definition) = 0
      OR position('membership.user_id = me' IN v_definition) = 0
