@@ -40,18 +40,24 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
   const refreshActivityCount = useCallback(async () => {
     if (!user?.id) {
       setUnreadActivityCount(0);
+      setUnreadMessagesCount(0);
       return;
     }
+
     try {
-      const [activityCount, messageCount] = await Promise.all([
-        countMyUnreadActivityNotifications(),
-        getUnreadTotal(),
-      ]);
+      const activityCount = await countMyUnreadActivityNotifications();
       setUnreadActivityCount(activityCount);
-      setUnreadMessagesCount(messageCount);
     } catch {
       setUnreadActivityCount(null);
       console.warn('Could not refresh the unread activity counter');
+    }
+
+    try {
+      const messageCount = await getUnreadTotal();
+      setUnreadMessagesCount(messageCount);
+    } catch {
+      setUnreadMessagesCount(null);
+      console.warn('Could not refresh the unread message counter');
     }
   }, [user?.id]);
 
@@ -190,7 +196,7 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
         }>
           {tab === 'home' && <HomePage onNavigate={navigateTo} onOpenChat={openChat} onSelectSport={selectSport} />}
           {tab === 'match' && <MatchPage onOpenChat={openChat} />}
-          {tab === 'matches' && <MatchesPage />}
+          {tab === 'matches' && <MatchesPage onNotificationRead={() => { void refreshActivityCount(); }} />}
           {tab === 'people' && <PeoplePage onOpenChat={openChat} initialSport={peopleInitialSport} />}
           {tab === 'chats' && (
             <ChatsPage
