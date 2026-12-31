@@ -92,8 +92,17 @@ BEGIN
      OR position('private.is_current_user_active()' IN v_definition) = 0
      OR position('mn.user_id = me' IN v_definition) = 0
      OR position('dm.recipient_id = me' IN v_definition) = 0
-     OR position('dm.body' IN v_definition) > 0 THEN
-    RAISE EXCEPTION 'Activity list must be session-scoped and must not expose direct-message bodies';
+     OR position('dm.body' IN v_definition) > 0
+     OR position('b.blocker_id = me' IN v_definition) = 0
+     OR position('b.blocked_id = dm.sender_id' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Activity list must be session-scoped, block-aware, and must not expose direct-message bodies';
+  END IF;
+
+  v_definition := lower(pg_get_functiondef(v_private_mark_all));
+  IF position('public.blocks' IN v_definition) = 0
+     OR position('dm.sender_id' IN v_definition) = 0
+     OR position('dm.recipient_id = me' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Mark-all must not mutate blocked conversations belonging to the current user';
   END IF;
 
   FOREACH v_trigger_name IN ARRAY ARRAY[
