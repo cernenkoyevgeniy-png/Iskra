@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
   listMyGroups, createGroup, getGroup, listGroupMembers, addGroupMember,
-  removeGroupMember, setGroupAdmin, leaveGroup, fetchGroupMessages, markMyGroupMessagesRead, sendGroupMessage,
+  removeGroupMember, setGroupAdmin, leaveGroup, fetchGroupMessages, fetchGroupMessagesAround,
+  fetchGroupMessagesAfter, markMyGroupMessagesRead, sendGroupMessage,
   searchPublicGroups, joinGroup, type PublicGroup,
   listMyInvitations, acceptInvitation, declineInvitation, type GroupInvitation,
 } from '@/lib/groups';
@@ -29,6 +30,7 @@ type View = 'my' | 'discover' | 'invites';
 type GroupsPageProps = {
   onBack: () => void;
   initialGroupId?: string | null;
+  initialMessageId?: string | null;
   onInitialGroupHandled?: () => void;
   onActivityRead?: () => void | Promise<void>;
 };
@@ -36,6 +38,7 @@ type GroupsPageProps = {
 export default function GroupsPage({
   onBack,
   initialGroupId = null,
+  initialMessageId = null,
   onInitialGroupHandled,
   onActivityRead,
 }: GroupsPageProps) {
@@ -52,6 +55,7 @@ export default function GroupsPage({
   const [isPublic, setIsPublic] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [activeGroup, setActiveGroup] = useState<Group | null>(null);
+  const [activeInitialMessageId, setActiveInitialMessageId] = useState<string | null>(null);
   const [openingGroupId, setOpeningGroupId] = useState<string | null>(null);
   const [invitations, setInvitations] = useState<GroupInvitation[]>([]);
   const initialOpenHandledRef = useRef<string | null>(null);
@@ -86,13 +90,14 @@ export default function GroupsPage({
 
   useEffect(() => { void load(); }, [load]);
 
-  const handleOpenGroup = useCallback(async (groupId: string) => {
+  const handleOpenGroup = useCallback(async (groupId: string, messageId: string | null = null) => {
     if (openingGroupId) return;
     setOpeningGroupId(groupId);
     setErr(null);
     try {
       const full = await getGroup(groupId);
       if (!full) throw new Error('Сообщество больше недоступно.');
+      setActiveInitialMessageId(messageId);
       setActiveGroup(full);
     } catch (error) {
       setErr(getErrorMessage(error, 'Не удалось открыть сообщество. Проверь подключение и повтори попытку.'));
@@ -104,8 +109,8 @@ export default function GroupsPage({
   useEffect(() => {
     if (!initialGroupId || initialOpenHandledRef.current === initialGroupId) return;
     initialOpenHandledRef.current = initialGroupId;
-    void handleOpenGroup(initialGroupId).finally(() => onInitialGroupHandled?.());
-  }, [handleOpenGroup, initialGroupId, onInitialGroupHandled]);
+    void handleOpenGroup(initialGroupId, initialMessageId).finally(() => onInitialGroupHandled?.());
+  }, [handleOpenGroup, initialGroupId, initialMessageId, onInitialGroupHandled]);
 
   const handleCreate = async () => {
     const groupName = name.trim();
@@ -133,7 +138,14 @@ export default function GroupsPage({
   };
 
   if (activeGroup) {
-    return <GroupChatView group={activeGroup} onBack={() => { setActiveGroup(null); load(); }} onActivityRead={onActivityRead} />;
+    return (
+      <GroupChatView
+        group={activeGroup}
+        initialMessageId={activeInitialMessageId}
+        onBack={() => { setActiveGroup(null); setActiveInitialMessageId(null); load(); }}
+        onActivityRead={onActivityRead}
+      />
+    );
   }
 
   return (
@@ -472,17 +484,21 @@ function mergeGroupMessage(
 
 function GroupChatView({
   group,
+  initialMessageId = null,
   onBack,
   onActivityRead,
 }: {
   group: Group;
+  initialMessageId?: string | null;
   onBack: () => void;
   onActivityRead?: () => void | Promise<void>;
 }) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<(GroupMessage & { sender_nickname: string })[]>([]);
   const [hasOlder, setHasOlder] = useState(false);
+  const [hasNewer, setHasNewer] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [loadingNewer, setLoadingNewer] = useState(false);
   const suppressScrollRef = useRef(false);
   const [members, setMembers] = useState<(GroupMemberLite & { nickname: string; avatar_url: string | null })[]>([]);
   const memberNamesRef = useRef<Map<string, string>>(new Map());
@@ -495,6 +511,7 @@ function GroupChatView({
   const [showMembers, setShowMembers] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const targetScrollAttemptedRef = useRef(false);
   const refreshRequestId = useRef(0);
   const pendingMessageIds = useRef(new Map<string, string>());
   const sendingRef = useRef(false);
@@ -519,9 +536,17 @@ function GroupChatView({
   const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
+    targetScrollAttemptedRef.current = false;
     try {
+      const messageRequest = initialMessageId
+        ? fetchGroupMessagesAround(group.id, initialMessageId)
+        : fetchGroupMessages(group.id).then((messages) => ({
+            messages,
+            hasOlder: messages.length === 50,
+            hasNewer: false,
+          }));
       const [messagesResult, membersResult] = await Promise.allSettled([
-        fetchGroupMessages(group.id),
+        messageRequest,
         listGroupMembers(group.id),
       ]);
 
@@ -529,7 +554,8 @@ function GroupChatView({
         throw messagesResult.reason;
       }
 
-      const msgs = messagesResult.value;
+      const messageWindow = messagesResult.value;
+      const msgs = messageWindow.messages;
       const mems = membersResult.status === 'fulfilled' ? membersResult.value : [];
       const memMap = new Map(mems.map((m) => [m.user_id, m.nickname]));
       memberNamesRef.current = memMap;
@@ -545,7 +571,8 @@ function GroupChatView({
           a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
         );
       });
-      setHasOlder(msgs.length === 50);
+      setHasOlder(messageWindow.hasOlder);
+      setHasNewer(messageWindow.hasNewer);
       setMembers(mems.map((m) => ({
         user_id: m.user_id,
         is_admin: m.is_admin,
@@ -569,7 +596,36 @@ function GroupChatView({
     } finally {
       setLoading(false);
     }
-  }, [group.id, onActivityRead]);
+  }, [group.id, initialMessageId, onActivityRead]);
+
+  const loadNewer = async () => {
+    const last = messages[messages.length - 1];
+    if (!last || loadingNewer) return;
+    setLoadingNewer(true);
+    setErr(null);
+    try {
+      const newer = await fetchGroupMessagesAfter(group.id, last);
+      const names = new Map(members.map((member) => [member.user_id, member.nickname]));
+      suppressScrollRef.current = true;
+      setMessages((prev) => {
+        const merged = new Map(prev.map((message) => [message.id, message]));
+        for (const message of newer) {
+          merged.set(message.id, {
+            ...message,
+            sender_nickname: names.get(message.sender_id) ?? 'Участник',
+          });
+        }
+        return [...merged.values()].sort((a, b) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+        );
+      });
+      setHasNewer(newer.length === 50);
+    } catch (error) {
+      setErr(getErrorMessage(error, 'Не удалось загрузить следующие сообщения группы.'));
+    } finally {
+      setLoadingNewer(false);
+    }
+  };
 
   const loadOlder = async () => {
     const first = messages[0];
@@ -679,12 +735,22 @@ function GroupChatView({
   }, [group.id, markVisibleMessagesRead, user?.id]);
 
   useEffect(() => {
+    if (initialMessageId && !targetScrollAttemptedRef.current && !loading) {
+      const target = document.getElementById(`group-message-${initialMessageId}`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetScrollAttemptedRef.current = true;
+        return;
+      }
+    }
     if (suppressScrollRef.current) {
       suppressScrollRef.current = false;
       return;
     }
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    if (!initialMessageId || targetScrollAttemptedRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, loading, initialMessageId]);
 
   const handleSend = async () => {
     if (sendingRef.current || sending || !text.trim()) return;
@@ -756,6 +822,13 @@ function GroupChatView({
               </button>
             </div>
           )}
+          {hasNewer && !loading && (
+            <div className="flex justify-center">
+              <button onClick={loadNewer} disabled={loadingNewer} className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/70 disabled:opacity-50">
+                {loadingNewer ? 'Загрузка…' : 'Загрузить следующие сообщения'}
+              </button>
+            </div>
+          )}
           {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
           {err && (
             <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
@@ -773,7 +846,7 @@ function GroupChatView({
           {messages.map((m) => {
             if (m.message_type === 'system') {
               return (
-                <div key={m.id} className="flex justify-center py-1">
+                <div id={`group-message-${m.id}`} key={m.id} className="flex justify-center py-1">
                   <span className="max-w-[90%] rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-center text-xs text-white/50">
                     {m.body}
                   </span>
@@ -782,9 +855,9 @@ function GroupChatView({
             }
             const mine = m.sender_id === user?.id;
             return (
-              <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+              <div id={`group-message-${m.id}`} key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                 <div className="max-w-[80%]">
-                  <div className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-tr-sm bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
+                  <div className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${m.id === initialMessageId ? 'ring-2 ring-spark-300 shadow-lg shadow-spark-500/10' : ''} ${mine ? 'rounded-tr-sm bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
                     {!mine && <p className="mb-0.5 text-[11px] font-semibold text-spark-300">{m.sender_nickname}</p>}
                     <p className="whitespace-pre-wrap break-words">{m.body}</p>
                     <p className={`mt-1 text-[10px] ${mine ? 'text-white/70' : 'text-white/45'}`}>
