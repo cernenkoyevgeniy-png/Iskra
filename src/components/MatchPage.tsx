@@ -219,6 +219,7 @@ export default function MatchPage({ onOpenChat }: { onOpenChat: (userId: string)
 
       {profileUserId && (
         <UserProfileModal
+          key={profileUserId}
           userId={profileUserId}
           fallback={profileFallback}
           showLike
