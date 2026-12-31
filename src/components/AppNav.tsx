@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Users, MessageCircle, User, ShieldCheck, Search, CalendarDays, House, Handshake, Trophy, MoreHorizontal } from 'lucide-react';
+import { Users, MessageCircle, User, ShieldCheck, Search, CalendarDays, House, Handshake, Trophy, MoreHorizontal, Bell } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
 
-export type Tab = 'home' | 'match' | 'matches' | 'people' | 'communities' | 'events' | 'chats' | 'profile' | 'moderation';
+export type Tab = 'home' | 'match' | 'matches' | 'people' | 'communities' | 'events' | 'chats' | 'activity' | 'profile' | 'moderation';
 
 type NavItem = { key: Tab; label: string; icon: typeof Users };
 
-const PRIMARY_MOBILE_TABS: Tab[] = ['home', 'people', 'matches', 'chats', 'profile'];
+const PRIMARY_MOBILE_TABS: Tab[] = ['home', 'people', 'match', 'matches', 'chats', 'activity'];
 
 function countLabel(value: number): string {
   return value > 99 ? '99+' : String(value);
 }
 
 export default function AppNav({
-  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0, unreadMatchNotificationsCount = null,
+  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0, unreadMatchNotificationsCount = null, unreadActivityCount = null,
 }: {
   tab: Tab;
   onChange: (t: Tab) => void;
@@ -21,6 +21,7 @@ export default function AppNav({
   newReportsCount?: number;
   unreadMessagesCount?: number | null;
   unreadMatchNotificationsCount?: number | null;
+  unreadActivityCount?: number | null;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
@@ -47,6 +48,7 @@ export default function AppNav({
     { key: 'communities', label: 'Сообщества', icon: Users },
     { key: 'events', label: 'События', icon: CalendarDays },
     { key: 'chats', label: 'Чаты', icon: MessageCircle },
+    { key: 'activity', label: 'Активность', icon: Bell },
     { key: 'profile', label: 'Профиль', icon: User },
     ...(isModerator ? [{ key: 'moderation' as Tab, label: 'Модерация', icon: ShieldCheck }] : []),
   ];
@@ -64,6 +66,10 @@ export default function AppNav({
     if (key === 'matches' && unreadMatchNotificationsCount === null) return 'Матчи, количество непрочитанных уведомлений временно недоступно';
     if (key === 'matches' && typeof unreadMatchNotificationsCount === 'number' && unreadMatchNotificationsCount > 0) {
       return `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}`;
+    }
+    if (key === 'activity' && unreadActivityCount === null) return 'Активность, количество новых уведомлений временно недоступно';
+    if (key === 'activity' && typeof unreadActivityCount === 'number' && unreadActivityCount > 0) {
+      return `Активность, новых уведомлений: ${unreadActivityCount}`;
     }
     return undefined;
   };
@@ -129,6 +135,22 @@ export default function AppNav({
           ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-sky-500 px-1 text-[9px] font-bold leading-none text-white'
           : 'rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white'}>
           {countLabel(unreadMatchNotificationsCount)}
+        </span>
+      );
+    }
+    if (key === 'activity' && unreadActivityCount === null) {
+      return (
+        <span title="Не удалось загрузить количество новых событий" aria-hidden="true" className={mobile
+          ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold leading-none text-ink-950'
+          : 'rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold leading-none text-ink-950'}>?</span>
+      );
+    }
+    if (key === 'activity' && typeof unreadActivityCount === 'number' && unreadActivityCount > 0) {
+      return (
+        <span className={mobile
+          ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-spark-500 px-1 text-[9px] font-bold leading-none text-white'
+          : 'rounded-full bg-spark-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white'}>
+          {countLabel(unreadActivityCount)}
         </span>
       );
     }
