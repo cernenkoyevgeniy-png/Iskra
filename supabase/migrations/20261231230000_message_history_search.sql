@@ -174,16 +174,16 @@ BEGIN
       )
   ),
   limited AS (
-    SELECT *
+    SELECT candidates.*
     FROM candidates
-    ORDER BY created_at DESC, message_id DESC
+    ORDER BY candidates.created_at DESC, candidates.message_id DESC
     LIMIT v_page_size + 1
   ),
   numbered AS (
     SELECT
       limited.*,
       (count(*) OVER () > v_page_size) AS page_has_more,
-      row_number() OVER (ORDER BY created_at DESC, message_id DESC) AS row_number
+      row_number() OVER (ORDER BY limited.created_at DESC, limited.message_id DESC) AS row_number
     FROM limited
   )
   SELECT
