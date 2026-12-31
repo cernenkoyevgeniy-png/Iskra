@@ -13,14 +13,13 @@ function countLabel(value: number): string {
 }
 
 export default function AppNav({
-  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0, unreadMatchNotificationsCount = null, unreadActivityCount = null,
+  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0, unreadActivityCount = null,
 }: {
   tab: Tab;
   onChange: (t: Tab) => void;
   isModerator?: boolean;
   newReportsCount?: number;
   unreadMessagesCount?: number | null;
-  unreadMatchNotificationsCount?: number | null;
   unreadActivityCount?: number | null;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -62,10 +61,6 @@ export default function AppNav({
     if (key === 'chats' && unreadMessagesCount === null) return 'Чаты, количество непрочитанных сообщений временно недоступно';
     if (key === 'chats' && typeof unreadMessagesCount === 'number' && unreadMessagesCount > 0) {
       return `Чаты, непрочитанных сообщений: ${unreadMessagesCount}`;
-    }
-    if (key === 'matches' && unreadMatchNotificationsCount === null) return 'Матчи, количество непрочитанных уведомлений временно недоступно';
-    if (key === 'matches' && typeof unreadMatchNotificationsCount === 'number' && unreadMatchNotificationsCount > 0) {
-      return `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}`;
     }
     if (key === 'activity' && unreadActivityCount === null) return 'Активность, количество новых уведомлений временно недоступно';
     if (key === 'activity' && typeof unreadActivityCount === 'number' && unreadActivityCount > 0) {
@@ -113,28 +108,6 @@ export default function AppNav({
           ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-spark-500 px-1 text-[9px] font-bold leading-none text-white'
           : 'rounded-full bg-spark-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white'}>
           {countLabel(unreadMessagesCount)}
-        </span>
-      );
-    }
-    if (key === 'matches' && unreadMatchNotificationsCount === null) {
-      return (
-        <span
-          title="Не удалось загрузить количество непрочитанных уведомлений"
-          aria-hidden="true"
-          className={mobile
-            ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold leading-none text-ink-950'
-            : 'rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold leading-none text-ink-950'}
-        >
-          ?
-        </span>
-      );
-    }
-    if (key === 'matches' && typeof unreadMatchNotificationsCount === 'number' && unreadMatchNotificationsCount > 0) {
-      return (
-        <span className={mobile
-          ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-sky-500 px-1 text-[9px] font-bold leading-none text-white'
-          : 'rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white'}>
-          {countLabel(unreadMatchNotificationsCount)}
         </span>
       );
     }
