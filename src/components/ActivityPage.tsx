@@ -18,6 +18,7 @@ type Props = {
   onNavigate: (tab: Tab) => void;
   onOpenChat: (userId: string) => void;
   onUnreadCountChange: () => void | Promise<void>;
+  unreadTotal: number | null;
 };
 
 const filters: Array<{ value: ActivityFilter; label: string }> = [
@@ -58,7 +59,7 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
-export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChange }: Props) {
+export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChange, unreadTotal }: Props) {
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const [items, setItems] = useState<ActivityNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,6 +89,7 @@ export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChan
   }, [refresh]);
 
   const unreadCount = items.filter((item) => item.read_at === null).length;
+  const globalUnreadCount = unreadTotal ?? unreadCount;
 
   const openItem = async (item: ActivityNotification) => {
     if (busyId) return;
@@ -131,7 +133,7 @@ export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChan
   };
 
   const markAllRead = async () => {
-    if (markingAll || unreadCount === 0) return;
+    if (markingAll || globalUnreadCount === 0) return;
     setMarkingAll(true);
     setError(null);
     setNotice(null);
@@ -172,7 +174,7 @@ export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChan
           <button
             type="button"
             onClick={() => void markAllRead()}
-            disabled={markingAll || loading || unreadCount === 0}
+            disabled={markingAll || loading || globalUnreadCount === 0}
             className="inline-flex items-center gap-2 rounded-full bg-spark-500 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             {markingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCheck className="h-4 w-4" />}
@@ -197,7 +199,7 @@ export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChan
             </button>
           ))}
         </div>
-        <span className="shrink-0 text-xs tabular-nums text-white/40">{unreadCount} новых</span>
+        <span className="shrink-0 text-xs tabular-nums text-white/40">{unreadTotal === null ? '—' : globalUnreadCount} новых</span>
       </div>
 
       {notice && (
