@@ -174,6 +174,80 @@ export async function fetchGroupMessages(
   return ((data ?? []) as GroupMessage[]).reverse();
 }
 
+
+export type GroupMessageWindow = {
+  messages: GroupMessage[];
+  hasOlder: boolean;
+  hasNewer: boolean;
+};
+
+export async function fetchGroupMessagesAfter(
+  groupId: string,
+  after: Pick<GroupMessage, 'id' | 'created_at'>,
+  limit = 50,
+): Promise<GroupMessage[]> {
+  const { data, error } = await supabase
+    .from('group_messages')
+    .select('*')
+    .eq('group_id', groupId)
+    .or(`created_at.gt.${after.created_at},and(created_at.eq.${after.created_at},id.gt.${after.id})`)
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(limit);
+
+  if (error) throw error;
+  return (data ?? []) as GroupMessage[];
+}
+
+export async function fetchGroupMessagesAround(
+  groupId: string,
+  targetMessageId: string,
+  pageSize = 25,
+): Promise<GroupMessageWindow> {
+  const targetResult = await supabase
+    .from('group_messages')
+    .select('*')
+    .eq('group_id', groupId)
+    .eq('id', targetMessageId)
+    .maybeSingle();
+
+  if (targetResult.error) throw targetResult.error;
+  if (!targetResult.data) {
+    throw new Error('Сообщение больше недоступно или ты больше не состоишь в сообществе.');
+  }
+
+  const target = targetResult.data as GroupMessage;
+  const [olderResult, newerResult] = await Promise.all([
+    supabase
+      .from('group_messages')
+      .select('*')
+      .eq('group_id', groupId)
+      .or(`created_at.lt.${target.created_at},and(created_at.eq.${target.created_at},id.lt.${target.id})`)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(pageSize),
+    supabase
+      .from('group_messages')
+      .select('*')
+      .eq('group_id', groupId)
+      .or(`created_at.gt.${target.created_at},and(created_at.eq.${target.created_at},id.gt.${target.id})`)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(pageSize),
+  ]);
+
+  if (olderResult.error) throw olderResult.error;
+  if (newerResult.error) throw newerResult.error;
+
+  const older = (olderResult.data ?? []) as GroupMessage[];
+  const newer = (newerResult.data ?? []) as GroupMessage[];
+  return {
+    messages: [...older.reverse(), target, ...newer],
+    hasOlder: older.length === pageSize,
+    hasNewer: newer.length === pageSize,
+  };
+}
+
 export async function markMyGroupMessagesRead(groupId: string): Promise<number> {
   const { data, error } = await supabase.rpc('mark_my_group_messages_read', {
     p_group_id: groupId,

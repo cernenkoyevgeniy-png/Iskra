@@ -24,6 +24,128 @@ export async function fetchDirectMessages(
   return ((data ?? []) as DirectMessage[]).reverse();
 }
 
+
+export type MessageSearchScope = 'all' | 'direct' | 'group';
+
+export type MessageSearchResult = {
+  message_id: string;
+  message_type: 'direct' | 'group';
+  group_id: string | null;
+  other_user_id: string | null;
+  conversation_title: string;
+  sender_id: string;
+  sender_nickname: string;
+  body_preview: string;
+  created_at: string;
+  has_more: boolean;
+};
+
+export async function searchMyMessages(
+  query: string,
+  scope: MessageSearchScope = 'all',
+  limit = 20,
+  before?: Pick<MessageSearchResult, 'message_id' | 'created_at'>,
+): Promise<MessageSearchResult[]> {
+  const { data, error } = await supabase.rpc('search_my_messages', {
+    p_query: query.trim(),
+    p_scope: scope,
+    p_limit: limit,
+    p_before_created_at: before?.created_at ?? null,
+    p_before_message_id: before?.message_id ?? null,
+  });
+  if (error) throw error;
+  return (data ?? []) as MessageSearchResult[];
+}
+
+export type DirectMessageWindow = {
+  messages: DirectMessage[];
+  hasOlder: boolean;
+  hasNewer: boolean;
+};
+
+function directConversationFilter(
+  meId: string,
+  otherUserId: string,
+  boundary?: Pick<DirectMessage, 'id' | 'created_at'>,
+  direction: 'before' | 'after' = 'before',
+): string {
+  const cursor = boundary
+    ? `,or(created_at.${direction === 'before' ? 'lt' : 'gt'}.${boundary.created_at},and(created_at.eq.${boundary.created_at},id.${direction === 'before' ? 'lt' : 'gt'}.${boundary.id}))`
+    : '';
+  return `and(sender_id.eq.${meId},recipient_id.eq.${otherUserId}${cursor}),and(sender_id.eq.${otherUserId},recipient_id.eq.${meId}${cursor})`;
+}
+
+export async function fetchDirectMessagesAfter(
+  otherUserId: string,
+  after: Pick<DirectMessage, 'id' | 'created_at'>,
+  limit = 50,
+): Promise<DirectMessage[]> {
+  const me = (await supabase.auth.getUser()).data.user;
+  if (!me) throw new Error('Не авторизован');
+
+  const { data, error } = await supabase
+    .from('direct_messages')
+    .select('*')
+    .or(directConversationFilter(me.id, otherUserId, after, 'after'))
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(limit);
+
+  if (error) throw error;
+  return (data ?? []) as DirectMessage[];
+}
+
+export async function fetchDirectMessagesAround(
+  otherUserId: string,
+  targetMessageId: string,
+  pageSize = 25,
+): Promise<DirectMessageWindow> {
+  const me = (await supabase.auth.getUser()).data.user;
+  if (!me) throw new Error('Не авторизован');
+
+  const conversation = directConversationFilter(me.id, otherUserId);
+  const targetResult = await supabase
+    .from('direct_messages')
+    .select('*')
+    .eq('id', targetMessageId)
+    .or(conversation)
+    .maybeSingle();
+
+  if (targetResult.error) throw targetResult.error;
+  if (!targetResult.data) {
+    throw new Error('Сообщение больше недоступно или переписка изменилась.');
+  }
+
+  const target = targetResult.data as DirectMessage;
+  const [olderResult, newerResult] = await Promise.all([
+    supabase
+      .from('direct_messages')
+      .select('*')
+      .or(directConversationFilter(me.id, otherUserId, target, 'before'))
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(pageSize),
+    supabase
+      .from('direct_messages')
+      .select('*')
+      .or(directConversationFilter(me.id, otherUserId, target, 'after'))
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(pageSize),
+  ]);
+
+  if (olderResult.error) throw olderResult.error;
+  if (newerResult.error) throw newerResult.error;
+
+  const older = (olderResult.data ?? []) as DirectMessage[];
+  const newer = (newerResult.data ?? []) as DirectMessage[];
+  return {
+    messages: [...older.reverse(), target, ...newer],
+    hasOlder: older.length === pageSize,
+    hasNewer: newer.length === pageSize,
+  };
+}
+
 export async function sendDirectMessage(
   recipientId: string,
   body: string,
