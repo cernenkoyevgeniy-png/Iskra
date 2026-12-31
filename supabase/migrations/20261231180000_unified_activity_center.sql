@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS private.user_activity_notifications (
     'group_invitation_accepted',
     'group_invitation_declined',
     'event_registration_created',
+    'event_registration_cancelled',
     'event_submission_approved',
     'event_submission_rejected',
     'event_cancelled',
@@ -169,15 +170,12 @@ DECLARE
   v_created_by uuid;
   v_title text;
   v_event_type text;
+  v_event_status text;
   v_category text;
   v_notification_title text;
 BEGIN
-  IF NEW.status <> 'registered' THEN
-    RETURN NEW;
-  END IF;
-
-  SELECT e.created_by, e.title, e.event_type
-    INTO v_created_by, v_title, v_event_type
+  SELECT e.created_by, e.title, e.event_type, e.status
+    INTO v_created_by, v_title, v_event_type, v_event_status
   FROM public.events e
   WHERE e.id = NEW.event_id;
 
@@ -186,22 +184,40 @@ BEGIN
   END IF;
 
   v_category := CASE WHEN v_event_type = 'match' THEN 'matches' ELSE 'events' END;
-  v_notification_title := CASE
-    WHEN v_event_type = 'match' THEN 'Новая запись на матч'
-    ELSE 'Новая запись на тренировку'
-  END;
 
-  PERFORM private.iskra_write_user_activity_notification(
-    v_created_by,
-    v_category,
-    'event_registration_created',
-    v_notification_title,
-    'Новый участник записался: «' || COALESCE(v_title, 'активность') || '»',
-    NEW.user_id,
-    'event',
-    NEW.event_id,
-    'event-registration:created:' || NEW.id::text
-  );
+  IF NEW.status = 'registered' THEN
+    v_notification_title := CASE
+      WHEN v_event_type = 'match' THEN 'Новая запись на матч'
+      ELSE 'Новая запись на тренировку'
+    END;
+
+    PERFORM private.iskra_write_user_activity_notification(
+      v_created_by,
+      v_category,
+      'event_registration_created',
+      v_notification_title,
+      'Новый участник записался: «' || COALESCE(v_title, 'активность') || '»',
+      NEW.user_id,
+      'event',
+      NEW.event_id,
+      'event-registration:created:' || NEW.id::text
+    );
+  ELSIF TG_OP = 'UPDATE'
+        AND OLD.status = 'registered'
+        AND NEW.status = 'cancelled'
+        AND v_event_status <> 'cancelled' THEN
+    PERFORM private.iskra_write_user_activity_notification(
+      v_created_by,
+      v_category,
+      'event_registration_cancelled',
+      'Участник отменил запись',
+      'Запись отменена: «' || COALESCE(v_title, 'активность') || '»',
+      NEW.user_id,
+      'event',
+      NEW.event_id,
+      'event-registration:cancelled:' || NEW.id::text
+    );
+  END IF;
 
   RETURN NEW;
 END;
@@ -604,6 +620,7 @@ BEGIN
     'group_invitation_accepted',
     'group_invitation_declined',
     'event_registration_created',
+    'event_registration_cancelled',
     'event_submission_approved',
     'event_submission_rejected',
     'event_cancelled',
