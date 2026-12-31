@@ -137,7 +137,7 @@ The repository migration `20261231040000` was applied and is recorded in hosted 
 The hosted Edge Function listing returned:
 
 - `delete-account`: ACTIVE, version 1, JWT verification enabled.
-- `dispatch-moderation-alerts`: not deployed.
+- `dispatch-moderation-alerts`: ACTIVE, version 1, JWT verification enabled. It is deployed in fail-closed mode: until a webhook URL, 32+ character signing secret, and exact hostname allow-list are configured, it returns `503` before claiming any outbox events. It has not been connected to an external receiver.
 
 The safety configuration row currently reports:
 
@@ -157,7 +157,7 @@ The no-policy tables are intentionally deny-by-default for several private or un
 
 - The four repository migrations have been applied and verified on staging; hosted two-account acceptance is still pending.
 - No hosted two-account integration was run; disposable adult-controlled staging test accounts are not configured.
-- The moderation-alert dispatcher has no approved receiver or secrets and remains undeployed.
+- The moderation-alert dispatcher is deployed with JWT verification but has no approved receiver or webhook secrets; delivery remains disabled and the function fails closed.
 - SMTP/recovery delivery and the account-deletion browser-origin path have not been acceptance-tested end to end.
 - Backup/restore has not been tested.
 - Adult safeguarding appointments and independent legal/privacy sign-off remain outstanding.
@@ -195,7 +195,7 @@ The isolated Supabase project remains `ACTIVE_HEALTHY`. The connected shared pro
 
 ## Remaining operational and launch blockers
 
-- `dispatch-moderation-alerts` is still undeployed. The only active hosted Edge Function is `delete-account` v1 with JWT verification. The alert dispatcher needs an approved adult-controlled receiver and the four staging-specific GitHub secrets for allowed origins, webhook URL, signing secret and exact host allow-list. The signing secret must never be pasted into chat.
+- `dispatch-moderation-alerts` is now ACTIVE v1 on Iskra-staging with JWT verification enabled. It was deployed without webhook secrets and therefore remains fail-closed; no outbox events can be dispatched until an approved adult-controlled receiver and the four staging-specific GitHub secrets are configured (allowed origins, webhook URL, signing secret, exact host allow-list). The signing secret must never be pasted into chat.
 - No active Safety Operator or Independent Appeal Reviewer is appointed: the staging safety assignment ledger has zero active entries for both roles. `operator_verified=false` and `publishing_enabled=false` remain in the hosted event safety config.
 - No hosted two-account integration was run. It requires two separate disposable staging accounts controlled by the responsible adult owner, with the two account email/password secrets and the explicit opt-in variable. Do not reuse real users.
 - SMTP/recovery delivery and the account-deletion browser-origin path have not been accepted end to end.
