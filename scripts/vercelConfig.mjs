@@ -1,4 +1,4 @@
-const PROJECT_HOST_PATTERN = /^[a-z0-9]{20}\\.supabase\\.co$/;
+const PROJECT_HOST_PATTERN = /^[a-z0-9]{20}\.supabase\.co$/;
 
 function parseSupabaseOrigin(value) {
   if (typeof value !== 'string' || value.length === 0) {
