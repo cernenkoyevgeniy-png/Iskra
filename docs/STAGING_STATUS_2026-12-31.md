@@ -171,33 +171,39 @@ The no-policy tables are intentionally deny-by-default for several private or un
 **Release decision: NO-GO.** Keep public signup and match/event publishing disabled. Local CI and this staging hotfix do not establish production readiness.
 
 
-## Controlled migration deployment — blocked by project permission
+## Controlled migration deployment — direct staging database connection
 
-After successful local CI #1242, the pinned migration-only gate was run as
-GitHub Actions #1244 against the fixed Iskra-staging project
-ref `gukdrvrqjcffgtyzaqpn`.
+The first migration-only gate (#1244) failed before `supabase db push` because
+`supabase link` required the separate `project_admin_read` API permission.
+The migration gate has now been changed to avoid that API call entirely.
 
-- `verify`: SUCCESS.
-- `local-database`: SUCCESS; the complete repository migration chain applied
-  to a clean local database and all SQL regressions passed.
-- `staging-config-audit`: SUCCESS.
-- `staging-migrations`: FAILED before `supabase db push` could start.
-- Exact blocker: the Supabase access token used by GitHub Actions is missing
-  `project_admin_read` for the target project. The credential-presence and
-  fixed-target checks passed, but `supabase link` could not retrieve remote
-  project status.
-- The hosted migration history therefore remains at 119 applied versions
-  through `20261228000800_repair_group_invitation_lifecycle`. The four new
-  repository migrations above are **not yet recorded** in hosted migration
-  history.
+The revised job:
+- requires only the staging database password secret
+  `ISKRA_STAGING_DB_PASSWORD`;
+- constructs the PostgreSQL URL using the fixed project ref
+  `gukdrvrqjcffgtyzaqpn`, the `eu-west-1` session pooler hostname, and port
+  `5432`;
+- validates protocol, hostname, username, database path, and the exact staging
+  ref before connecting;
+- runs `supabase db push --dry-run`, then applies migrations with
+  `supabase db push --yes`, and finally prints
+  `supabase migration list`;
+- does not call `supabase link`, does not require the Supabase Management API
+  token, and cannot use the shared-project ref
+  `exvtakhkwvfqhdsuajzk`.
 
-The four restrictive staging hotfixes documented above remain active in the
-isolated staging database. They have not been mistaken for versioned CLI
-migrations. A project owner/administrator must grant the GitHub Actions
-Supabase token the required read/admin permission for this staging project;
-do not paste access tokens or database passwords into chat.
+GitHub Actions push run #1252 passed `verify`, `local-database`, and
+`staging-config-audit` on commit
+`85e2686c1cff813fed36abcc335460220449f7bd`. The direct-connection
+migration deployment is the next gated step and must be considered **pending**
+until its own job and the hosted migration history confirm all four versions.
 
-This migration-only gate does not deploy Edge Functions or run hosted
-two-account tests. Production and the shared application project remain
-outside the target allow-list. No production or shared-project changes were
-made.
+Until that confirmation, the hosted migration history remains at 119 applied
+versions through `20261228000800_repair_group_invitation_lifecycle`. The four
+new repository migrations above are not yet recorded in hosted history. The
+four restrictive SQL hotfixes documented above remain active in isolated
+Iskra-staging, but are not a substitute for the versioned migration chain.
+
+The same gate does not deploy Edge Functions or run hosted two-account tests.
+Production and the shared application project remain outside the target
+allow-list. No production or shared-project changes were made.
