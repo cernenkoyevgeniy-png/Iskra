@@ -155,3 +155,10 @@ test('moderation navigation follows the live owner-controlled safety role, not a
   assert.match(gate, /if \(isModerator \|\| tab !== 'moderation'\) return;/);
   assert.doesNotMatch(gate, /const isModerator = user\?\.app_metadata\?\.role/);
 });
+
+
+test('moderation view state is isolated when the verified safety role changes', () => {
+  assert.match(gate, /safetyRole: SafetyRole/);
+  assert.match(gate, /<ModerationPage key=\{safetyRole\} \/>/);
+  assert.match(gate, /safetyRole=\{safetyRole \?\? 'none'\}/);
+});
