@@ -3,7 +3,6 @@ import { AuthProvider } from '@/lib/auth';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { supabase } from '@/lib/supabase';
 import { getUnreadTotal } from '@/lib/messages';
-import { countMyUnreadMatchNotifications } from '@/lib/matches';
 import { countMyUnreadActivityNotifications } from '@/lib/activity';
 import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
@@ -35,7 +34,6 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
   const [chatWith, setChatWith] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number | null>(null);
-  const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState<number | null>(null);
   const [unreadActivityCount, setUnreadActivityCount] = useState<number | null>(null);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
 
@@ -157,36 +155,6 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
     };
   }, [user?.id]);
 
-  useEffect(() => {
-    // null means the server count is not known yet (or the request failed).
-    // Never present an unavailable count as a misleading zero.
-    setUnreadMatchNotificationsCount(null);
-    if (!user?.id) return;
-
-    let active = true;
-    let inFlight = false;
-    const refreshMatchNotificationCount = async () => {
-      if (inFlight) return;
-      inFlight = true;
-      try {
-        const count = await countMyUnreadMatchNotifications();
-        if (active) setUnreadMatchNotificationsCount(count);
-      } catch {
-        if (active) setUnreadMatchNotificationsCount(null);
-        console.warn('Could not refresh the unread match notification counter');
-      } finally {
-        inFlight = false;
-      }
-    };
-
-    void refreshMatchNotificationCount();
-    const timer = window.setInterval(() => { void refreshMatchNotificationCount(); }, 30000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [user?.id]);
-
   const navigateTo = (nextTab: Tab) => {
     setTab(nextTab);
     if (nextTab !== 'people') setPeopleInitialSport(null);
@@ -209,7 +177,7 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
-      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} unreadMatchNotificationsCount={unreadMatchNotificationsCount} unreadActivityCount={unreadActivityCount} />
+      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} unreadActivityCount={unreadActivityCount} />
       <main className="app-shell-main">
         <Suspense fallback={
           <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
@@ -218,13 +186,7 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
         }>
           {tab === 'home' && <HomePage onNavigate={navigateTo} onOpenChat={openChat} onSelectSport={selectSport} />}
           {tab === 'match' && <MatchPage onOpenChat={openChat} />}
-          {tab === 'matches' && (
-            <MatchesPage
-              onNotificationRead={() => setUnreadMatchNotificationsCount((current) =>
-                current === null ? null : Math.max(0, current - 1)
-              )}
-            />
-          )}
+          {tab === 'matches' && <MatchesPage />}
           {tab === 'people' && <PeoplePage onOpenChat={openChat} initialSport={peopleInitialSport} />}
           {tab === 'chats' && (
             <ChatsPage
