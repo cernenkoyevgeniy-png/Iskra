@@ -19,10 +19,10 @@ type Props = {
 };
 
 const sports = [
-  { name: 'Волейбол', key: 'volleyball', image: 'https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=900&q=85', note: 'Собери состав' },
-  { name: 'Баскетбол', key: 'basketball', image: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=900&q=85', note: 'Найди игроков' },
-  { name: 'Футбол', key: 'football', image: 'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?auto=format&fit=crop&w=900&q=85', note: 'Играй вместе' },
-  { name: 'Тренажёрный зал', key: 'gym', image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=900&q=85', note: 'Тренируйся с кем-то' },
+  { name: 'Волейбол', key: 'volleyball', image: '/visuals/volleyball.svg', note: 'Собери состав' },
+  { name: 'Баскетбол', key: 'basketball', image: '/visuals/basketball.svg', note: 'Найди игроков' },
+  { name: 'Футбол', key: 'football', image: '/visuals/football.svg', note: 'Играй вместе' },
+  { name: 'Тренажёрный зал', key: 'gym', image: '/visuals/gym.svg', note: 'Тренируйся с кем-то' },
 ];
 
 function sportLabel(key: string) {
@@ -93,7 +93,7 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
       </header>
 
       <section className="iskra-home-hero relative isolate overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#191a1e]">
-        <img src="https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=1600&q=85" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-30" />
+        <img src="/visuals/sport-court-hero.svg" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-30" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#101114]/95 via-[#101114]/85 to-[#101114]/45" />
         <div className="grid min-h-[230px] items-center gap-6 px-5 py-6 sm:px-8 sm:py-7 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="max-w-2xl">
