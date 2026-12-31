@@ -10,7 +10,7 @@ test('an unread-message query failure is not converted into a zero count', () =>
   assert.match(messages, /if \(error\) throw error/);
   assert.match(app, /useState<number \| null>\(null\)/);
   assert.match(app, /setUnreadMessagesCount\(null\)/);
-  assert.match(app, /if \(active\) setUnreadMessagesCount\(count\)/);
+  assert.match(app, /const messageCount = await getUnreadTotal\(\);[\s\S]*?setUnreadMessagesCount\(messageCount\)/);
   assert.match(app, /if \(!user\?\.id\)[\s\S]*?setUnreadMessagesCount\(0\)/);
 });
 
