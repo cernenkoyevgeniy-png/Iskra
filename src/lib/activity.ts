@@ -11,6 +11,7 @@ export type ActivityKind =
   | 'group_invitation_accepted'
   | 'group_invitation_declined'
   | 'event_registration_created'
+  | 'event_registration_cancelled'
   | 'event_submission_approved'
   | 'event_submission_rejected'
   | 'event_cancelled'
