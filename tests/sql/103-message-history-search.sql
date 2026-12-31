@@ -74,7 +74,7 @@ BEGIN
     RAISE EXCEPTION 'Message-search rate-limit action is not registered';
   END IF;
 
-  v_definition := regexp_replace(lower(pg_get_functiondef(v_private)), '\\s+', ' ', 'g');
+  v_definition := regexp_replace(lower(pg_get_functiondef(v_private)), E'\\s+', ' ', 'g');
 
   IF position('auth.uid()' IN v_definition) = 0
      OR position('private.is_current_user_active()' IN v_definition) = 0
