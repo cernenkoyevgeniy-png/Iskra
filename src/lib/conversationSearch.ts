@@ -16,7 +16,7 @@ export function filterConversations<T extends ConversationSearchFields>(
   query: string,
   unreadOnly = false,
 ): T[] {
-  const terms = normalizeSearchText(query).trim().split(/\\s+/).filter(Boolean);
+  const terms = normalizeSearchText(query).trim().split(/\s+/).filter(Boolean);
 
   return conversations.filter((conversation) => {
     if (unreadOnly && conversation.unread <= 0) return false;

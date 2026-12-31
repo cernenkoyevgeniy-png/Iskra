@@ -15,10 +15,10 @@ test('an unread-message query failure is not converted into a zero count', () =>
 });
 
 test('the unread message count has one owner and is refreshed by the unified badge poller', () => {
-  assert.equal((app.match(/getUnreadTotal\\(\\)/g) ?? []).length, 1);
+  assert.equal((app.match(/getUnreadTotal\(\)/g) ?? []).length, 1);
   assert.equal(app.includes('refreshUnreadCount'), false);
-  assert.match(app, /setUnreadActivityCount\\(null\\);[\\s\\S]*?setUnreadMessagesCount\\(null\\);/);
-  assert.match(app, /await refreshActivityCount\\(\\)/);
+  assert.match(app, /setUnreadActivityCount\(null\);[\s\S]*?setUnreadMessagesCount\(null\);/);
+  assert.match(app, /await refreshActivityCount\(\)/);
 });
 
 test('the navigation visibly distinguishes unknown unread count from a known empty inbox', () => {
