@@ -4,6 +4,7 @@ import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { supabase } from '@/lib/supabase';
 import { getUnreadTotal } from '@/lib/messages';
 import { countMyUnreadMatchNotifications } from '@/lib/matches';
+import { countMyUnreadActivityNotifications } from '@/lib/activity';
 import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
@@ -22,6 +23,7 @@ const EventsPage = lazy(() => import('@/components/EventsPage'));
 const MatchesPage = lazy(() => import('@/components/MatchesPage'));
 const ProfilePage = lazy(() => import('@/components/ProfilePage'));
 const ModerationPage = lazy(() => import('@/components/ModerationPage'));
+const ActivityPage = lazy(() => import('@/components/ActivityPage'));
 
 type SafetyRole = 'operator' | 'appeal_reviewer' | 'none' | 'conflict';
 
@@ -34,7 +36,46 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
   const [newReportCount, setNewReportCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number | null>(null);
   const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState<number | null>(null);
+  const [unreadActivityCount, setUnreadActivityCount] = useState<number | null>(null);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
+
+  const refreshActivityCount = useCallback(async () => {
+    if (!user?.id) {
+      setUnreadActivityCount(0);
+      return;
+    }
+    try {
+      const count = await countMyUnreadActivityNotifications();
+      setUnreadActivityCount(count);
+    } catch {
+      setUnreadActivityCount(null);
+      console.warn('Could not refresh the unread activity counter');
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    setUnreadActivityCount(null);
+    if (!user?.id) {
+      setUnreadActivityCount(0);
+      return;
+    }
+    let active = true;
+    let inFlight = false;
+    const refresh = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      await refreshActivityCount();
+      inFlight = false;
+    };
+    void refresh();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refresh();
+    }, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [refreshActivityCount, user?.id]);
 
   // A role revocation must also close an already-open moderation view.
   useEffect(() => {
@@ -168,7 +209,7 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
-      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} unreadMatchNotificationsCount={unreadMatchNotificationsCount} />
+      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} unreadMatchNotificationsCount={unreadMatchNotificationsCount} unreadActivityCount={unreadActivityCount} />
       <main className="app-shell-main">
         <Suspense fallback={
           <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
@@ -194,6 +235,7 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
           )}
           {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
           {tab === 'events' && <EventsPage />}
+          {tab === 'activity' && <ActivityPage onNavigate={navigateTo} onOpenChat={openChat} onUnreadCountChange={refreshActivityCount} />}
           {tab === 'profile' && <ProfilePage />}
           {tab === 'moderation' && isModerator && <ModerationPage key={safetyRole} />}
         </Suspense>
