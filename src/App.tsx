@@ -25,7 +25,7 @@ const ModerationPage = lazy(() => import('@/components/ModerationPage'));
 
 type SafetyRole = 'operator' | 'appeal_reviewer' | 'none' | 'conflict';
 
-function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTab: Tab }) {
+function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolean; safetyRole: SafetyRole; initialTab: Tab }) {
   const { user } = useAuth();
   // Direct /admin navigation is supported, while the moderator UI remains role-gated.
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -195,7 +195,7 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
           {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
           {tab === 'events' && <EventsPage />}
           {tab === 'profile' && <ProfilePage />}
-          {tab === 'moderation' && isModerator && <ModerationPage />}
+          {tab === 'moderation' && isModerator && <ModerationPage key={safetyRole} />}
         </Suspense>
       </main>
     </div>
@@ -450,7 +450,7 @@ function Gate() {
     );
   }
 
-  return <AppShell key={user?.id ?? 'signed-out'} isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'home'} />;
+  return <AppShell key={user?.id ?? 'signed-out'} isModerator={isModerator} safetyRole={safetyRole ?? 'none'} initialTab={isAdminRoute ? 'moderation' : 'home'} />;
 }
 
 export default function App() {
