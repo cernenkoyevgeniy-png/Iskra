@@ -1,6 +1,6 @@
 # Iskra staging — verified technical status (31 December 2026)
 
-This record captures read-only checks and one narrowly scoped security correction made on the isolated staging project. It is not a production release approval.
+This record captures read-only checks and two narrowly scoped security corrections made on the isolated staging project. It is not a production release approval.
 
 ## Target and isolation
 
@@ -17,11 +17,12 @@ The Supabase migration listing returned 119 applied migration entries, latest:
 
 - `20261228000800_repair_group_invitation_lifecycle`
 
-The release-candidate branch adds:
+The release-candidate branch adds two pending repository migrations:
 
 - `20261231010000_revoke_legacy_cityless_profile_search`
+- `20261231020000_revoke_legacy_cityless_match_cards`
 
-That repository migration is not yet recorded in the staging migration history. The normal pinned Supabase CLI deployment must still apply it and record its repository version.
+Neither repository migration is yet recorded in the staging migration history. The normal pinned Supabase CLI deployment must still apply both and record their repository versions.
 
 ## Staging security hotfix: legacy profile search
 
@@ -46,6 +47,36 @@ The staging database then returned these verified privileges:
 | anon can execute four-argument city-scoped function | false |
 
 The corresponding repository migration contains the same revocation and regression checks. Because the staging correction was executed as a direct, narrowly scoped SQL hotfix, it has **not** been recorded as a repository migration yet. Applying the pending migration through the pinned CLI workflow remains required; the revocation is idempotent and the migration verifies the expected privileges.
+
+
+## Staging security hotfix: legacy city-less sports partner cards
+
+A read-only privilege check found that the old one-argument function
+`public.get_match_cards(integer)` remained executable by `authenticated`.
+Its private implementation has no city predicate, while the current client
+uses the two-argument city-scoped function.
+
+The one-argument RPC was revoked on **Iskra-staging only**:
+
+```sql
+REVOKE ALL ON FUNCTION public.get_match_cards(integer)
+  FROM PUBLIC, anon, authenticated;
+```
+
+A post-change privilege check confirmed:
+
+| Check | Result |
+|---|---:|
+| anon can execute legacy one-argument RPC | false |
+| authenticated can execute legacy one-argument RPC | false |
+| authenticated can execute two-argument city-scoped RPC | true |
+| anon can execute two-argument city-scoped RPC | false |
+
+The new repository migration repeats and verifies the permission change. As with
+the profile-search hotfix above, this direct staging correction is not recorded
+in migration history until the pinned Supabase CLI workflow applies the
+corresponding repository migration.
+
 
 ## Edge Functions and safety controls
 
