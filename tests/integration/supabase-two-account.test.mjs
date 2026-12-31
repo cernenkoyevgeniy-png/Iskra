@@ -385,7 +385,7 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     const groupMessagePayload = {
       group_id: groupId,
       sender_id: userB.id,
-      body: 'integration group message',
+      body: 'Волейбол тренировка в субботу',
       client_message_id: groupClientMessageId,
     };
     const groupMessage = await accountB
@@ -437,7 +437,109 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .eq('id', groupMessage.data.id)
       .single();
     ensureNoError(persistedGroupMessage.error, 'Reload group message history');
-    assert.equal(persistedGroupMessage.data.body, 'integration group message');
+    assert.equal(persistedGroupMessage.data.body, groupMessagePayload.body);
+
+    // Search must find the signed-in user's current group history.
+    const groupHistorySearch = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'group',
+      p_limit: 20,
+    });
+    ensureNoError(groupHistorySearch.error, 'Search current group message history');
+    assert.ok(
+      (groupHistorySearch.data ?? []).some(
+        (item) => item.message_id === groupMessage.data.id && item.group_id === groupId,
+      ),
+      'Group search must return a user-authored message from a group the account belongs to',
+    );
+
+    // A group conversation appears as one synthetic Activity row, not one row per message.
+    const groupActivityBeforeRead = await accountA.rpc('list_my_activity_notifications', {
+      p_limit: 100,
+      p_category: 'communities',
+    });
+    ensureNoError(groupActivityBeforeRead.error, 'Load community activity before reading the group message');
+    const unreadGroupActivity = (groupActivityBeforeRead.data ?? []).find(
+      (item) => item.kind === 'group_message_conversation' && item.entity_id === groupId,
+    );
+    assert.ok(unreadGroupActivity, 'Unread group messages must appear in the Activity center');
+    assert.equal(Number(unreadGroupActivity.unread_count), 1, 'Group Activity row must aggregate the unread message count');
+
+    const markGroupActivityRead = await accountA.rpc('mark_my_activity_notification_read', {
+      p_notification_id: unreadGroupActivity.notification_id,
+      p_kind: unreadGroupActivity.kind,
+    });
+    ensureNoError(markGroupActivityRead.error, 'Mark group Activity row as read');
+
+    const groupActivityAfterRead = await accountA.rpc('list_my_activity_notifications', {
+      p_limit: 100,
+      p_category: 'communities',
+    });
+    ensureNoError(groupActivityAfterRead.error, 'Reload community activity after reading the group message');
+    assert.equal(
+      (groupActivityAfterRead.data ?? []).filter(
+        (item) => item.kind === 'group_message_conversation' && item.entity_id === groupId,
+      ).length,
+      0,
+      'A group conversation must leave unread Activity after its messages are marked read',
+    );
+
+    // Incoming direct messages must appear as an unread conversation and be searchable.
+    const incomingSearchMessage = await accountB
+      .from('direct_messages')
+      .insert({
+        sender_id: userB.id,
+        recipient_id: userA.id,
+        body: 'Волейбол личная тренировка поиск',
+      })
+      .select('id,body')
+      .single();
+    ensureNoError(incomingSearchMessage.error, 'Send searchable direct message from Account B to Account A');
+
+    const directHistorySearch = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'direct',
+      p_limit: 20,
+    });
+    ensureNoError(directHistorySearch.error, 'Search direct message history');
+    assert.ok(
+      (directHistorySearch.data ?? []).some(
+        (item) => item.message_id === incomingSearchMessage.data.id
+          && item.other_user_id === userB.id
+          && item.message_type === 'direct',
+      ),
+      'Direct search must include a searchable incoming message from the conversation peer',
+    );
+
+    const dmActivityBeforeRead = await accountA.rpc('list_my_activity_notifications', {
+      p_limit: 100,
+      p_category: 'messages',
+    });
+    ensureNoError(dmActivityBeforeRead.error, 'Load unread direct-message Activity');
+    const unreadDmActivity = (dmActivityBeforeRead.data ?? []).find(
+      (item) => item.kind === 'message_conversation' && item.actor_id === userB.id,
+    );
+    assert.ok(unreadDmActivity, 'Incoming direct messages must appear in Activity');
+    assert.equal(Number(unreadDmActivity.unread_count), 1, 'Direct-message Activity row must aggregate unread messages');
+
+    const markDmActivityRead = await accountA.rpc('mark_my_activity_notification_read', {
+      p_notification_id: unreadDmActivity.notification_id,
+      p_kind: unreadDmActivity.kind,
+    });
+    ensureNoError(markDmActivityRead.error, 'Mark direct-message Activity row as read');
+
+    const dmActivityAfterRead = await accountA.rpc('list_my_activity_notifications', {
+      p_limit: 100,
+      p_category: 'messages',
+    });
+    ensureNoError(dmActivityAfterRead.error, 'Reload direct-message Activity after reading');
+    assert.equal(
+      (dmActivityAfterRead.data ?? []).filter(
+        (item) => item.kind === 'message_conversation' && item.actor_id === userB.id,
+      ).length,
+      0,
+      'A direct conversation must leave unread Activity after messages are marked read',
+    );
 
     // An admin can remove a regular member. The affected row must be returned,
     // a system event must be recorded, and the removed account must lose chat access.
@@ -515,6 +617,17 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .maybeSingle();
     ensureNoError(formerCreatorMembership.error, 'Verify former creator membership is gone');
     assert.equal(formerCreatorMembership.data, null, 'Former creator must be removed after leaving');
+
+    const formerMemberGroupSearch = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'group',
+      p_limit: 20,
+    });
+    ensureNoError(formerMemberGroupSearch.error, 'Search after leaving a group');
+    assert.ok(
+      !(formerMemberGroupSearch.data ?? []).some((item) => item.message_id === groupMessage.data.id),
+      'A former group member must lose the ability to search the old group history',
+    );
 
     const successorMembership = await accountB
       .from('group_members')
@@ -701,6 +814,28 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .from('direct_messages')
       .insert({ sender_id: userB.id, recipient_id: userA.id, body: 'must also be denied' });
     assert.ok(blockedSendReverse.error, 'The blocked account must not send new DMs either');
+
+    const blockedHistorySearchA = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'direct',
+      p_limit: 20,
+    });
+    ensureNoError(blockedHistorySearchA.error, 'Search direct history after blocking the peer');
+    assert.ok(
+      !(blockedHistorySearchA.data ?? []).some((item) => item.other_user_id === userB.id),
+      'Direct-message search must hide conversations when the current user blocked the peer',
+    );
+
+    const blockedHistorySearchB = await accountB.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'direct',
+      p_limit: 20,
+    });
+    ensureNoError(blockedHistorySearchB.error, 'Search direct history as the blocked peer');
+    assert.ok(
+      !(blockedHistorySearchB.data ?? []).some((item) => item.other_user_id === userA.id),
+      'Direct-message search must also hide conversations when the current user is blocked by the peer',
+    );
   } finally {
     if (userA && userB && blockCreated) {
       await accountA
