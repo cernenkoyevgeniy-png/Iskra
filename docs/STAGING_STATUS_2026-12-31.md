@@ -169,3 +169,15 @@ The no-policy tables are intentionally deny-by-default for several private or un
 - Adult safeguarding appointments and independent legal/privacy sign-off remain outstanding.
 
 **Release decision: NO-GO.** Keep public signup and match/event publishing disabled. Local CI and this staging hotfix do not establish production readiness.
+
+
+## Controlled migration deployment
+
+After successful CI #1242, the release-candidate branch is requesting the
+pinned, migration-only deployment gate for the fixed Iskra-staging project
+ref `gukdrvrqjcffgtyzaqpn`. The push gate checks the required staging access
+token and database password, links only that fixed ref, runs
+`supabase db push --linked --yes`, and prints the migration history.
+
+This gate does not deploy Edge Functions or run hosted two-account tests.
+Production and the shared project remain outside the target allow-list.
