@@ -1,6 +1,6 @@
 # Iskra staging — verified technical status (31 December 2026)
 
-This record captures read-only checks and three narrowly scoped security corrections made on the isolated staging project. It is not a production release approval.
+This record captures read-only checks and four narrowly scoped security corrections made on the isolated staging project. It is not a production release approval.
 
 ## Target and isolation
 
@@ -17,13 +17,14 @@ The Supabase migration listing returned 119 applied migration entries, latest:
 
 - `20261228000800_repair_group_invitation_lifecycle`
 
-The release-candidate branch adds three pending repository migrations:
+The release-candidate branch adds four pending repository migrations:
 
 - `20261231010000_revoke_legacy_cityless_profile_search`
 - `20261231020000_revoke_legacy_cityless_match_cards`
 - `20261231030000_revoke_legacy_cityless_recommendations`
+- `20261231040000_fix_sport_community_city_fallback`
 
-None of these repository migrations is yet recorded in the staging migration history. The normal pinned Supabase CLI deployment must still apply all three and record their repository versions.
+None of these repository migrations is yet recorded in the staging migration history. The normal pinned Supabase CLI deployment must still apply all four and record their repository versions.
 
 ## Staging security hotfix: legacy profile search
 
@@ -106,6 +107,35 @@ The post-change privilege check confirmed:
 The corresponding repository migration repeats and verifies the change. The
 staging correction is not recorded in migration history until the pinned
 Supabase CLI workflow applies the migration normally.
+
+
+
+## Staging security hotfix: null-city public community discovery
+
+A function-definition audit found that
+`private.iskra_rpc_search_sport_communities(...)` treated a NULL or blank
+`p_city` as “all cities”. A caller could therefore omit the city parameter
+and receive public sports communities outside the caller's city.
+
+The staging helper now reads the authenticated caller's profile city and uses
+it whenever `p_city` is NULL or blank. The result query always applies an
+equality predicate; there is no `v_city IS NULL OR ...` global bypass.
+
+The post-change staging verification returned:
+
+| Check | Result |
+|---|---:|
+| authenticated can execute public wrapper | true |
+| anon can execute public wrapper | false |
+| authenticated can execute private helper | true |
+| anon can execute private helper | false |
+| helper falls back to caller city | true |
+| global NULL bypass remains | false |
+
+The new repository migration repeats and verifies the hotfix. As with the
+three permission revocations above, this direct staging correction is not
+recorded in migration history until the pinned Supabase CLI applies all four
+pending repository migrations and records their exact versions.
 
 
 ## Edge Functions and safety controls
