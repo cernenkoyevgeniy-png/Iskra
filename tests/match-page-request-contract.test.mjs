@@ -49,3 +49,12 @@ const chatPage = await readFile(new URL('../src/components/ChatsPage.tsx', impor
 test('direct chat UI is keyed by peer so messages and drafts cannot cross conversations', () => {
   assert.match(chatPage, /<ConversationView\s+key=\{activeUser\.id\}\s+other=\{activeUser\}/);
 });
+
+
+const peoplePage = await readFile(new URL('../src/components/PeoplePage.tsx', import.meta.url), 'utf8');
+const matchPage = page;
+
+test('viewed profile modals are keyed by user so stale profile state cannot cross identities', () => {
+  assert.match(peoplePage, /<UserProfileModal\s+key=\{profileUserId\}\s+userId=\{profileUserId\}/);
+  assert.match(matchPage, /<UserProfileModal\s+key=\{profileUserId\}\s+userId=\{profileUserId\}/);
+});
