@@ -52,7 +52,7 @@ test('signed-in home and reusable hero use first-party sport artwork only', asyn
   ]) {
     const svg = await read(asset);
     assert.match(svg, /<svg[\s>]/);
-    assert.doesNotMatch(svg, /<script|https?:\/\//i);
+    assert.doesNotMatch(svg, /<script|https?:\/\/(?!www\.w3\.org)/i);
   }
 });
 
