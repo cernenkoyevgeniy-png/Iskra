@@ -211,9 +211,14 @@ REVOKE ALL ON FUNCTION private.iskra_capture_event_registration_activity()
   FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TRIGGER iskra_activity_event_registration_created
-AFTER INSERT OR UPDATE OF status ON public.event_registrations
+AFTER INSERT ON public.event_registrations
 FOR EACH ROW
-WHEN (NEW.status = 'registered' AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM NEW.status))
+EXECUTE FUNCTION private.iskra_capture_event_registration_activity();
+
+CREATE TRIGGER iskra_activity_event_registration_reactivated
+AFTER UPDATE OF status ON public.event_registrations
+FOR EACH ROW
+WHEN (OLD.status IS DISTINCT FROM NEW.status)
 EXECUTE FUNCTION private.iskra_capture_event_registration_activity();
 
 -- Notify the proposal owner of moderation decisions and registered participants of
