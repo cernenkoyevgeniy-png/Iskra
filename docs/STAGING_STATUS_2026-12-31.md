@@ -203,3 +203,28 @@ The isolated Supabase project remains `ACTIVE_HEALTHY`. The connected shared pro
 - Adult safeguarding appointments and independent legal/privacy sign-off remain outstanding.
 
 **Release decision: NO-GO.** Keep public signup and match/event publishing disabled. Local CI and the successful staging migration are meaningful technical progress, but do not establish production readiness.
+
+
+## Preview wiring and remaining acceptance — 31 December 2026
+
+The Vercel project `iskra-audit-preview` had no Preview environment variables attached to the current PR branch. Two public, branch-specific variables have now been created and independently re-listed:
+
+- `VITE_SUPABASE_URL` → `https://gukdrvrqjcffgtyzaqpn.supabase.co`
+- `VITE_SUPABASE_ANON_KEY` → the modern public Supabase publishable key for Iskra-staging.
+
+Both variables have target `preview` and Git branch `iskra/ui-safety-role-gating-2026-12-31` only. No Production or other branch variable was updated. These are public client configuration values, not service-role secrets. The next Preview build must be checked to confirm the generated client bundle points to Iskra-staging.
+
+### HTTP smoke test versus browser acceptance
+
+A read-only fetch of the Preview root returned HTTP 200 and the expected Russian ISKRA SPORT HTML shell. Security headers were present, including CSP, HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy and a restrictive Permissions-Policy. This is only an HTTP/static-shell check.
+
+A real browser session has **not** been run: no isolated hosted test users are configured, and no interactive browser automation was used. Therefore sign-in, session switching, /admin role denial, groups, DMs, message realtime, match/event interactions, mobile layout, account deletion, and password recovery are still not manually accepted. Do not equate Vercel READY or HTTP 200 with end-to-end browser acceptance.
+
+### Other remaining items that require an owner or external professional
+
+- **Disposable hosted accounts:** the Supabase connector in this workspace cannot create Auth users, and the GitHub connector cannot write repository Actions secrets. A project owner must create two synthetic, disposable staging accounts and store their credentials only as GitHub Actions secrets; do not send passwords in chat.
+- **Email:** Resend read-only inventory returned no sender domains. Existing API-key metadata was left untouched. No domain, DNS, SMTP setting, sender identity or mail delivery was created or tested. The owner must provide a domain they control and an approved sender address before DNS and SMTP setup can proceed.
+- **Backups:** the available Supabase connector exposes project restore but not backup creation/listing or a logical export. No restore was attempted. The project owner must create/export the backup through the supported owner-controlled backup path and verify restoration into an isolated target.
+- **External approvals:** no two adult safeguarding roles are appointed. An independent qualified lawyer has not approved the operator, localization, messenger/ORI classification, minors/guardian model, notices, retention or final documents. See [LEGAL_COUNSEL_HANDOFF_2026-12-31.md](LEGAL_COUNSEL_HANDOFF_2026-12-31.md).
+
+**Release decision remains NO-GO.** Public registration and match/event publishing remain disabled.
