@@ -613,7 +613,7 @@ function GroupChatView({
             a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
           );
         });
-        if (latest.some((message) => message.sender_id !== user?.id && message.message_type === 'user')) {
+        if (latest.some((row) => row.sender_id !== user?.id && row.message_type === 'user')) {
           void markVisibleMessagesRead();
         }
       } catch (error) {
