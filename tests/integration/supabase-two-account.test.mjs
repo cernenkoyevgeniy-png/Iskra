@@ -313,6 +313,56 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .eq('id', userB.id);
     ensureNoError(restoreMatchVisibility.error, 'Restore Account B Match privacy');
 
+    const firstLike = await accountA.rpc('record_swipe', {
+      p_target_id: userB.id,
+      p_action: 'like',
+    });
+    ensureNoError(firstLike.error, 'Account A likes Account B');
+    assert.equal(firstLike.data?.matched, false, 'A one-sided like must not create a mutual Match');
+
+    const reciprocalLike = await accountB.rpc('record_swipe', {
+      p_target_id: userA.id,
+      p_action: 'like',
+    });
+    ensureNoError(reciprocalLike.error, 'Account B reciprocates the Match');
+    assert.equal(reciprocalLike.data?.matched, true, 'A reciprocal like must create a mutual Match');
+    const mutualMatchId = reciprocalLike.data?.match_id;
+    assert.ok(typeof mutualMatchId === 'string' && mutualMatchId, 'The mutual Match must return its ID');
+
+    const [matchesForA, matchesForB] = await Promise.all([
+      accountA.rpc('list_my_matches'),
+      accountB.rpc('list_my_matches'),
+    ]);
+    ensureNoError(matchesForA.error, 'List Match results for Account A');
+    ensureNoError(matchesForB.error, 'List Match results for Account B');
+    assert.ok(
+      (matchesForA.data ?? []).some((item) => item.id === userB.id && item.match_id === mutualMatchId),
+      'Account A must see Account B in the mutual Match list',
+    );
+    assert.ok(
+      (matchesForB.data ?? []).some((item) => item.id === userA.id && item.match_id === mutualMatchId),
+      'Account B must see Account A in the mutual Match list',
+    );
+
+    const [activityForA, activityForB] = await Promise.all([
+      accountA.rpc('list_my_activity_notifications', { p_limit: 100, p_category: 'matches' }),
+      accountB.rpc('list_my_activity_notifications', { p_limit: 100, p_category: 'matches' }),
+    ]);
+    ensureNoError(activityForA.error, 'Load Match activity for Account A');
+    ensureNoError(activityForB.error, 'Load Match activity for Account B');
+    assert.ok(
+      (activityForA.data ?? []).some(
+        (item) => item.kind === 'mutual_sports_match' && item.entity_id === userB.id,
+      ),
+      'Account A must receive a private Activity notification about the mutual Match',
+    );
+    assert.ok(
+      (activityForB.data ?? []).some(
+        (item) => item.kind === 'mutual_sports_match' && item.entity_id === userA.id,
+      ),
+      'Account B must receive a private Activity notification about the mutual Match',
+    );
+
     const groupName = `Integration ${randomUUID().slice(0, 8)}`;
     const createdGroup = await accountA.rpc('create_group', {
       p_name: groupName,
@@ -674,7 +724,7 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     const directMessagePayload = {
       sender_id: userA.id,
       recipient_id: userB.id,
-      body: 'integration direct message',
+      body: 'Волейбол личное сообщение автора',
       client_message_id: clientMessageId,
     };
     const dm = await accountA
@@ -684,6 +734,21 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .single();
     ensureNoError(dm.error, 'Send direct message');
     assert.equal(dm.data.client_message_id, clientMessageId);
+
+    const outgoingHistorySearch = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'direct',
+      p_limit: 20,
+    });
+    ensureNoError(outgoingHistorySearch.error, 'Search a direct message sent by the current account');
+    assert.ok(
+      (outgoingHistorySearch.data ?? []).some(
+        (item) => item.message_id === dm.data.id
+          && item.sender_id === userA.id
+          && item.other_user_id === userB.id,
+      ),
+      'Direct search must include a searchable outgoing message from the current user',
+    );
 
     // Replaying the same logical send with the same idempotency key must be
     // rejected by the unique constraint, then reconciled to the original row.
@@ -751,6 +816,17 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .update({ body: '', deleted_at: new Date().toISOString() })
       .eq('id', dm.data.id);
     ensureNoError(softDelete.error, 'Sender may soft-delete a message once');
+
+    const deletedHistorySearch = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'direct',
+      p_limit: 20,
+    });
+    ensureNoError(deletedHistorySearch.error, 'Search after soft-deleting a direct message');
+    assert.ok(
+      !(deletedHistorySearch.data ?? []).some((item) => item.message_id === dm.data.id),
+      'A soft-deleted direct message must no longer appear in message history search',
+    );
 
     const restoreAttempt = await accountA
       .from('direct_messages')
@@ -836,6 +912,32 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       !(blockedHistorySearchB.data ?? []).some((item) => item.other_user_id === userA.id),
       'Direct-message search must also hide conversations when the current user is blocked by the peer',
     );
+
+    const matchesAfterBlockA = await accountA.rpc('list_my_matches');
+    ensureNoError(matchesAfterBlockA.error, 'Reload Match list for the blocker');
+    assert.ok(
+      !(matchesAfterBlockA.data ?? []).some((item) => item.id === userB.id),
+      'An existing Match must disappear from the blocker’s list after blocking the peer',
+    );
+
+    const matchesAfterBlockB = await accountB.rpc('list_my_matches');
+    ensureNoError(matchesAfterBlockB.error, 'Reload Match list for the blocked account');
+    assert.ok(
+      !(matchesAfterBlockB.data ?? []).some((item) => item.id === userA.id),
+      'An existing Match must also disappear from the blocked account’s list',
+    );
+
+    const swipeAfterBlockA = await accountA.rpc('record_swipe', {
+      p_target_id: userB.id,
+      p_action: 'like',
+    });
+    assert.ok(swipeAfterBlockA.error, 'A blocked user must not create or renew a Match swipe');
+
+    const swipeAfterBlockB = await accountB.rpc('record_swipe', {
+      p_target_id: userA.id,
+      p_action: 'like',
+    });
+    assert.ok(swipeAfterBlockB.error, 'The blocked account must not create or renew a Match swipe');
   } finally {
     if (userA && userB && blockCreated) {
       await accountA
