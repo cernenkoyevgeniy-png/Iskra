@@ -42,3 +42,10 @@ test('people recommendations use only the explicit city-scoped server RPC', () =
   assert.match(profileService, /supabase\.rpc\('list_recommended', \{\s*limit_count: limit,\s*city_filter: city\s*\}\)/);
   assert.doesNotMatch(profileService, /supabase\.rpc\('list_recommended', \{\s*limit_count: limit\s*\}\)/);
 });
+
+
+const chatPage = await readFile(new URL('../src/components/ChatsPage.tsx', import.meta.url), 'utf8');
+
+test('direct chat UI is keyed by peer so messages and drafts cannot cross conversations', () => {
+  assert.match(chatPage, /<ConversationView\s+key=\{activeUser\.id\}\s+other=\{activeUser\}/);
+});
