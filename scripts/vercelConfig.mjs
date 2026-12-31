@@ -1,4 +1,4 @@
-const PROJECT_HOST_PATTERN = /^[a-z0-9]{20}\.supabase\.co$/;
+const PROJECT_HOST_PATTERN = /^[a-z0-9]{20}\\.supabase\\.co$/;
 
 function parseSupabaseOrigin(value) {
   if (typeof value !== 'string' || value.length === 0) {
@@ -35,6 +35,12 @@ export function createVercelConfig(supabaseUrl) {
     parsedSupabaseUrl.origin,
     `wss://${parsedSupabaseUrl.host}`,
   ].join(' ');
+  const imageSources = [
+    "'self'",
+    'data:',
+    'blob:',
+    parsedSupabaseUrl.origin,
+  ].join(' ');
 
   const contentSecurityPolicy = [
     "default-src 'self'",
@@ -45,7 +51,7 @@ export function createVercelConfig(supabaseUrl) {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
-    "img-src 'self' data: blob: https:",
+    `img-src ${imageSources}`,
     `connect-src ${connectSources}`,
     "worker-src 'self' blob:",
     "media-src 'self' blob:",
