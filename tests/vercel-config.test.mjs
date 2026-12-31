@@ -26,6 +26,6 @@ test('security headers are configured on every Vercel route', () => {
 test('Vercel config fails closed when the deployment Supabase URL is absent', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../vercel.ts', import.meta.url), 'utf8');
-  assert.match(source, /process\\.env\\.VITE_SUPABASE_URL/);
+  assert.match(source, /process\.env\.VITE_SUPABASE_URL/);
   assert.match(source, /createVercelConfig/);
 });
