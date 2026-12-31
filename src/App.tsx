@@ -32,12 +32,20 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
   const [tab, setTab] = useState<Tab>(initialTab);
   const [peopleInitialSport, setPeopleInitialSport] = useState<string | null>(null);
   const [chatWith, setChatWith] = useState<string | null>(null);
+  const [chatInitialMessageId, setChatInitialMessageId] = useState<string | null>(null);
   const [communityInitialGroupId, setCommunityInitialGroupId] = useState<string | null>(null);
+  const [communityInitialMessageId, setCommunityInitialMessageId] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number | null>(null);
   const [unreadActivityCount, setUnreadActivityCount] = useState<number | null>(null);
-  const clearInitialChat = useCallback(() => setChatWith(null), []);
-  const clearInitialGroup = useCallback(() => setCommunityInitialGroupId(null), []);
+  const clearInitialChat = useCallback(() => {
+    setChatWith(null);
+    setChatInitialMessageId(null);
+  }, []);
+  const clearInitialGroup = useCallback(() => {
+    setCommunityInitialGroupId(null);
+    setCommunityInitialMessageId(null);
+  }, []);
 
   const refreshActivityCount = useCallback(async () => {
     if (!user?.id) {
@@ -151,13 +159,15 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
     setTab('people');
   };
 
-  const openChat = (userId: string) => {
+  const openChat = (userId: string, messageId: string | null = null) => {
     setChatWith(userId);
+    setChatInitialMessageId(messageId);
     navigateTo('chats');
   };
 
-  const openGroup = (groupId: string) => {
+  const openGroup = (groupId: string, messageId: string | null = null) => {
     setCommunityInitialGroupId(groupId);
+    setCommunityInitialMessageId(messageId);
     navigateTo('communities');
   };
 
@@ -177,11 +187,13 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
           {tab === 'chats' && (
             <ChatsPage
               initialUserId={chatWith}
+              initialMessageId={chatInitialMessageId}
               onClearInitial={clearInitialChat}
               onOpenGroups={() => setTab('communities')}
+              onOpenGroup={openGroup}
             />
           )}
-          {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} initialGroupId={communityInitialGroupId} onInitialGroupHandled={clearInitialGroup} onActivityRead={refreshActivityCount} />}
+          {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} initialGroupId={communityInitialGroupId} initialMessageId={communityInitialMessageId} onInitialGroupHandled={clearInitialGroup} onActivityRead={refreshActivityCount} />}
           {tab === 'events' && <EventsPage />}
           {tab === 'activity' && <ActivityPage onNavigate={navigateTo} onOpenChat={openChat} onOpenGroup={openGroup} onUnreadCountChange={refreshActivityCount} unreadTotal={unreadActivityCount} />}
           {tab === 'profile' && <ProfilePage />}
