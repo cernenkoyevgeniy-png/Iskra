@@ -214,7 +214,7 @@ export default function AppNav({
           tabIndex={-1}
           aria-label="Закрыть дополнительную навигацию"
           onClick={closeMoreMenu}
-          className="fixed inset-0 z-[39] bg-transparent"
+          className="fixed inset-0 z-[39] bg-transparent lg:hidden"
         />
       )}
       <nav
