@@ -23,6 +23,8 @@ const MatchesPage = lazy(() => import('@/components/MatchesPage'));
 const ProfilePage = lazy(() => import('@/components/ProfilePage'));
 const ModerationPage = lazy(() => import('@/components/ModerationPage'));
 
+type SafetyRole = 'operator' | 'appeal_reviewer' | 'none' | 'conflict';
+
 function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTab: Tab }) {
   const { user } = useAuth();
   // Direct /admin navigation is supported, while the moderator UI remains role-gated.
@@ -33,6 +35,15 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number | null>(null);
   const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState<number | null>(null);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
+
+  // A role revocation must also close an already-open moderation view.
+  useEffect(() => {
+    if (isModerator || tab !== 'moderation') return;
+    setTab('home');
+    if (window.location.pathname === '/admin' || window.location.pathname === '/admin/') {
+      window.history.replaceState(null, '', '/');
+    }
+  }, [isModerator, tab]);
 
   // A lightweight in-app reminder for signed-in moderators. This is not a
   // substitute for a staffed duty rota or an external alerting channel.
@@ -197,6 +208,52 @@ function Gate() {
   const [restrictionChecking, setRestrictionChecking] = useState(false);
   const [restrictionCheckError, setRestrictionCheckError] = useState(false);
   const [restrictionStatusToken, setRestrictionStatusToken] = useState<string | null>(null);
+  const moderatorClaimPresent = user?.app_metadata?.role === 'moderator';
+  const currentAccessToken = session?.access_token ?? null;
+  const [safetyRole, setSafetyRole] = useState<SafetyRole | null>(null);
+  const [safetyRoleToken, setSafetyRoleToken] = useState<string | null>(null);
+
+  // app_metadata is only a hint to decide whether to query the privileged role.
+  // The actual UI grant comes from the live owner-controlled assignment ledger.
+  useEffect(() => {
+    setSafetyRole(null);
+    setSafetyRoleToken(null);
+    if (!currentAccessToken || loading || recovery || !moderatorClaimPresent) return;
+
+    let active = true;
+    let inFlight = false;
+    const refreshSafetyRole = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      try {
+        const { data, error } = await supabase.rpc('get_my_safety_role');
+        if (!active) return;
+        const verifiedRole: SafetyRole =
+          data === 'operator' || data === 'appeal_reviewer' || data === 'conflict'
+            ? data
+            : 'none';
+        setSafetyRole(error ? 'none' : verifiedRole);
+        setSafetyRoleToken(currentAccessToken);
+      } catch {
+        if (active) {
+          // A failed role lookup must never grant the moderation interface.
+          setSafetyRole('none');
+          setSafetyRoleToken(currentAccessToken);
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void refreshSafetyRole();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refreshSafetyRole();
+    }, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [currentAccessToken, loading, recovery, moderatorClaimPresent]);
 
   useEffect(() => {
     let active = true;
@@ -360,8 +417,24 @@ function Gate() {
     );
   }
 
-  const isModerator = user?.app_metadata?.role === 'moderator';
-  const isAdminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin';
+  const safetyRoleVerified = Boolean(currentAccessToken && safetyRoleToken === currentAccessToken);
+  const isModerator = Boolean(
+    moderatorClaimPresent && safetyRoleVerified
+      && (safetyRole === 'operator' || safetyRole === 'appeal_reviewer')
+  );
+  const isAdminRoute = window.location.pathname === '/admin' || window.location.pathname === '/admin/';
+
+  if (isAdminRoute && moderatorClaimPresent && !safetyRoleVerified) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-ink-950 px-5 text-white">
+        <section className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center">
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-white/60" />
+          <h1 className="mt-4 font-display text-lg font-bold">Проверяем права безопасности</h1>
+          <p role="status" className="mt-2 text-sm text-white/55">Доступ к служебному разделу проверяется по актуальному назначению.</p>
+        </section>
+      </main>
+    );
+  }
 
   if (isAdminRoute && !isModerator) {
     return (
