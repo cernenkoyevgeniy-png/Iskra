@@ -55,6 +55,12 @@ BEGIN
         'list_recommended','list_reports','record_swipe',
         'search_by_school','search_profiles','search_public_groups'
       )
+      -- The obsolete three-argument search overload is deliberately retained
+      -- only as a revoked compatibility tombstone, not an active RPC wrapper.
+      AND NOT (
+        p.proname = 'search_profiles'
+        AND pg_get_function_identity_arguments(p.oid) = 'nick_query text, interest_filter text[], limit_count integer'
+      )
       AND (p.prosecdef OR NOT (p.proconfig @> ARRAY['search_path=""']))
   ) THEN
     RAISE EXCEPTION 'Public RPC wrappers must be SECURITY INVOKER with an empty search_path';
@@ -130,8 +136,29 @@ BEGIN
     RAISE EXCEPTION 'school/class discovery must be disabled for authenticated browser clients';
   END IF;
 
-  IF public.search_profiles('__iskra_no_such_nickname__',ARRAY['__iskra_no_such_interest__'],1) <> '[]'::jsonb THEN
-    RAISE EXCEPTION 'search_profiles returned an unexpected fixture';
+  IF has_function_privilege(
+    'authenticated',
+    'public.search_profiles(text,text[],integer)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'legacy city-less search_profiles overload must remain revoked';
+  END IF;
+
+  IF NOT has_function_privilege(
+    'authenticated',
+    'public.search_profiles(text,text[],integer,text)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'authenticated users must retain city-scoped search_profiles access';
+  END IF;
+
+  IF public.search_profiles(
+    '__iskra_no_such_nickname__',
+    ARRAY['__iskra_no_such_interest__'],
+    1,
+    'Москва'
+  ) <> '[]'::jsonb THEN
+    RAISE EXCEPTION 'city-scoped search_profiles returned an unexpected fixture';
   END IF;
 
   SELECT count(*) INTO v_count
