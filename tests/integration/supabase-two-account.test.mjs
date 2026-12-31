@@ -394,7 +394,7 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .select('id,body,client_message_id')
       .single();
     ensureNoError(groupMessage.error, 'Send group message after joining');
-    assert.equal(groupMessage.data.body, 'integration group message');
+    assert.equal(groupMessage.data.body, groupMessagePayload.body);
     assert.equal(groupMessage.data.client_message_id, groupClientMessageId);
 
     const groupReplay = await accountB
