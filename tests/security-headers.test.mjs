@@ -12,7 +12,8 @@ function securityHeaders(supabaseUrl) {
 }
 
 function directive(csp, name) {
-  return csp.match(new RegExp(`(?:^|;\\s*)${name}\\s+([^;]+)`))?.[1] ?? '';
+  const entry = csp.split(';').map((part) => part.trim()).find((part) => part.startsWith(name + ' '));
+  return entry ? entry.slice(name.length).trim() : '';
 }
 
 test('Vercel response headers retain the restrictive baseline and CSP', () => {
@@ -30,7 +31,7 @@ test('Vercel response headers retain the restrictive baseline and CSP', () => {
   assert.match(csp, /frame-ancestors 'none'/);
   assert.match(csp, /style-src 'self' 'unsafe-inline'/);
   assert.match(csp, /font-src 'self' data:/);
-  assert.doesNotMatch(csp, /fonts\\.googleapis\\.com|fonts\\.gstatic\\.com/);
+  assert.doesNotMatch(csp, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
 });
 
 test('Preview CSP permits the isolated staging Supabase project only', () => {
@@ -43,12 +44,12 @@ test('Preview CSP permits the isolated staging Supabase project only', () => {
   assert.ok(connectSrc.includes('wss://gukdrvrqjcffgtyzaqpn.supabase.co'));
   assert.ok(!connectSrc.includes(PRODUCTION_URL));
   assert.ok(!connectSrc.includes('wss://exvtakhkwvfqhdsuajzk.supabase.co'));
-  assert.doesNotMatch(connectSrc, /(?:^|\\s)https:?(?:\\s|$)/);
-  assert.doesNotMatch(connectSrc, /(?:^|\\s)wss:?(?:\\s|$)/);
+  assert.ok(!connectSrc.split(/\s+/).includes('https:'));
+  assert.ok(!connectSrc.split(/\s+/).includes('wss:'));
 
-  assert.deepEqual(imgSrc.split(/\\s+/), ["'self'", 'data:', 'blob:', STAGING_URL]);
+  assert.deepEqual(imgSrc.split(/\s+/), ["'self'", 'data:', 'blob:', STAGING_URL]);
   assert.ok(!imgSrc.includes(PRODUCTION_URL));
-  assert.doesNotMatch(imgSrc, /(?:^|\\s)https:(?:\\s|$)/);
+  assert.ok(!imgSrc.split(/\s+/).includes('https:'));
 });
 
 test('Production CSP permits the shared Supabase project only', () => {
@@ -61,9 +62,9 @@ test('Production CSP permits the shared Supabase project only', () => {
   assert.ok(!connectSrc.includes(STAGING_URL));
   assert.ok(!connectSrc.includes('wss://gukdrvrqjcffgtyzaqpn.supabase.co'));
 
-  assert.deepEqual(imgSrc.split(/\\s+/), ["'self'", 'data:', 'blob:', PRODUCTION_URL]);
+  assert.deepEqual(imgSrc.split(/\s+/), ["'self'", 'data:', 'blob:', PRODUCTION_URL]);
   assert.ok(!imgSrc.includes(STAGING_URL));
-  assert.doesNotMatch(imgSrc, /(?:^|\\s)https:(?:\\s|$)/);
+  assert.ok(!imgSrc.split(/\s+/).includes('https:'));
 });
 
 test('CSP generation rejects missing, non-HTTPS and non-Supabase origins', () => {
