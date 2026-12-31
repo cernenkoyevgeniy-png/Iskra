@@ -84,3 +84,21 @@
 Публичная регистрация и публикация матчей/мероприятий остаются выключенными. Эта функция не отменяет необходимость hosted двухаккаунтной проверки, browser E2E, назначений двух отдельных совершеннолетних safeguarding-ответственных, юридического заключения, SMTP и проверенного backup/restore.
 
 Production и подключённый общий Supabase-проект не должны получать эту миграцию через текущий PR без отдельного review и owner approval.
+
+
+## Hosted staging deployment — independently verified 31 December 2026
+
+The migration `20261231180000_unified_activity_center` was applied by the pinned staging migration job in push CI [#1333](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/53011814714). The PR run [#1334](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/53011822421) completed verify, full local migration replay, all SQL regressions, and the staging configuration audit successfully; staging deployment was correctly skipped in the PR event to avoid a duplicate apply.
+
+Independent read-only verification against `Iskra-staging` confirmed:
+
+- Project status `ACTIVE_HEALTHY`; migration history has **124** entries, latest `20261231180000_unified_activity_center`.
+- `private.user_activity_notifications` exists, RLS is enabled, and row count is 0.
+- Direct SELECT is false for `anon`, `authenticated`, and `service_role`.
+- Internal RPC implementations are `SECURITY DEFINER` with `search_path=""`; public wrappers are `SECURITY INVOKER`; anon EXECUTE is false and authenticated EXECUTE is true for the four public RPCs.
+- All nine activity triggers are enabled.
+- Supabase warning-severity advisor checks returned **0 issues**.
+
+The latest branch Preview [is READY](https://iskra-audit-preview-9u3cwdmkk-iskra15.vercel.app/); its HTML returns HTTP 200 and its client bundle targets the staging project, not the shared Supabase project.
+
+The staging-only deployment is not a public release. The hosted two-account test and real authenticated UI flow remain untested because disposable test accounts have not yet been provisioned; full manual browser E2E is also still open. Keep signup and match/event publishing disabled.
