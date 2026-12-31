@@ -1,8 +1,7 @@
 import SparkMark from './SparkMark';
 import { Search, MessageCircle, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
 
-const SPARK_IMAGE =
-  'https://images.pexels.com/photos/10698375/pexels-photo-10698375.jpeg?auto=compress&cs=tinysrgb&h=900&w=1400';
+const SPARK_IMAGE = '/visuals/sport-court-hero.svg';
 
 export default function Hero() {
   return (
