@@ -2,8 +2,9 @@ import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
-  fetchConversations, fetchDirectMessages, sendDirectMessage, markConversationRead,
-  deleteDirectMessage, type ConversationRow,
+  fetchConversations, fetchDirectMessages, fetchDirectMessagesAround, fetchDirectMessagesAfter,
+  searchMyMessages, sendDirectMessage, markConversationRead, deleteDirectMessage,
+  type ConversationRow, type MessageSearchResult, type MessageSearchScope,
 } from '@/lib/messages';
 import { getProfile } from '@/lib/profiles';
 import type { DirectMessage, Profile } from '@/lib/types';
@@ -18,8 +19,10 @@ import MessageReportDialog from './MessageReportDialog';
 
 type Props = {
   initialUserId: string | null;
+  initialMessageId?: string | null;
   onClearInitial: () => void;
   onOpenGroups: () => void;
+  onOpenGroup: (groupId: string, messageId: string) => void;
 };
 
 function mergeDirectMessage(current: DirectMessage[], incoming: DirectMessage): DirectMessage[] {
@@ -30,17 +33,32 @@ function mergeDirectMessage(current: DirectMessage[], incoming: DirectMessage): 
   );
 }
 
-export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups }: Props) {
+export default function ChatsPage({
+  initialUserId,
+  initialMessageId = null,
+  onClearInitial,
+  onOpenGroups,
+  onOpenGroup,
+}: Props) {
   const { user } = useAuth();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [messageSearchQuery, setMessageSearchQuery] = useState('');
+  const [messageSearchScope, setMessageSearchScope] = useState<MessageSearchScope>('all');
+  const [messageSearchResults, setMessageSearchResults] = useState<MessageSearchResult[]>([]);
+  const [messageSearchLoading, setMessageSearchLoading] = useState(false);
+  const [messageSearchLoadingMore, setMessageSearchLoadingMore] = useState(false);
+  const [messageSearchError, setMessageSearchError] = useState<string | null>(null);
+  const [messageSearchHasMore, setMessageSearchHasMore] = useState(false);
   const [activeUser, setActiveUser] = useState<Profile | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeMessageId, setActiveMessageId] = useState<string | null>(null);
   const [initialProfileError, setInitialProfileError] = useState<string | null>(null);
   const conversationsRequestId = useRef(0);
+  const messageSearchRequestId = useRef(0);
   const visibleConversations = useMemo(
     () => filterConversations(conversations, searchQuery, unreadOnly),
     [conversations, searchQuery, unreadOnly],
@@ -66,6 +84,99 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
     void loadConversations();
     return () => { conversationsRequestId.current += 1; };
   }, [loadConversations]);
+
+  useEffect(() => {
+    const requestId = ++messageSearchRequestId.current;
+    const query = messageSearchQuery.trim();
+
+    if (query.length < 2) {
+      setMessageSearchResults([]);
+      setMessageSearchHasMore(false);
+      setMessageSearchError(null);
+      setMessageSearchLoading(false);
+      return;
+    }
+
+    setMessageSearchResults([]);
+    setMessageSearchHasMore(false);
+    setMessageSearchError(null);
+    setMessageSearchLoading(true);
+
+    const debounce = window.setTimeout(() => {
+      void searchMyMessages(query, messageSearchScope, 20)
+        .then((results) => {
+          if (requestId !== messageSearchRequestId.current) return;
+          setMessageSearchResults(results);
+          setMessageSearchHasMore(results.length > 0 && results[results.length - 1].has_more);
+        })
+        .catch((error: unknown) => {
+          if (requestId === messageSearchRequestId.current) {
+            setMessageSearchError(safeErrorMessage(error, 'Не удалось выполнить поиск по сообщениям.'));
+          }
+        })
+        .finally(() => {
+          if (requestId === messageSearchRequestId.current) setMessageSearchLoading(false);
+        });
+    }, 500);
+
+    return () => {
+      window.clearTimeout(debounce);
+      messageSearchRequestId.current += 1;
+    };
+  }, [messageSearchQuery, messageSearchScope]);
+
+  const loadMoreMessageResults = async () => {
+    const last = messageSearchResults[messageSearchResults.length - 1];
+    if (!last || !messageSearchHasMore || messageSearchLoadingMore) return;
+
+    const requestId = messageSearchRequestId.current;
+    setMessageSearchLoadingMore(true);
+    setMessageSearchError(null);
+    try {
+      const next = await searchMyMessages(
+        messageSearchQuery.trim(),
+        messageSearchScope,
+        20,
+        { created_at: last.created_at, message_id: last.message_id },
+      );
+      if (requestId !== messageSearchRequestId.current) return;
+      setMessageSearchResults((current) => {
+        const ids = new Set(current.map((item) => item.message_id));
+        return [...current, ...next.filter((item) => !ids.has(item.message_id))];
+      });
+      setMessageSearchHasMore(next.length > 0 && next[next.length - 1].has_more);
+    } catch (error) {
+      if (requestId === messageSearchRequestId.current) {
+        setMessageSearchError(safeErrorMessage(error, 'Не удалось загрузить следующие результаты.'));
+      }
+    } finally {
+      if (requestId === messageSearchRequestId.current) setMessageSearchLoadingMore(false);
+    }
+  };
+
+  const openMessageResult = (result: MessageSearchResult) => {
+    if (result.message_type === 'group') {
+      if (result.group_id) onOpenGroup(result.group_id, result.message_id);
+      return;
+    }
+    if (!result.other_user_id) return;
+
+    setActiveUser({
+      id: result.other_user_id,
+      nickname: result.conversation_title,
+      avatar_url: null,
+      bio: '',
+      interests: [],
+      city: null,
+      hidden_from_search: false,
+      hidden_from_match: false,
+      dm_privacy: 'all',
+      created_at: '',
+      updated_at: '',
+    });
+    setActiveId(result.other_user_id);
+    setActiveMessageId(result.message_id);
+  };
 
   const refreshConversationsSilently = useCallback(async () => {
     const requestId = ++conversationsRequestId.current;
@@ -144,6 +255,7 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
         if (!cancelled && profile) {
           setActiveUser(profile);
           setActiveId(profile.id);
+          setActiveMessageId(initialMessageId);
         } else if (!cancelled) {
           setInitialProfileError('Профиль пользователя недоступен. Возможно, он удалён или ограничил доступ.');
         }
@@ -158,14 +270,20 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
       });
 
     return () => { cancelled = true; };
-  }, [initialUserId, onClearInitial]);
+  }, [initialUserId, initialMessageId, onClearInitial]);
 
   if (activeUser && activeId) {
     return (
       <ConversationView
-        key={activeUser.id}
+        key={`${activeUser.id}:${activeMessageId ?? 'latest'}`}
         other={activeUser}
-        onBack={() => { setActiveUser(null); setActiveId(null); loadConversations(); }}
+        initialMessageId={activeMessageId}
+        onBack={() => {
+          setActiveUser(null);
+          setActiveId(null);
+          setActiveMessageId(null);
+          loadConversations();
+        }}
       />
     );
   }
@@ -181,6 +299,107 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
           <Users className="h-4 w-4" /> Сообщества
         </button>
       </div>
+
+      <section className="mt-5 space-y-3" aria-label="Поиск по истории сообщений">
+        <h2 className="text-sm font-bold text-white/85">Поиск по истории сообщений</h2>
+        <label className="relative block">
+          <span className="sr-only">Поиск по личным и групповым сообщениям</span>
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" aria-hidden="true" />
+          <input
+            type="search"
+            value={messageSearchQuery}
+            onChange={(event) => setMessageSearchQuery(event.target.value)}
+            maxLength={100}
+            placeholder="Найти сообщение во всех переписках"
+            aria-label="Поиск по истории сообщений"
+            className="w-full rounded-xl border border-white/10 bg-ink-900/60 py-3 pl-10 pr-4 text-sm text-white placeholder-white/35 outline-none transition-colors focus:border-spark-500/60 focus:ring-2 focus:ring-spark-500/20"
+          />
+        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-full border border-white/10 bg-ink-900/60 p-1" role="group" aria-label="Область поиска сообщений">
+            {([
+              ['all', 'Везде'],
+              ['direct', 'Личные'],
+              ['group', 'Группы'],
+            ] as const).map(([scope, label]) => (
+              <button
+                key={scope}
+                type="button"
+                aria-pressed={messageSearchScope === scope}
+                onClick={() => setMessageSearchScope(scope)}
+                className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${messageSearchScope === scope ? 'bg-spark-500 text-white' : 'text-white/60 hover:text-white'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {messageSearchQuery.trim().length >= 2 && (
+            <span className="text-xs tabular-nums text-white/40">
+              {messageSearchResults.length} результатов
+            </span>
+          )}
+        </div>
+
+        {messageSearchQuery.trim().length === 1 && (
+          <p className="text-xs text-white/45">Введи минимум два символа.</p>
+        )}
+        {messageSearchLoading && (
+          <div role="status" className="flex items-center gap-2 py-2 text-xs text-white/45">
+            <Loader2 className="h-4 w-4 animate-spin" /> Ищем в переписках…
+          </div>
+        )}
+        {messageSearchError && (
+          <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+            {messageSearchError}
+          </div>
+        )}
+        {!messageSearchLoading && messageSearchQuery.trim().length >= 2 && messageSearchResults.length === 0 && !messageSearchError && (
+          <div className="rounded-2xl border border-white/10 bg-ink-900/50 px-5 py-6 text-center">
+            <Search className="mx-auto h-6 w-6 text-white/30" aria-hidden="true" />
+            <p className="mt-2 text-sm text-white/65">Ничего не найдено</p>
+            <p className="mt-1 text-xs text-white/40">Проверь запрос или выбери другую область поиска.</p>
+          </div>
+        )}
+        {messageSearchResults.map((result) => (
+          <button
+            key={result.message_id}
+            type="button"
+            onClick={() => openMessageResult(result)}
+            className="card-hover flex w-full flex-col gap-1.5 rounded-2xl border border-white/10 bg-ink-900/55 p-3.5 text-left transition-colors hover:border-spark-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400"
+          >
+            <span className="flex w-full items-center justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-2">
+                {result.message_type === 'group'
+                  ? <Users className="h-4 w-4 shrink-0 text-spark-300" aria-hidden="true" />
+                  : <MessageCircle className="h-4 w-4 shrink-0 text-spark-300" aria-hidden="true" />}
+                <span className="truncate text-sm font-semibold text-white">{result.conversation_title}</span>
+                <span className="shrink-0 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-white/45">
+                  {result.message_type === 'group' ? 'Группа' : 'Личный чат'}
+                </span>
+              </span>
+              <time className="shrink-0 text-[10px] text-white/35">
+                {new Date(result.created_at).toLocaleString('ru-RU', {
+                  day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
+                })}
+              </time>
+            </span>
+            <span className="text-xs text-spark-300">{result.sender_nickname}</span>
+            <span className="line-clamp-2 text-sm leading-5 text-white/70">{result.body_preview}</span>
+          </button>
+        ))}
+        {messageSearchHasMore && !messageSearchLoading && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => void loadMoreMessageResults()}
+              disabled={messageSearchLoadingMore}
+              className="rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-white/70 transition-colors hover:bg-white/5 disabled:opacity-50"
+            >
+              {messageSearchLoadingMore ? 'Загрузка…' : 'Показать ещё'}
+            </button>
+          </div>
+        )}
+      </section>
 
       {conversations.length > 0 && (
         <section className="mt-5 space-y-3" aria-label="Поиск и фильтры чатов">
@@ -303,11 +522,21 @@ export default function ChatsPage({ initialUserId, onClearInitial, onOpenGroups 
   );
 }
 
-function ConversationView({ other, onBack }: { other: Profile; onBack: () => void }) {
+function ConversationView({
+  other,
+  initialMessageId = null,
+  onBack,
+}: {
+  other: Profile;
+  initialMessageId?: string | null;
+  onBack: () => void;
+}) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<DirectMessage[]>([]);
   const [hasOlder, setHasOlder] = useState(false);
+  const [hasNewer, setHasNewer] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [loadingNewer, setLoadingNewer] = useState(false);
   const suppressScrollRef = useRef(false);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
@@ -318,6 +547,7 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   const [reportNotice, setReportNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const targetScrollAttemptedRef = useRef(false);
   const refreshRequestId = useRef(0);
   const pendingMessageIds = useRef(new Map<string, string>());
   const sendingRef = useRef(false);
@@ -325,24 +555,52 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
+    targetScrollAttemptedRef.current = false;
     try {
-      const list = await fetchDirectMessages(other.id);
+      const windowed = initialMessageId
+        ? await fetchDirectMessagesAround(other.id, initialMessageId)
+        : null;
+      const list = windowed?.messages ?? await fetchDirectMessages(other.id);
       setMessages((prev) => {
         const merged = new Map(list.map((message) => [message.id, message]));
-        // A realtime event may have arrived while this initial request was pending.
+        // Preserve Realtime messages delivered while this request was pending.
         for (const message of prev) merged.set(message.id, message);
         return [...merged.values()].sort((a, b) =>
           a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
         );
       });
-      setHasOlder(list.length === 50);
+      setHasOlder(windowed ? windowed.hasOlder : list.length === 50);
+      setHasNewer(windowed?.hasNewer ?? false);
       await markConversationRead(other.id);
     } catch (e) {
       setErr(safeErrorMessage(e, 'Не удалось загрузить сообщения.'));
     } finally {
       setLoading(false);
     }
-  }, [other.id]);
+  }, [other.id, initialMessageId]);
+
+  const loadNewer = async () => {
+    const last = messages[messages.length - 1];
+    if (!last || loadingNewer) return;
+    setLoadingNewer(true);
+    setErr(null);
+    try {
+      const newer = await fetchDirectMessagesAfter(other.id, last);
+      suppressScrollRef.current = true;
+      setMessages((prev) => {
+        const merged = new Map(prev.map((message) => [message.id, message]));
+        for (const message of newer) merged.set(message.id, message);
+        return [...merged.values()].sort((a, b) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+        );
+      });
+      setHasNewer(newer.length === 50);
+    } catch (e) {
+      setErr(safeErrorMessage(e, 'Не удалось загрузить следующие сообщения.'));
+    } finally {
+      setLoadingNewer(false);
+    }
+  };
 
   const loadOlder = async () => {
     const first = messages[0];
@@ -485,12 +743,22 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
   }, [other.id, user?.id]);
 
   useEffect(() => {
+    if (initialMessageId && !targetScrollAttemptedRef.current && !loading) {
+      const target = document.getElementById(`chat-message-${initialMessageId}`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetScrollAttemptedRef.current = true;
+        return;
+      }
+    }
     if (suppressScrollRef.current) {
       suppressScrollRef.current = false;
       return;
     }
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    if (!initialMessageId || targetScrollAttemptedRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, loading, initialMessageId]);
 
   const handleSend = async () => {
     if (sendingRef.current || sending || !text.trim()) return;
@@ -573,6 +841,13 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             </button>
           </div>
         )}
+        {hasNewer && !loading && (
+          <div className="flex justify-center">
+            <button onClick={loadNewer} disabled={loadingNewer} className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/70 disabled:opacity-50">
+              {loadingNewer ? 'Загрузка…' : 'Загрузить следующие сообщения'}
+            </button>
+          </div>
+        )}
         {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
         {reportNotice && (
           <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-2 text-xs text-emerald-100">
@@ -598,7 +873,8 @@ function ConversationView({ other, onBack }: { other: Profile; onBack: () => voi
             <div key={m.id} className={`group flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div className={`relative max-w-[80%] ${mine ? 'items-end' : 'items-start'}`}>
                 <div
-                  className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${
+                  id={`chat-message-${m.id}`}
+                  className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${m.id === initialMessageId ? 'ring-2 ring-spark-300 shadow-lg shadow-spark-500/10' : ''} ${
                     deleted
                       ? 'italic text-white/40 border border-white/10 bg-white/[0.03]'
                       : mine
