@@ -228,3 +228,18 @@ A real browser session has **not** been run: no isolated hosted test users are c
 - **External approvals:** no two adult safeguarding roles are appointed. An independent qualified lawyer has not approved the operator, localization, messenger/ORI classification, minors/guardian model, notices, retention or final documents. See [LEGAL_COUNSEL_HANDOFF_2026-12-31.md](LEGAL_COUNSEL_HANDOFF_2026-12-31.md).
 
 **Release decision remains NO-GO.** Public registration and match/event publishing remain disabled.
+
+
+## Unified activity center migration — latest staging verification, 31 December 2026
+
+The push-only staging migration gate in CI [#1333](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/53011814714) completed successfully and applied `20261231180000_unified_activity_center`. PR CI [#1334](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/53011822421) completed `verify`, full local migration replay, SQL regressions and `staging-config-audit` successfully; its deployment job was skipped to prevent a duplicate apply.
+
+Post-deployment read-only checks:
+- Iskra-staging remains `ACTIVE_HEALTHY`.
+- Migration history: **124** applied entries; latest `20261231180000_unified_activity_center`.
+- Private activity table exists, RLS enabled, zero rows, and no direct SELECT for anon/authenticated/service_role.
+- Four public RPC wrappers are SECURITY INVOKER, authenticated-only; private implementations are SECURITY DEFINER with empty search path.
+- All nine activity triggers are enabled.
+- Supabase advisor warning-level issues: **0**.
+
+The unified feed is in-app only. No user notification records were seeded by deployment. Hosted two-account test and interactive browser E2E remain open; no real user data was used. Keep public signup and match/event publishing disabled.
