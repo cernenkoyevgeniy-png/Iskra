@@ -21,7 +21,7 @@ test('group read state is changed only through the authenticated RPC', async () 
 test('group chat records reads through the server and excludes hidden tabs', async () => {
   const [component, migration] = await Promise.all([
     read('../src/components/GroupsPage.tsx'),
-    read('../supabase/migrations/20261231210000_group_message_activity.sql'.replace('.sql', '.sql')),
+    read('../supabase/migrations/20261231210000_group_message_activity_center.sql'),
   ]);
 
   assert.match(component, /markMyGroupMessagesRead\(group\.id\)/);
