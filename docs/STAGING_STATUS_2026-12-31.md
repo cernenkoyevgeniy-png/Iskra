@@ -1,6 +1,6 @@
 # Iskra staging — verified technical status (31 December 2026)
 
-This record captures read-only checks and two narrowly scoped security corrections made on the isolated staging project. It is not a production release approval.
+This record captures read-only checks and three narrowly scoped security corrections made on the isolated staging project. It is not a production release approval.
 
 ## Target and isolation
 
@@ -17,12 +17,13 @@ The Supabase migration listing returned 119 applied migration entries, latest:
 
 - `20261228000800_repair_group_invitation_lifecycle`
 
-The release-candidate branch adds two pending repository migrations:
+The release-candidate branch adds three pending repository migrations:
 
 - `20261231010000_revoke_legacy_cityless_profile_search`
 - `20261231020000_revoke_legacy_cityless_match_cards`
+- `20261231030000_revoke_legacy_cityless_recommendations`
 
-Neither repository migration is yet recorded in the staging migration history. The normal pinned Supabase CLI deployment must still apply both and record their repository versions.
+None of these repository migrations is yet recorded in the staging migration history. The normal pinned Supabase CLI deployment must still apply all three and record their repository versions.
 
 ## Staging security hotfix: legacy profile search
 
@@ -76,6 +77,35 @@ The new repository migration repeats and verifies the permission change. As with
 the profile-search hotfix above, this direct staging correction is not recorded
 in migration history until the pinned Supabase CLI workflow applies the
 corresponding repository migration.
+
+
+
+## Staging security hotfix: legacy city-less recommendations
+
+A read-only privilege and function-definition audit found that
+`public.list_recommended(integer)` remained executable by `authenticated`.
+Its private implementation has no city predicate; the current client uses the
+two-argument city-scoped RPC.
+
+The one-argument RPC was revoked on **Iskra-staging only**:
+
+```sql
+REVOKE ALL ON FUNCTION public.list_recommended(integer)
+  FROM PUBLIC, anon, authenticated;
+```
+
+The post-change privilege check confirmed:
+
+| Check | Result |
+|---|---:|
+| anon can execute legacy one-argument RPC | false |
+| authenticated can execute legacy one-argument RPC | false |
+| authenticated can execute two-argument city-scoped RPC | true |
+| anon can execute two-argument city-scoped RPC | false |
+
+The corresponding repository migration repeats and verifies the change. The
+staging correction is not recorded in migration history until the pinned
+Supabase CLI workflow applies the migration normally.
 
 
 ## Edge Functions and safety controls
