@@ -115,7 +115,7 @@ BEGIN
   );
   EXECUTE 'SET LOCAL ROLE authenticated';
 
-  v_cards := public.get_match_cards(1);
+  v_cards := public.get_match_cards(1, 'Москва');
   IF jsonb_typeof(v_cards) <> 'array' OR jsonb_array_length(v_cards) > 1 THEN
     RAISE EXCEPTION 'get_match_cards wrapper returned an unexpected result';
   END IF;
@@ -124,7 +124,7 @@ BEGIN
     RAISE EXCEPTION 'get_profile_visible should return NULL for a missing profile';
   END IF;
 
-  IF public.list_recommended(1) <> '[]'::jsonb THEN
+  IF public.list_recommended(1, 'Москва') <> '[]'::jsonb THEN
     RAISE EXCEPTION 'list_recommended should return an empty array without a caller profile';
   END IF;
 
@@ -142,6 +142,30 @@ BEGIN
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'legacy city-less search_profiles overload must remain revoked';
+  END IF;
+
+  IF has_function_privilege(
+    'authenticated',
+    'public.get_match_cards(integer)',
+    'EXECUTE'
+  ) OR NOT has_function_privilege(
+    'authenticated',
+    'public.get_match_cards(integer,text)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'only the city-scoped get_match_cards overload may be callable';
+  END IF;
+
+  IF has_function_privilege(
+    'authenticated',
+    'public.list_recommended(integer)',
+    'EXECUTE'
+  ) OR NOT has_function_privilege(
+    'authenticated',
+    'public.list_recommended(integer,text)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'only the city-scoped list_recommended overload may be callable';
   END IF;
 
   IF NOT has_function_privilege(
