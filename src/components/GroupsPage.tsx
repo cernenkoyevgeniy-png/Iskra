@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
   listMyGroups, createGroup, getGroup, listGroupMembers, addGroupMember,
-  removeGroupMember, setGroupAdmin, leaveGroup, fetchGroupMessages, sendGroupMessage,
+  removeGroupMember, setGroupAdmin, leaveGroup, fetchGroupMessages, markMyGroupMessagesRead, sendGroupMessage,
   searchPublicGroups, joinGroup, type PublicGroup,
   listMyInvitations, acceptInvitation, declineInvitation, type GroupInvitation,
 } from '@/lib/groups';
@@ -26,7 +26,19 @@ function getErrorMessage(error: unknown, fallback: string): string {
 
 type View = 'my' | 'discover' | 'invites';
 
-export default function GroupsPage({ onBack }: { onBack: () => void }) {
+type GroupsPageProps = {
+  onBack: () => void;
+  initialGroupId?: string | null;
+  onInitialGroupHandled?: () => void;
+  onActivityRead?: () => void | Promise<void>;
+};
+
+export default function GroupsPage({
+  onBack,
+  initialGroupId = null,
+  onInitialGroupHandled,
+  onActivityRead,
+}: GroupsPageProps) {
   const { profile } = useAuth();
   const launchCity = profile?.city?.trim() || LAUNCH_CITY;
   const [view, setView] = useState<View>('my');
@@ -42,6 +54,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   const [activeGroup, setActiveGroup] = useState<Group | null>(null);
   const [openingGroupId, setOpeningGroupId] = useState<string | null>(null);
   const [invitations, setInvitations] = useState<GroupInvitation[]>([]);
+  const initialOpenHandledRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,7 +86,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
 
   useEffect(() => { void load(); }, [load]);
 
-  const handleOpenGroup = async (groupId: string) => {
+  const handleOpenGroup = useCallback(async (groupId: string) => {
     if (openingGroupId) return;
     setOpeningGroupId(groupId);
     setErr(null);
@@ -86,7 +99,13 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
     } finally {
       setOpeningGroupId(null);
     }
-  };
+  }, [openingGroupId]);
+
+  useEffect(() => {
+    if (!initialGroupId || initialOpenHandledRef.current === initialGroupId) return;
+    initialOpenHandledRef.current = initialGroupId;
+    void handleOpenGroup(initialGroupId).finally(() => onInitialGroupHandled?.());
+  }, [handleOpenGroup, initialGroupId, onInitialGroupHandled]);
 
   const handleCreate = async () => {
     const groupName = name.trim();
@@ -114,7 +133,7 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   };
 
   if (activeGroup) {
-    return <GroupChatView group={activeGroup} onBack={() => { setActiveGroup(null); load(); }} />;
+    return <GroupChatView group={activeGroup} onBack={() => { setActiveGroup(null); load(); }} onActivityRead={onActivityRead} />;
   }
 
   return (
@@ -451,7 +470,15 @@ function mergeGroupMessage(
   );
 }
 
-function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) {
+function GroupChatView({
+  group,
+  onBack,
+  onActivityRead,
+}: {
+  group: Group;
+  onBack: () => void;
+  onActivityRead?: () => void | Promise<void>;
+}) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<(GroupMessage & { sender_nickname: string })[]>([]);
   const [hasOlder, setHasOlder] = useState(false);
@@ -471,6 +498,16 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   const refreshRequestId = useRef(0);
   const pendingMessageIds = useRef(new Map<string, string>());
   const sendingRef = useRef(false);
+
+  const markVisibleMessagesRead = useCallback(async () => {
+    if (!user?.id || document.visibilityState === 'hidden') return;
+    try {
+      const marked = await markMyGroupMessagesRead(group.id);
+      if (marked > 0) void onActivityRead?.();
+    } catch {
+      setErr('Сообщения загружены, но не удалось обновить отметки прочтения. Попробуй обновить чат.');
+    }
+  }, [group.id, onActivityRead, user?.id]);
 
   const me = members.find((m) => m.user_id === user?.id);
   const isAdmin = !!me?.is_admin;
@@ -516,15 +553,23 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         avatar_url: m.avatar_url,
       })));
 
+      const warnings: string[] = [];
       if (membersResult.status === 'rejected') {
-        setErr(`История сообщений загружена, но список участников недоступен: ${getErrorMessage(membersResult.reason, 'ошибка загрузки')}.`);
+        warnings.push(`История сообщений загружена, но список участников недоступен: ${getErrorMessage(membersResult.reason, 'ошибка загрузки')}.`);
       }
+      try {
+        const marked = await markMyGroupMessagesRead(group.id);
+        if (marked > 0) void onActivityRead?.();
+      } catch {
+        warnings.push('Сообщения загружены, но не удалось обновить отметки прочтения.');
+      }
+      setErr(warnings.length > 0 ? warnings.join(' ') : null);
     } catch (e) {
       setErr(getErrorMessage(e, 'Не удалось загрузить сообщения сообщества.'));
     } finally {
       setLoading(false);
     }
-  }, [group.id]);
+  }, [group.id, onActivityRead]);
 
   const loadOlder = async () => {
     const first = messages[0];
@@ -568,6 +613,9 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
           );
         });
+        if (latest.some((message) => message.sender_id !== user?.id && message.message_type === 'user')) {
+          void markVisibleMessagesRead();
+        }
       } catch (error) {
         if (active && requestId === refreshRequestId.current) {
           setErr(getErrorMessage(error, 'Не удалось обновить сообщения сообщества.'));
@@ -600,6 +648,9 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           const m = payload.new as GroupMessage;
           const nickname = memberNamesRef.current.get(m.sender_id) ?? 'Участник';
           setMessages((prev) => mergeGroupMessage(prev, m, nickname));
+          if (m.sender_id !== user?.id && m.message_type === 'user') {
+            void markVisibleMessagesRead();
+          }
         },
       )
       .on(
@@ -625,7 +676,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
-  }, [group.id]);
+  }, [group.id, markVisibleMessagesRead, user?.id]);
 
   useEffect(() => {
     if (suppressScrollRef.current) {

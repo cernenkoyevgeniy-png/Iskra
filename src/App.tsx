@@ -32,10 +32,12 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
   const [tab, setTab] = useState<Tab>(initialTab);
   const [peopleInitialSport, setPeopleInitialSport] = useState<string | null>(null);
   const [chatWith, setChatWith] = useState<string | null>(null);
+  const [communityInitialGroupId, setCommunityInitialGroupId] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number | null>(null);
   const [unreadActivityCount, setUnreadActivityCount] = useState<number | null>(null);
   const clearInitialChat = useCallback(() => setChatWith(null), []);
+  const clearInitialGroup = useCallback(() => setCommunityInitialGroupId(null), []);
 
   const refreshActivityCount = useCallback(async () => {
     if (!user?.id) {
@@ -185,6 +187,11 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
     navigateTo('chats');
   };
 
+  const openGroup = (groupId: string) => {
+    setCommunityInitialGroupId(groupId);
+    navigateTo('communities');
+  };
+
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
       <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} unreadActivityCount={unreadActivityCount} />
@@ -205,9 +212,9 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
               onOpenGroups={() => setTab('communities')}
             />
           )}
-          {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
+          {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} initialGroupId={communityInitialGroupId} onInitialGroupHandled={clearInitialGroup} onActivityRead={refreshActivityCount} />}
           {tab === 'events' && <EventsPage />}
-          {tab === 'activity' && <ActivityPage onNavigate={navigateTo} onOpenChat={openChat} onUnreadCountChange={refreshActivityCount} unreadTotal={unreadActivityCount} />}
+          {tab === 'activity' && <ActivityPage onNavigate={navigateTo} onOpenChat={openChat} onOpenGroup={openGroup} onUnreadCountChange={refreshActivityCount} unreadTotal={unreadActivityCount} />}
           {tab === 'profile' && <ProfilePage />}
           {tab === 'moderation' && isModerator && <ModerationPage key={safetyRole} />}
         </Suspense>

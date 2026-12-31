@@ -17,6 +17,7 @@ import type { Tab } from '@/components/AppNav';
 type Props = {
   onNavigate: (tab: Tab) => void;
   onOpenChat: (userId: string) => void;
+  onOpenGroup: (groupId: string) => void;
   onUnreadCountChange: () => void | Promise<void>;
   unreadTotal: number | null;
 };
@@ -59,7 +60,7 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
-export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChange, unreadTotal }: Props) {
+export default function ActivityPage({ onNavigate, onOpenChat, onOpenGroup, onUnreadCountChange, unreadTotal }: Props) {
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const [items, setItems] = useState<ActivityNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -130,6 +131,12 @@ export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChan
       return;
     }
 
+    if (item.kind === 'group_message_conversation') {
+      if (item.entity_id) onOpenGroup(item.entity_id);
+      else setError('Не удалось определить сообщество для этого диалога.');
+      return;
+    }
+
     if (item.kind === 'mutual_sports_match') {
       if (item.actor_id) onOpenChat(item.actor_id);
       else setError('Не удалось открыть диалог с участником совпадения.');
@@ -173,7 +180,7 @@ export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChan
             <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Центр активности</h1>
           </div>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-white/55">
-            Сообщения, приглашения, матчи, события и обновления по обращениям — в одном месте.
+            Личные и групповые чаты, приглашения, матчи, события и обновления по обращениям — в одном месте.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -278,7 +285,7 @@ export default function ActivityPage({ onNavigate, onOpenChat, onUnreadCountChan
             <Bell className="mx-auto h-8 w-8 text-white/30" />
             <p className="mt-3 font-semibold text-white/75">Пока нет активности</p>
             <p className="mt-1 text-sm leading-6 text-white/40">
-              Здесь появятся новые сообщения, приглашения, спортивные события и обновления по обращениям.
+              Здесь появятся личные и групповые сообщения, приглашения, спортивные события и обновления по обращениям.
             </p>
           </div>
         )}

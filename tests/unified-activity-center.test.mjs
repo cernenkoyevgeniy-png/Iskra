@@ -23,6 +23,7 @@ test('activity center supports all five categories, mark-all, and per-item navig
   assert.match(source, /markAllMyActivityNotificationsRead/);
   assert.match(source, /markMyActivityNotificationRead/);
   assert.match(source, /onOpenChat\(item\.actor_id\)/);
+  assert.match(source, /onOpenGroup\(item\.entity_id\)/);
   assert.match(source, /onUnreadCountChange\(\)/);
   assert.match(source, /items\.length >= 60/);
 });

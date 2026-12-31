@@ -6,6 +6,7 @@ export type ActivityFilter = 'all' | ActivityCategory;
 
 export type ActivityKind =
   | 'message_conversation'
+  | 'group_message_conversation'
   | 'match_notification'
   | 'group_invitation_received'
   | 'group_invitation_accepted'

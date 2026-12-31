@@ -174,6 +174,19 @@ export async function fetchGroupMessages(
   return ((data ?? []) as GroupMessage[]).reverse();
 }
 
+export async function markMyGroupMessagesRead(groupId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('mark_my_group_messages_read', {
+    p_group_id: groupId,
+  });
+  if (error) throw error;
+
+  const marked = Number(data);
+  if (!Number.isSafeInteger(marked) || marked < 0) {
+    throw new Error('Сервер вернул некорректное число отметок прочтения.');
+  }
+  return marked;
+}
+
 export async function sendGroupMessage(
   groupId: string,
   body: string,
