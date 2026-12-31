@@ -170,6 +170,31 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     assert.ok(userB?.id, 'Account B must be authenticated');
     assert.notEqual(userA.id, userB.id, 'Integration accounts must be different users');
 
+    // The legacy three-argument overload has no city constraint and must not
+    // remain callable. Only the authenticated four-argument RPC is supported.
+    const legacyCitylessSearch = await accountA.rpc('search_profiles', {
+      nick_query: '',
+      interest_filter: null,
+      limit_count: 10,
+    });
+    assert.ok(
+      legacyCitylessSearch.error,
+      'The city-less profile search overload must be denied to authenticated clients',
+    );
+
+    const cityScopedSearch = await accountA.rpc('search_profiles', {
+      nick_query: '',
+      interest_filter: null,
+      limit_count: 10,
+      city_filter: '__iskra_ci_no_such_city__',
+    });
+    ensureNoError(cityScopedSearch.error, 'Call city-scoped profile search');
+    assert.deepEqual(
+      cityScopedSearch.data ?? [],
+      [],
+      'The city-scoped profile search must honour its explicit city filter',
+    );
+
     const profileB = await accountB.rpc('get_profile_visible', { target_id: userB.id });
     ensureNoError(profileB.error, 'Load Account B privacy settings');
     originalDmPrivacy = profileB.data?.dm_privacy ?? 'all';
