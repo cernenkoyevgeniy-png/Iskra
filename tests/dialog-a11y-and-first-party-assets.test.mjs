@@ -68,3 +68,27 @@ test('mobile navigation backdrop cannot cover desktop layout after resizing', as
   const source = await read('../src/components/AppNav.tsx');
   assert.match(source, /fixed inset-0 z-\[39\] bg-transparent lg:hidden/);
 });
+
+
+test('modal focus trap excludes hidden and disabled controls from keyboard navigation', async () => {
+  const source = await read('../src/lib/dialogFocus.ts');
+
+  assert.match(source, /input:not\(\[disabled\]\):not\(\[type="hidden"\]\)/);
+  assert.match(source, /element\.matches\(':disabled'\)/);
+  assert.match(source, /element\.closest\('\[inert\], \[aria-hidden="true"\]'\)/);
+  assert.match(source, /element\.getClientRects\(\)\.length > 0/);
+  assert.match(source, /style\.visibility !== 'hidden'/);
+});
+
+test('avatar editor is a labelled modal with keyboard focus management', async () => {
+  const source = await read('../src/components/AvatarEditor.tsx');
+
+  assert.match(source, /useDialogFocus<HTMLDivElement>\(onClose\)/);
+  assert.match(source, /role="dialog"/);
+  assert.match(source, /aria-modal="true"/);
+  assert.match(source, /aria-labelledby="iskra-avatar-editor-title"/);
+  assert.match(source, /id="iskra-avatar-editor-title"/);
+  assert.match(source, /aria-describedby="iskra-avatar-editor-description"/);
+  assert.match(source, /aria-label="Масштаб кадрирования"/);
+  assert.match(source, /role="alert"/);
+});
