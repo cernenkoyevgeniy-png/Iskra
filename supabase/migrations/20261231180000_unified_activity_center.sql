@@ -690,16 +690,16 @@ BEGIN
   GET DIAGNOSTICS v_changed = ROW_COUNT;
   v_total := v_total + v_changed;
 
-  UPDATE public.direct_messages
+  UPDATE public.direct_messages AS dm
   SET read_at = now()
-  WHERE recipient_id = me
-    AND read_at IS NULL
-    AND deleted_at IS NULL
+  WHERE dm.recipient_id = me
+    AND dm.read_at IS NULL
+    AND dm.deleted_at IS NULL
     AND NOT EXISTS (
       SELECT 1
       FROM public.blocks b
-      WHERE (b.blocker_id = me AND b.blocked_id = public.direct_messages.sender_id)
-         OR (b.blocker_id = public.direct_messages.sender_id AND b.blocked_id = me)
+      WHERE (b.blocker_id = me AND b.blocked_id = dm.sender_id)
+         OR (b.blocker_id = dm.sender_id AND b.blocked_id = me)
     );
   GET DIAGNOSTICS v_changed = ROW_COUNT;
   v_total := v_total + v_changed;
