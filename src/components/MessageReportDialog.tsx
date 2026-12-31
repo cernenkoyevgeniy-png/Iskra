@@ -1,5 +1,6 @@
 import { safeErrorMessage } from '@/lib/safeErrorMessage';
 import { useState, type FormEvent } from 'react';
+import { useDialogFocus } from '@/lib/dialogFocus';
 import { AlertCircle, Flag, Loader2, X } from 'lucide-react';
 import { reportChatMessage, type ChatMessageReportReason, type ChatMessageType } from '@/lib/messages';
 
@@ -28,6 +29,10 @@ export default function MessageReportDialog({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
+  const dialogRef = useDialogFocus<HTMLFormElement>(() => {
+    if (!sending) onClose();
+  });
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (sending) return;
@@ -53,9 +58,12 @@ export default function MessageReportDialog({
       }}
     >
       <form
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="message-report-title"
+        aria-describedby="message-report-description"
         onSubmit={handleSubmit}
         className="mobile-dialog w-full max-w-md rounded-3xl border border-white/10 bg-ink-900 p-5 shadow-2xl sm:p-6"
       >
@@ -65,7 +73,7 @@ export default function MessageReportDialog({
           </span>
           <div className="min-w-0 flex-1">
             <h2 id="message-report-title" className="font-display text-lg font-bold">Пожаловаться на сообщение</h2>
-            <p className="mt-1 text-sm leading-5 text-white/55">
+            <p id="message-report-description" className="mt-1 text-sm leading-5 text-white/55">
               Жалоба попадёт в закрытую очередь. Не добавляй адреса, телефоны или ссылки в пояснение.
             </p>
           </div>
