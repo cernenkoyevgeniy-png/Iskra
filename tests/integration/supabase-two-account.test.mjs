@@ -92,6 +92,9 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
   let blockCreated = false;
   let originalDmPrivacy;
   let originalHiddenFromMatch;
+  let originalCityB;
+  let publicGroupAId;
+  let publicGroupBId;
 
   const ensureNoError = (error, context) => {
     assert.equal(error, null, `${context}: ${error?.message ?? 'unexpected error'}`);
@@ -239,6 +242,58 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     ensureNoError(profileB.error, 'Load Account B privacy settings');
     originalDmPrivacy = profileB.data?.dm_privacy ?? 'all';
     originalHiddenFromMatch = profileB.data?.hidden_from_match ?? false;
+
+    const profileA = await accountA.rpc('get_profile_visible', { target_id: userA.id });
+    ensureNoError(profileA.error, 'Load Account A city');
+    const cityA = profileA.data?.city?.trim() || 'Москва';
+    originalCityB = profileB.data?.city?.trim() || 'Москва';
+    const otherCity = `__iskra_other_city_${randomUUID().slice(0, 8)}`;
+
+    const setAccountBCity = await accountB
+      .from('profiles')
+      .update({ city: otherCity })
+      .eq('id', userB.id);
+    ensureNoError(setAccountBCity.error, 'Set Account B test city');
+
+    const [publicGroupA, publicGroupB] = await Promise.all([
+      accountA.rpc('create_sport_community', {
+        p_name: `City scope A ${randomUUID().slice(0, 8)}`,
+        p_description: 'Temporary city-scope integration fixture',
+        p_is_public: true,
+        p_sport_key: 'volleyball',
+        p_city: cityA,
+      }),
+      accountB.rpc('create_sport_community', {
+        p_name: `City scope B ${randomUUID().slice(0, 8)}`,
+        p_description: 'Temporary city-scope integration fixture',
+        p_is_public: true,
+        p_sport_key: 'volleyball',
+        p_city: otherCity,
+      }),
+    ]);
+    ensureNoError(publicGroupA.error, 'Create Account A public sport community');
+    ensureNoError(publicGroupB.error, 'Create Account B public sport community');
+    publicGroupAId = publicGroupA.data?.id ?? publicGroupA.data?.[0]?.id;
+    publicGroupBId = publicGroupB.data?.id ?? publicGroupB.data?.[0]?.id;
+    assert.ok(publicGroupAId, 'Account A sport community fixture must be created');
+    assert.ok(publicGroupBId, 'Account B sport community fixture must be created');
+
+    const blankCityCommunitySearch = await accountA.rpc('search_sport_communities', {
+      p_query: '',
+      p_limit: 50,
+      p_city: null,
+      p_sport_key: null,
+    });
+    ensureNoError(blankCityCommunitySearch.error, 'Search public sport communities with an omitted city');
+    const blankCityCommunityIds = (blankCityCommunitySearch.data ?? []).map((group) => group.id);
+    assert.ok(
+      blankCityCommunityIds.includes(publicGroupAId),
+      'A blank city filter must default to the caller city and include same-city groups',
+    );
+    assert.ok(
+      !blankCityCommunityIds.includes(publicGroupBId),
+      'A blank city filter must never expose public groups from another city',
+    );
 
     const hideBFromMatch = await accountB
       .from('profiles')
@@ -661,12 +716,20 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       await groupOwnerClient.from('groups').delete().eq('id', groupId);
     }
 
+    if (publicGroupAId) {
+      await accountA.from('groups').delete().eq('id', publicGroupAId);
+    }
+    if (publicGroupBId) {
+      await accountB.from('groups').delete().eq('id', publicGroupBId);
+    }
+
     if (userB && originalHiddenFromMatch !== undefined) {
       await accountB
         .from('profiles')
         .update({
           hidden_from_match: originalHiddenFromMatch,
           dm_privacy: originalDmPrivacy ?? 'all',
+          ...(originalCityB !== undefined ? { city: originalCityB } : {}),
         })
         .eq('id', userB.id);
     }
