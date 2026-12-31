@@ -43,8 +43,12 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
       return;
     }
     try {
-      const count = await countMyUnreadActivityNotifications();
-      setUnreadActivityCount(count);
+      const [activityCount, messageCount] = await Promise.all([
+        countMyUnreadActivityNotifications(),
+        getUnreadTotal(),
+      ]);
+      setUnreadActivityCount(activityCount);
+      setUnreadMessagesCount(messageCount);
     } catch {
       setUnreadActivityCount(null);
       console.warn('Could not refresh the unread activity counter');
@@ -197,7 +201,7 @@ function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolea
           )}
           {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
           {tab === 'events' && <EventsPage />}
-          {tab === 'activity' && <ActivityPage onNavigate={navigateTo} onOpenChat={openChat} onUnreadCountChange={refreshActivityCount} />}
+          {tab === 'activity' && <ActivityPage onNavigate={navigateTo} onOpenChat={openChat} onUnreadCountChange={refreshActivityCount} unreadTotal={unreadActivityCount} />}
           {tab === 'profile' && <ProfilePage />}
           {tab === 'moderation' && isModerator && <ModerationPage key={safetyRole} />}
         </Suspense>
