@@ -118,3 +118,12 @@ Read-only проверки проекта `Iskra-staging`:
 - PR #15 остаётся Draft/Unmerged; Production и общий Supabase-проект не изменялись.
 
 **Итог:** основной продуктовый каркас уже существует. В ближайшей технической итерации фокус — стабильность сценариев, UX, accessibility и точечная производительность; функциональная дорожная карта — единый центр активности, поиск в чатах и улучшенный onboarding. Публичный запуск остаётся NO-GO до закрытия P0.
+
+
+## Follow-up — avatar editor accessibility, 1 January 2027
+
+- The avatar crop editor now exposes a labelled modal dialog with `aria-modal`, a title and an instruction description.
+- It uses the shared focus-management hook for initial focus, keyboard focus containment, Escape close, scroll lock and focus restoration.
+- The crop zoom slider has an explicit accessible name; conversion/upload failures are exposed as an alert.
+- The shared focus trap now filters out CSS-hidden controls (including the visually hidden file input), disabled controls, negative-tabindex elements, and descendants of inert or aria-hidden containers.
+- Regression tests cover the editor's modal semantics and the focusable-element filtering. CI and Preview evidence is recorded in PR #15 after the run completes.
