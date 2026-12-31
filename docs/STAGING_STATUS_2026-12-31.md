@@ -13,9 +13,11 @@ This record captures read-only checks and four narrowly scoped security correcti
 
 ## Database migration state
 
-The Supabase migration listing returned 119 applied migration entries, latest:
+The Supabase migration listing returned **123 applied migration entries**, latest:
 
-- `20261228000800_repair_group_invitation_lifecycle`
+- `20261231040000_fix_sport_community_city_fallback`
+
+The four release-candidate migrations below were applied successfully to Iskra-staging by GitHub Actions run #1254 and independently confirmed through the hosted migration history and SQL privilege checks.
 
 The release-candidate branch adds four pending repository migrations:
 
@@ -24,7 +26,7 @@ The release-candidate branch adds four pending repository migrations:
 - `20261231030000_revoke_legacy_cityless_recommendations`
 - `20261231040000_fix_sport_community_city_fallback`
 
-None of these repository migrations is yet recorded in the staging migration history. The normal pinned Supabase CLI deployment must still apply all four and record their repository versions.
+All four repository migrations are now recorded in the hosted migration history with their exact repository versions. The deployment run and independent SQL confirmation are documented below.
 
 ## Staging security hotfix: legacy profile search
 
@@ -39,7 +41,7 @@ REVOKE ALL ON FUNCTION public.search_profiles(text, text[], integer)
   FROM PUBLIC, anon, authenticated;
 ```
 
-The staging database then returned these verified privileges:
+The post-deployment staging database returned these verified privileges:
 
 | Check | Result |
 |---|---:|
@@ -48,7 +50,7 @@ The staging database then returned these verified privileges:
 | authenticated can execute four-argument city-scoped function | true |
 | anon can execute four-argument city-scoped function | false |
 
-The corresponding repository migration contains the same revocation and regression checks. Because the staging correction was executed as a direct, narrowly scoped SQL hotfix, it has **not** been recorded as a repository migration yet. Applying the pending migration through the pinned CLI workflow remains required; the revocation is idempotent and the migration verifies the expected privileges.
+The corresponding repository migration was applied by the pinned CLI workflow and is recorded as `20261231010000`. The revocation is idempotent and its SQL regression checks passed on the clean local database; the hosted privilege check above confirms the deployed state.
 
 
 ## Staging security hotfix: legacy city-less sports partner cards
@@ -74,10 +76,7 @@ A post-change privilege check confirmed:
 | authenticated can execute two-argument city-scoped RPC | true |
 | anon can execute two-argument city-scoped RPC | false |
 
-The new repository migration repeats and verifies the permission change. As with
-the profile-search hotfix above, this direct staging correction is not recorded
-in migration history until the pinned Supabase CLI workflow applies the
-corresponding repository migration.
+The repository migration `20261231020000` was applied and is recorded in hosted migration history. Its SQL regression checks passed on the clean local database; the hosted privilege check above confirms the deployed state.
 
 
 
@@ -104,9 +103,7 @@ The post-change privilege check confirmed:
 | authenticated can execute two-argument city-scoped RPC | true |
 | anon can execute two-argument city-scoped RPC | false |
 
-The corresponding repository migration repeats and verifies the change. The
-staging correction is not recorded in migration history until the pinned
-Supabase CLI workflow applies the migration normally.
+The repository migration `20261231030000` was applied and is recorded in hosted migration history. Its SQL regression checks passed on the clean local database; the hosted privilege check above confirms the deployed state.
 
 
 
@@ -132,10 +129,7 @@ The post-change staging verification returned:
 | helper falls back to caller city | true |
 | global NULL bypass remains | false |
 
-The new repository migration repeats and verifies the hotfix. As with the
-three permission revocations above, this direct staging correction is not
-recorded in migration history until the pinned Supabase CLI applies all four
-pending repository migrations and records their exact versions.
+The repository migration `20261231040000` was applied and is recorded in hosted migration history. The hosted helper definition confirms it falls back to the caller's city and always applies the exact city equality predicate; the former global NULL bypass is absent.
 
 
 ## Edge Functions and safety controls
@@ -161,7 +155,7 @@ The no-policy tables are intentionally deny-by-default for several private or un
 
 ## Still not validated
 
-- The pending repository migration has not yet been applied through the pinned Supabase CLI workflow.
+- The four repository migrations have been applied and verified on staging; hosted two-account acceptance is still pending.
 - No hosted two-account integration was run; disposable adult-controlled staging test accounts are not configured.
 - The moderation-alert dispatcher has no approved receiver or secrets and remains undeployed.
 - SMTP/recovery delivery and the account-deletion browser-origin path have not been acceptance-tested end to end.
@@ -171,39 +165,41 @@ The no-policy tables are intentionally deny-by-default for several private or un
 **Release decision: NO-GO.** Keep public signup and match/event publishing disabled. Local CI and this staging hotfix do not establish production readiness.
 
 
-## Controlled migration deployment — direct staging database connection
+## Controlled migration deployment — SUCCESS
 
-The first migration-only gate (#1244) failed before `supabase db push` because
-`supabase link` required the separate `project_admin_read` API permission.
-The migration gate has now been changed to avoid that API call entirely.
+GitHub Actions [#1254](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52990224159) completed successfully against the fixed Iskra-staging project ref `gukdrvrqjcffgtyzaqpn`.
 
-The revised job:
-- requires only the staging database password secret
-  `ISKRA_STAGING_DB_PASSWORD`;
-- constructs the PostgreSQL URL using the fixed project ref
-  `gukdrvrqjcffgtyzaqpn`, the `eu-west-1` session pooler hostname, and port
-  `5432`;
-- validates protocol, hostname, username, database path, and the exact staging
-  ref before connecting;
-- runs `supabase db push --dry-run`, then applies migrations with
-  `supabase db push --yes`, and finally prints
-  `supabase migration list`;
-- does not call `supabase link`, does not require the Supabase Management API
-  token, and cannot use the shared-project ref
-  `exvtakhkwvfqhdsuajzk`.
+- `verify`: **SUCCESS** — unit tests, TypeScript, lint, dependency advisory checks, production dependency audit and production build.
+- `local-database`: **SUCCESS** — isolated Supabase stack started; the complete repository migration chain applied to an empty database; all SQL regression scripts and the disposable local two-account integration passed; stack shut down.
+- `staging-config-audit`: **SUCCESS** — hosted Auth reports public signup disabled and the Data API rejects the unexposed `private` schema.
+- `staging-migrations`: **SUCCESS** — the direct PostgreSQL pooler connection passed its fixed-target checks, dry-run, migration application and final migration listing.
+- PR CI [#1255](https://github.com/cernenkoyevgeniy-png/Iskra/actions/runs/52990234062) also completed **SUCCESS** for the same commit.
 
-GitHub Actions push run #1252 passed `verify`, `local-database`, and
-`staging-config-audit` on commit
-`85e2686c1cff813fed36abcc335460220449f7bd`. The direct-connection
-migration deployment is the next gated step and must be considered **pending**
-until its own job and the hosted migration history confirm all four versions.
+Independent post-deployment checks against the hosted staging database confirmed:
 
-Until that confirmation, the hosted migration history remains at 119 applied
-versions through `20261228000800_repair_group_invitation_lifecycle`. The four
-new repository migrations above are not yet recorded in hosted history. The
-four restrictive SQL hotfixes documented above remain active in isolated
-Iskra-staging, but are not a substitute for the versioned migration chain.
+| Check | Result |
+|---|---:|
+| Applied migration history | **123** |
+| Latest hosted migration | `20261231040000` |
+| Legacy `search_profiles(text,text[],integer)` executable by authenticated | false |
+| City-scoped four-argument profile search executable by authenticated | true |
+| Legacy `get_match_cards(integer)` executable by authenticated | false |
+| City-scoped two-argument match cards executable by authenticated | true |
+| Legacy `list_recommended(integer)` executable by authenticated | false |
+| City-scoped two-argument recommendations executable by authenticated | true |
+| Sport community search executable by authenticated / anon | true / false |
+| Community helper falls back to caller city | true |
+| Global NULL-city bypass | absent |
 
-The same gate does not deploy Edge Functions or run hosted two-account tests.
-Production and the shared application project remain outside the target
-allow-list. No production or shared-project changes were made.
+The isolated Supabase project remains `ACTIVE_HEALTHY`. The connected shared project and Production were not modified.
+
+## Remaining operational and launch blockers
+
+- `dispatch-moderation-alerts` is still undeployed. The only active hosted Edge Function is `delete-account` v1 with JWT verification. The alert dispatcher needs an approved adult-controlled receiver and the four staging-specific GitHub secrets for allowed origins, webhook URL, signing secret and exact host allow-list. The signing secret must never be pasted into chat.
+- No active Safety Operator or Independent Appeal Reviewer is appointed: the staging safety assignment ledger has zero active entries for both roles. `operator_verified=false` and `publishing_enabled=false` remain in the hosted event safety config.
+- No hosted two-account integration was run. It requires two separate disposable staging accounts controlled by the responsible adult owner, with the two account email/password secrets and the explicit opt-in variable. Do not reuse real users.
+- SMTP/recovery delivery and the account-deletion browser-origin path have not been accepted end to end.
+- Backup/restore has not been tested.
+- Adult safeguarding appointments and independent legal/privacy sign-off remain outstanding.
+
+**Release decision: NO-GO.** Keep public signup and match/event publishing disabled. Local CI and the successful staging migration are meaningful technical progress, but do not establish production readiness.
