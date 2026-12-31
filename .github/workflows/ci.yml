@@ -19,7 +19,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, 'iskra/audit-remediation-2026-12-27']
+    branches: [main, 'iskra/audit-remediation-2026-12-27', 'iskra/ui-safety-role-gating-2026-12-31']
   pull_request:
     branches: [main, 'iskra/**']
 
@@ -238,7 +238,7 @@ jobs:
     needs: [verify, local-database, staging-config-audit]
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.deploy_staging_migrations == true)
-      || (github.event_name == 'push' && github.ref == 'refs/heads/iskra/audit-remediation-2026-12-27' && startsWith(github.event.head_commit.message, 'deploy-stage:'))
+      || (github.event_name == 'push' && (github.ref == 'refs/heads/iskra/audit-remediation-2026-12-27' || github.ref == 'refs/heads/iskra/ui-safety-role-gating-2026-12-31') && startsWith(github.event.head_commit.message, 'deploy-stage:'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
