@@ -1,9 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { isTopDialog, registerDialog } from '@/lib/dialogStack.mjs';
 
-/**
- * Adds the keyboard and focus behavior expected from a modal dialog.
- * Keep the callback fresh without reinstalling the document listener on every render.
- */
 export function useDialogFocus<T extends HTMLElement>(onClose: () => void) {
   const dialogRef = useRef<T>(null);
   const onCloseRef = useRef(onClose);
@@ -13,50 +10,29 @@ export function useDialogFocus<T extends HTMLElement>(onClose: () => void) {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    const previousActiveElement =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    const previousPaddingRight = document.body.style.paddingRight;
-    const scrollbarWidth = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
-
-    document.body.style.overflow = 'hidden';
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-    }
-
+    const unregister = registerDialog(dialog);
     const getFocusableElements = () =>
-      Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, object, embed, audio[controls], video[controls], summary, [contenteditable="true"], [tabindex]',
-        ),
-      ).filter((element) => {
-        if (
-          element.tabIndex < 0 ||
-          element.matches(':disabled') ||
-          element.hasAttribute('hidden') ||
-          element.closest('[inert], [aria-hidden="true"]')
-        ) {
-          return false;
-        }
-
+      Array.from(dialog.querySelectorAll<HTMLElement>(
+        'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, object, embed, audio[controls], video[controls], summary, [contenteditable="true"], [tabindex]',
+      )).filter((element) => {
+        if (element.tabIndex < 0 || element.matches(':disabled') || element.hasAttribute('hidden') ||
+            element.closest('[inert], [aria-hidden="true"]')) return false;
         const style = window.getComputedStyle(element);
-        return (
-          element.getClientRects().length > 0 &&
-          style.visibility !== 'hidden' &&
-          style.visibility !== 'collapse'
-        );
+        return element.getClientRects().length > 0 &&
+          style.visibility !== 'hidden' && style.visibility !== 'collapse';
       });
 
     const focusableElements = getFocusableElements();
     (focusableElements[0] ?? dialog).focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!isTopDialog(dialog)) return;
+
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
         return;
       }
-
       if (event.key !== 'Tab') return;
 
       const currentFocusableElements = getFocusableElements();
@@ -69,7 +45,6 @@ export function useDialogFocus<T extends HTMLElement>(onClose: () => void) {
       const first = currentFocusableElements[0];
       const last = currentFocusableElements[currentFocusableElements.length - 1];
       const activeElement = document.activeElement;
-
       if (event.shiftKey && (activeElement === first || !dialog.contains(activeElement))) {
         event.preventDefault();
         last.focus();
@@ -80,15 +55,9 @@ export function useDialogFocus<T extends HTMLElement>(onClose: () => void) {
     };
 
     document.addEventListener('keydown', handleKeyDown, true);
-
     return () => {
       document.removeEventListener('keydown', handleKeyDown, true);
-      document.body.style.overflow = previousOverflow;
-      document.body.style.paddingRight = previousPaddingRight;
-
-      if (previousActiveElement?.isConnected) {
-        previousActiveElement.focus();
-      }
+      unregister();
     };
   }, []);
 

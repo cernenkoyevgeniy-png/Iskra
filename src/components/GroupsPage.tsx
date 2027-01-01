@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogFocus } from '@/lib/dialogFocus';
 import { useAuth } from '@/lib/authContext';
 import {
   listMyGroups, createGroup, getGroup, listGroupMembers, addGroupMember,
@@ -948,6 +949,7 @@ function MembersPanel({
 }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
 
   const handleRemove = async (uid: string) => {
     if (uid === meId || busyAction) return;
@@ -989,11 +991,17 @@ function MembersPanel({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
-      <div className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      role="presentation"
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="group-members-dialog-title" tabIndex={-1}
+        className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h2 className="font-display text-lg font-bold">Участники ({members.length})</h2>
+            <h2 id="group-members-dialog-title" className="font-display text-lg font-bold">Участники ({members.length})</h2>
             {group.is_public ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-spark-500/15 px-2 py-0.5 text-[11px] font-semibold text-spark-200">
                 <Globe className="h-3 w-3" /> Публичная
@@ -1069,6 +1077,7 @@ function InviteModal({
   const [inviting, setInviting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
 
   const search = useCallback(async () => {
     const currentRequest = ++requestId.current;
@@ -1112,10 +1121,16 @@ function InviteModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
-      <div className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      role="presentation"
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="group-invite-dialog-title" tabIndex={-1}
+        className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold">Пригласить в сообщество</h2>
+          <h2 id="group-invite-dialog-title" className="font-display text-lg font-bold">Пригласить в сообщество</h2>
           <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10"><X className="h-5 w-5" /></button>
         </div>
         <div className="relative mt-4">

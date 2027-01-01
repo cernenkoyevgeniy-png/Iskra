@@ -243,3 +243,21 @@ Post-deployment read-only checks:
 - Supabase advisor warning-level issues: **0**.
 
 The unified feed is in-app only. No user notification records were seeded by deployment. Hosted two-account test and interactive browser E2E remain open; no real user data was used. Keep public signup and match/event publishing disabled.
+
+
+## Current read-only snapshot — 1 January 2027 (supersedes earlier counts above)
+
+Project `gukdrvrqjcffgtyzaqpn` remains `ACTIVE_HEALTHY`. The latest independent inventory confirms:
+
+- **127** applied migrations; latest `20270101010000_index_uncovered_foreign_keys`.
+- Security, performance and health advisor checks completed; **0 warning/critical** findings.
+- **28** RLS-enabled tables without policies and **85** unused-index informational notices. Do not add blanket policies or delete low-usage indexes to silence these notices.
+- **0** public tables without RLS; **0** private tables with anon/authenticated browser grants; **0** no-policy public tables with browser grants.
+- The hosted Data API probe returned `406 / PGRST106` for `Accept-Profile: private`; the private schema is not exposed.
+- **0** SECURITY DEFINER functions executable by anon; **88** are executable by authenticated and must continue to enforce per-user/object/role restrictions. No callable definer without an explicit search path was found.
+- **0** uncovered foreign-key columns after migration `20270101010000_index_uncovered_foreign_keys`.
+- Both storage buckets (`avatars`, `match-media`) are private, with 2 MiB object limits and JPEG MIME restrictions.
+- Hosted Auth has public signup disabled. The staging Auth user count is **0**; the safety assignment ledger has **0** active assignments; `operator_verified=false` and `publishing_enabled=false`.
+- `delete-account` and `dispatch-moderation-alerts` are ACTIVE v1 with JWT verification enabled; the moderation dispatcher remains fail-closed without owner-approved webhook configuration.
+
+This snapshot does not constitute a penetration test or end-to-end acceptance. Hosted two-account tests, interactive desktop/mobile browser tests, SMTP/recovery, backup/restore, adult safeguarding appointments and independent legal/privacy sign-off remain uncompleted. Production and the shared project were not modified.

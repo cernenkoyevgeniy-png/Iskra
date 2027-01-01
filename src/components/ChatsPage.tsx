@@ -1,4 +1,5 @@
 import { safeErrorMessage } from '@/lib/safeErrorMessage';
+import { useDialogFocus } from '@/lib/dialogFocus';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
@@ -917,25 +918,7 @@ function ConversationView({
       </div>
 
       {confirmDeleteId && (
-        <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center" onClick={() => setConfirmDeleteId(null)}>
-          <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-rose-500/15">
-              <Trash2 className="h-5 w-5 text-rose-300" />
-            </div>
-            <p className="mt-4 font-display text-lg font-bold">Удалить сообщение?</p>
-            <p className="mt-2 text-sm text-white/55">Сообщение исчезнет и станет недоступным для обоих участников переписки.</p>
-            <div className="mt-5 flex gap-2">
-              <button onClick={() => setConfirmDeleteId(null)} className="flex-1 rounded-full border border-white/15 py-2.5 text-sm text-white/70">Отмена</button>
-              <button
-                onClick={handleDelete}
-                disabled={deleting}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-500/80 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-              >
-                {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Удалить
-              </button>
-            </div>
-          </div>
-        </div>
+        <DeleteMessageDialog deleting={deleting} onConfirm={handleDelete} onClose={() => setConfirmDeleteId(null)} />
       )}
 
       {reportingMessageId && (
@@ -968,6 +951,44 @@ function ConversationView({
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-spark-500 text-white transition-transform hover:scale-105 disabled:opacity-50"
           >
             {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+function DeleteMessageDialog({ deleting, onConfirm, onClose }: {
+  deleting: boolean;
+  onConfirm: () => void | Promise<void>;
+  onClose: () => void;
+}) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(() => {
+    if (!deleting) onClose();
+  });
+  return (
+    <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center"
+      role="presentation"
+      onClick={(event) => { if (event.target === event.currentTarget && !deleting) onClose(); }}>
+      <div ref={dialogRef} role="dialog" aria-modal="true"
+        aria-labelledby="delete-message-dialog-title" aria-describedby="delete-message-dialog-description"
+        tabIndex={-1}
+        className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center shadow-2xl"
+        onClick={(event) => event.stopPropagation()}>
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-rose-500/15">
+          <Trash2 className="h-5 w-5 text-rose-300" />
+        </div>
+        <h2 id="delete-message-dialog-title" className="mt-4 font-display text-lg font-bold">Удалить сообщение?</h2>
+        <p id="delete-message-dialog-description" className="mt-2 text-sm text-white/55">
+          Сообщение исчезнет и станет недоступным для обоих участников переписки.
+        </p>
+        <div className="mt-5 flex gap-2">
+          <button onClick={onClose} disabled={deleting}
+            className="flex-1 rounded-full border border-white/15 py-2.5 text-sm text-white/70 disabled:opacity-50">Отмена</button>
+          <button onClick={() => void onConfirm()} disabled={deleting}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-500/80 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+            {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Удалить
           </button>
         </div>
       </div>

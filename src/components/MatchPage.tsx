@@ -1,4 +1,5 @@
 import { safeErrorMessage } from '@/lib/safeErrorMessage';
+import { useDialogFocus } from '@/lib/dialogFocus';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { LAUNCH_CITY } from '@/lib/types';
@@ -485,16 +486,17 @@ function MatchesView({
 }
 
 function MatchToast({ card, onChat, onClose }: { card: MatchCard; onChat: () => void; onClose: () => void }) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="match-toast-title" tabIndex={-1}
         className="w-full max-w-sm rounded-3xl border border-spark-500/30 bg-ink-900 p-6 text-center shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+        onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-spark-500">
           <Handshake className="h-8 w-8 text-white" />
         </div>
-        <p className="mt-4 font-display text-xl font-extrabold">Есть взаимный интерес!</p>
+        <h2 id="match-toast-title" className="mt-4 font-display text-xl font-extrabold">Есть взаимный интерес!</h2>
         <p className="mt-1 text-sm text-white/65">
           Вы с <span className="font-semibold text-spark-300">{card.nickname}</span> хотите заниматься спортом вместе.
         </p>

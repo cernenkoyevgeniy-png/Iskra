@@ -1,4 +1,5 @@
 import { safeErrorMessage } from '@/lib/safeErrorMessage';
+import { useDialogFocus } from '@/lib/dialogFocus';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
 import {
@@ -621,77 +622,81 @@ export default function ProfilePage() {
       </p>
 
       {deleteDialogOpen && (
-        <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => !deleting && setDeleteDialogOpen(false)}
-        >
-          <form
-            onSubmit={handleDeleteAccount}
-            onClick={(event) => event.stopPropagation()}
-            className="mobile-dialog w-full max-w-md rounded-3xl border border-rose-500/25 bg-ink-900 p-6 shadow-2xl"
-          >
-            <div className="flex items-start gap-3">
-              <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-rose-300" />
-              <div>
-                <h2 className="font-display text-xl font-bold">Подтверди удаление</h2>
-                <p className="mt-1 text-sm text-white/55">Аккаунт {user.email ?? ''} будет удалён без возможности восстановления.</p>
-              </div>
-            </div>
-
-            <label className="mt-5 block">
-              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Текущий пароль</span>
-              <input
-                type="password"
-                value={deletePassword}
-                onChange={(event) => setDeletePassword(event.target.value)}
-                autoComplete="current-password"
-                required
-                disabled={deleting}
-                className="w-full rounded-xl border border-white/10 bg-ink-950 px-3.5 py-3 text-sm text-white outline-none focus:border-rose-400/60 disabled:opacity-60"
-                placeholder="Введи пароль аккаунта"
-              />
-            </label>
-
-            <label className="mt-4 block">
-              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Напиши DELETE для подтверждения</span>
-              <input
-                value={deleteConfirmation}
-                onChange={(event) => setDeleteConfirmation(event.target.value)}
-                autoComplete="off"
-                required
-                disabled={deleting}
-                className="w-full rounded-xl border border-white/10 bg-ink-950 px-3.5 py-3 text-sm text-white outline-none focus:border-rose-400/60 disabled:opacity-60"
-                placeholder="DELETE"
-              />
-            </label>
-
-            {deleteError && (
-              <p role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
-                {deleteError}
-              </p>
-            )}
-
-            <div className="mt-6 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteDialogOpen(false)}
-                disabled={deleting}
-                className="flex-1 rounded-full border border-white/15 py-3 text-sm font-semibold text-white/75 disabled:opacity-50"
-              >
-                Отмена
-              </button>
-              <button
-                type="submit"
-                disabled={deleting || deleteConfirmation !== 'DELETE' || !deletePassword}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-rose-600 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                Удалить навсегда
-              </button>
-            </div>
-          </form>
-        </div>
+        <DeleteAccountDialog
+          userEmail={user.email ?? ''}
+          password={deletePassword}
+          onPasswordChange={setDeletePassword}
+          confirmation={deleteConfirmation}
+          onConfirmationChange={setDeleteConfirmation}
+          error={deleteError}
+          deleting={deleting}
+          onClose={() => setDeleteDialogOpen(false)}
+          onSubmit={handleDeleteAccount}
+        />
       )}
+    </div>
+  );
+}
+
+type DeleteAccountDialogProps = {
+  userEmail: string;
+  password: string;
+  onPasswordChange: (value: string) => void;
+  confirmation: string;
+  onConfirmationChange: (value: string) => void;
+  error: string | null;
+  deleting: boolean;
+  onClose: () => void;
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+};
+
+function DeleteAccountDialog({
+  userEmail, password, onPasswordChange, confirmation, onConfirmationChange,
+  error, deleting, onClose, onSubmit,
+}: DeleteAccountDialogProps) {
+  const dialogRef = useDialogFocus<HTMLFormElement>(() => {
+    if (!deleting) onClose();
+  });
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      role="presentation"
+      onClick={(event) => { if (event.target === event.currentTarget && !deleting) onClose(); }}>
+      <form ref={dialogRef} role="dialog" aria-modal="true"
+        aria-labelledby="delete-account-dialog-title" aria-describedby="delete-account-dialog-description"
+        tabIndex={-1} onSubmit={onSubmit} onClick={(event) => event.stopPropagation()}
+        className="mobile-dialog w-full max-w-md rounded-3xl border border-rose-500/25 bg-ink-900 p-6 shadow-2xl">
+        <div className="flex items-start gap-3">
+          <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-rose-300" />
+          <div>
+            <h2 id="delete-account-dialog-title" className="font-display text-xl font-bold">Подтверди удаление</h2>
+            <p id="delete-account-dialog-description" className="mt-1 text-sm text-white/55">Аккаунт {userEmail} будет удалён без возможности восстановления.</p>
+          </div>
+        </div>
+        <label className="mt-5 block">
+          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Текущий пароль</span>
+          <input type="password" value={password} onChange={(event) => onPasswordChange(event.target.value)}
+            autoComplete="current-password" required disabled={deleting}
+            className="w-full rounded-xl border border-white/10 bg-ink-950 px-3.5 py-3 text-sm text-white outline-none focus:border-rose-400/60 disabled:opacity-60"
+            placeholder="Введи пароль аккаунта" />
+        </label>
+        <label className="mt-4 block">
+          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-white/55">Напиши DELETE для подтверждения</span>
+          <input value={confirmation} onChange={(event) => onConfirmationChange(event.target.value)}
+            autoComplete="off" required disabled={deleting}
+            className="w-full rounded-xl border border-white/10 bg-ink-950 px-3.5 py-3 text-sm text-white outline-none focus:border-rose-400/60 disabled:opacity-60"
+            placeholder="DELETE" />
+        </label>
+        {error && <p role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">{error}</p>}
+        <div className="mt-6 flex gap-2">
+          <button type="button" onClick={onClose} disabled={deleting}
+            className="flex-1 rounded-full border border-white/15 py-3 text-sm font-semibold text-white/75 disabled:opacity-50">Отмена</button>
+          <button type="submit" disabled={deleting || confirmation !== 'DELETE' || !password}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-rose-600 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+            {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Удалить навсегда
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

@@ -127,3 +127,36 @@ Read-only проверки проекта `Iskra-staging`:
 - The crop zoom slider has an explicit accessible name; conversion/upload failures are exposed as an alert.
 - The shared focus trap now filters out CSS-hidden controls (including the visually hidden file input), disabled controls, negative-tabindex elements, and descendants of inert or aria-hidden containers.
 - Regression tests cover the editor's modal semantics and the focusable-element filtering. CI and Preview evidence is recorded in PR #15 after the run completes.
+
+
+## Current audit update — 1 January 2027
+
+This section supersedes earlier staging counts and the older feature backlog in this document. It reflects read-only checks against current Iskra-staging and repository HEAD `319935555fd8dfa0a3c84d83905317267efe3bf6`.
+
+### Current database and access posture
+
+- Iskra-staging is `ACTIVE_HEALTHY`; migration history contains **127** entries, latest `20270101010000_index_uncovered_foreign_keys`.
+- Supabase Security, Performance and Health checks completed. No warning- or critical-severity findings were returned.
+- Current informational linter findings: **28** tables with RLS enabled and no policies, and **85** unused-index notices. No public table has RLS disabled.
+- A live PostgreSQL privilege inventory found **0** browser grants on private tables, **0** public tables without RLS and browser grants, and **0** no-policy public tables with browser grants.
+- The hosted PostgREST probe rejected the `private` schema with `406 / PGRST106`; the schema is not in Data API Exposed Schemas.
+- No `SECURITY DEFINER` function is executable by `anon`. The current inventory counted 88 such functions executable by `authenticated`; each must remain object/user/role scoped. The inventory found no callable definer without an explicit `search_path`.
+- All previously uncovered foreign keys are now indexed: the latest independent catalog check returned **0 uncovered FK columns** after the partial-index migration. Do not remove the 85 informational unused-index candidates from this low-volume staging database.
+- The private `avatars` and `match-media` buckets both remain non-public and have a 2 MiB file limit.
+
+### Current implementation state
+
+- Unified Activity Center and group-message unread activity are implemented.
+- Private chat-history search is implemented with server-side, participant-scoped filtering, block checks and a dedicated rate limit.
+- Environment-scoped CSP is active on Preview; `connect-src` is limited to the Iskra-staging project.
+- A stack-aware modal focus manager has been added for nested dialogs. The new implementation gives keyboard handling to the top dialog only, restores focus to the parent trigger and keeps body scrolling locked until the last dialog closes. CI evidence for this remediation is pending.
+
+### Remaining work
+
+- Browser-driven desktop/mobile acceptance is still required; source-level and Node regression tests are not browser E2E.
+- Hosted two-account acceptance has not run because no disposable staging Auth users are provisioned.
+- SMTP/recovery, backup/restore, adult safeguarding appointments and independent legal/privacy sign-off remain open.
+- The 1.35 MB minified HEIC converter is already loaded dynamically; defer worker extraction or replacement until real device profiling confirms it is a user-visible bottleneck.
+- The npm audit at the current baseline reported zero known advisories. The CI image emitted an ESLint support deprecation warning; update the toolchain separately after compatibility testing rather than bundling an unverified major upgrade into this modal fix.
+
+**Release decision remains NO-GO.** Hosted Auth signup is disabled, `operator_verified=false`, `publishing_enabled=false`, there are zero staging Auth users and zero active adult safety assignments. Production and the shared Supabase project were not modified.
