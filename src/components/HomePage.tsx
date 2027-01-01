@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight,
   Handshake, MapPin, MessageCircle, Search, ShieldCheck,
-  Users, Zap,
+  RefreshCw, Users, Zap,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { LAUNCH_CITY, SPORT_CATEGORIES } from '@/lib/types';
@@ -19,10 +19,10 @@ type Props = {
 };
 
 const sports = [
-  { name: 'Волейбол', key: 'volleyball', image: 'https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=900&q=85', note: 'Собери состав' },
-  { name: 'Баскетбол', key: 'basketball', image: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=900&q=85', note: 'Найди игроков' },
-  { name: 'Футбол', key: 'football', image: 'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?auto=format&fit=crop&w=900&q=85', note: 'Играй вместе' },
-  { name: 'Тренажёрный зал', key: 'gym', image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=900&q=85', note: 'Тренируйся с кем-то' },
+  { name: 'Волейбол', key: 'volleyball', image: '/visuals/volleyball.svg', note: 'Собери состав' },
+  { name: 'Баскетбол', key: 'basketball', image: '/visuals/basketball.svg', note: 'Найди игроков' },
+  { name: 'Футбол', key: 'football', image: '/visuals/football.svg', note: 'Играй вместе' },
+  { name: 'Тренажёрный зал', key: 'gym', image: '/visuals/gym.svg', note: 'Тренируйся с кем-то' },
 ];
 
 function sportLabel(key: string) {
@@ -39,11 +39,15 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
   const [recommendationsError, setRecommendationsError] = useState<string | null>(null);
   const [communities, setCommunities] = useState<(Group & { member_count: number })[]>([]);
   const [communitiesLoading, setCommunitiesLoading] = useState(true);
+  const [communitiesError, setCommunitiesError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
     setRecommendationsLoading(true);
     setCommunitiesLoading(true);
+    setRecommendationsError(null);
+    setCommunitiesError(false);
 
     void Promise.allSettled([
       listRecommended(4, city),
@@ -62,14 +66,16 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
 
       if (communitiesResult.status === 'fulfilled') {
         setCommunities(communitiesResult.value.slice(0, 3));
+        setCommunitiesError(false);
       } else {
         setCommunities([]);
+        setCommunitiesError(true);
       }
       setCommunitiesLoading(false);
     });
 
     return () => { active = false; };
-  }, [city, profile?.id]);
+  }, [city, profile?.id, reloadKey]);
 
   return (
     <div className="iskra-home mx-auto max-w-6xl px-4 pb-12 pt-5 sm:px-6 sm:pt-8">
@@ -93,7 +99,7 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
       </header>
 
       <section className="iskra-home-hero relative isolate overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#191a1e]">
-        <img src="https://images.unsplash.com/photo-1592656094267-764a45160876?auto=format&fit=crop&w=1600&q=85" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-30" />
+        <img src="/visuals/sport-court-hero.svg" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-30" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#101114]/95 via-[#101114]/85 to-[#101114]/45" />
         <div className="grid min-h-[230px] items-center gap-6 px-5 py-6 sm:px-8 sm:py-7 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="max-w-2xl">
@@ -187,7 +193,14 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
                 <p className="font-bold text-white">{recommendationsError ? 'Рекомендации пока недоступны' : 'Пока нет подходящих профилей'}</p>
                 <p className="mt-1 text-sm text-white/50">{recommendationsError || 'Добавь любимые виды спорта в профиль — так будет проще найти единомышленников.'}</p>
               </div>
-              <button type="button" onClick={() => onNavigate('profile')} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15">Настроить профиль <ChevronRight className="h-4 w-4" /></button>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                {recommendationsError && (
+                  <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-2.5 text-xs font-bold text-white/80 hover:bg-white/10">
+                    <RefreshCw className="h-3.5 w-3.5" /> Повторить
+                  </button>
+                )}
+                <button type="button" onClick={() => onNavigate('profile')} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15">Настроить профиль <ChevronRight className="h-4 w-4" /></button>
+              </div>
             </div>
           </div>
         )}
@@ -210,6 +223,12 @@ export default function HomePage({ onNavigate, onOpenChat, onSelectSport }: Prop
                   <ChevronRight className="h-4 w-4 shrink-0 text-white/35" />
                 </button>
               ))}
+            </div>
+          ) : communitiesError ? (
+            <div className="rounded-2xl border border-dashed border-rose-400/20 p-5">
+              <p className="text-sm font-bold text-white">Не удалось загрузить сообщества</p>
+              <p className="mt-1 text-xs leading-5 text-white/45">Проверь подключение и повтори запрос. Список не был заменён пустым состоянием.</p>
+              <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-spark-300"><RefreshCw className="h-3.5 w-3.5" /> Повторить</button>
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-white/15 p-5">

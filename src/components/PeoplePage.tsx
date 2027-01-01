@@ -261,6 +261,7 @@ export default function PeoplePage({ onOpenChat, initialSport = null }: { onOpen
 
       {profileUserId && (
         <UserProfileModal
+          key={profileUserId}
           userId={profileUserId}
           fallback={profileFallback}
           onClose={() => { setProfileUserId(null); setProfileFallback(undefined); }}

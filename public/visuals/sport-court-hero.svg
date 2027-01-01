@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" fill="none">
+<defs>
+ <linearGradient id="bg" x1="140" y1="70" x2="1260" y2="880" gradientUnits="userSpaceOnUse"><stop stop-color="#292A2E"/><stop offset="1" stop-color="#101114"/></linearGradient>
+ <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(520 300 -300 520 1030 340)" gradientUnits="userSpaceOnUse"><stop stop-color="#FF6A00" stop-opacity=".5"/><stop offset="1" stop-color="#FF6A00" stop-opacity="0"/></radialGradient>
+ <linearGradient id="orange" x1="760" y1="150" x2="1200" y2="780" gradientUnits="userSpaceOnUse"><stop stop-color="#FF9B42"/><stop offset=".55" stop-color="#FF6A00"/><stop offset="1" stop-color="#B83D00"/></linearGradient>
+ <pattern id="grid" width="70" height="70" patternUnits="userSpaceOnUse"><path d="M70 0H0V70" stroke="#fff" stroke-opacity=".055"/></pattern>
+</defs>
+<rect width="1400" height="900" fill="url(#bg)"/><rect width="1400" height="900" fill="url(#grid)"/><rect width="1400" height="900" fill="url(#glow)"/>
+<g opacity=".24" stroke="#F5F1EB" stroke-width="3"><path d="M-70 760 1450 250"/><path d="M-70 850 1450 340"/><path d="M-70 670 1450 160"/><path d="M900 -60v1020"/><path d="M1120 -60v1020"/></g>
+<g stroke="#F5F1EB" stroke-opacity=".24" stroke-width="4"><path d="M770 90h520v720H770z"/><path d="M770 450h520"/><circle cx="1030" cy="450" r="180"/><path d="M770 280h125a170 170 0 0 1 0 340H770"/></g>
+<g transform="translate(905 190)"><path d="M160 75c69 0 125 56 125 125s-56 125-125 125S35 269 35 200 91 75 160 75Z" fill="url(#orange)"/><path d="M160 75c-34 45-52 87-52 125s18 80 52 125m0-250c34 45 52 87 52 125s-18 80-52 125M39 165c80 25 162 25 242 0M39 235c80-25 162-25 242 0" stroke="#161719" stroke-opacity=".8" stroke-width="11" stroke-linecap="round"/></g>
+<g transform="translate(180 135)" fill="#0B0C0E"><circle cx="270" cy="105" r="62"/><path d="M214 183c32-28 91-35 132-9l66 173-82 31-63-126-36 140-100-13 30-152c8-39 24-64 53-44Z"/><path d="m197 344 86 13-65 239-91-22 70-230Zm117 8 88-38 130 189-82 56-136-207Z"/><path d="m212 209-110 126-62-49 112-143c20-26 46-19 60 7Zm139-20 142 44 31 76-61 25-64-41-104-9Z"/></g>
+<g fill="#FF7A1A"><circle cx="340" cy="80" r="10"/><circle cx="515" cy="210" r="6"/><circle cx="705" cy="700" r="9"/><circle cx="1240" cy="150" r="7"/></g>
+<rect width="1400" height="900" fill="url(#bg)" opacity=".08"/>
+</svg>

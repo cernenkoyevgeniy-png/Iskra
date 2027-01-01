@@ -1,4 +1,5 @@
 import { safeErrorMessage } from '@/lib/safeErrorMessage';
+import { useDialogFocus } from '@/lib/dialogFocus';
 import { useRef, useState, useEffect } from 'react';
 import { prepareAvatarCropSource, AVATAR_DIM, uploadAvatarBlob } from '@/lib/avatar';
 import { AVATAR_CROP_STAGE, getAvatarCropGeometry } from '@/lib/avatarCropGeometry.js';
@@ -68,6 +69,7 @@ export default function AvatarEditor({ userId, currentUrl, onSaved, onRemoved }:
 function CropModal({
   userId, onClose, onSaved,
 }: { userId: string; onClose: () => void; onSaved: (url: string) => void | Promise<void> }) {
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
   const inputRef = useRef<HTMLInputElement>(null);
   const [imgUrl, setImgUrl] = useState<string | null>(null);
   const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
@@ -135,11 +137,17 @@ function CropModal({
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="iskra-avatar-editor-title"
+        aria-describedby="iskra-avatar-editor-description"
+        tabIndex={-1}
         className="iskra-modal-card w-full max-w-md rounded-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <p className="font-display text-lg font-bold">Аватар</p>
+          <h2 id="iskra-avatar-editor-title" className="font-display text-lg font-bold">Аватар</h2>
           <button type="button" onClick={onClose} aria-label="Закрыть редактор аватара" className="rounded-full p-1.5 text-white/55 hover:bg-white/10 hover:text-white">
             <X className="h-5 w-5" />
           </button>
@@ -198,6 +206,7 @@ function CropModal({
                 step={0.05}
                 value={zoom}
                 onChange={(e) => setZoom(parseFloat(e.target.value))}
+                aria-label="Масштаб кадрирования"
                 className="w-32 accent-spark-500"
               />
               <button
@@ -235,10 +244,10 @@ function CropModal({
           >
             <Camera className="h-4 w-4" /> Выбрать фото
           </button>
-          <p className="mt-2 text-[11px] text-white/40">
+          <p id="iskra-avatar-editor-description" className="mt-2 text-[11px] text-white/40">
             Перетаскивай для выбора области, меняй масштаб. JPG, PNG, WebP, HEIC. До 20 МБ.
           </p>
-          {err && <p className="mt-2 text-xs text-rose-300">{err}</p>}
+          {err && <p role="alert" className="mt-2 text-xs text-rose-300">{err}</p>}
         </div>
 
         <div className="mt-5 flex gap-2">

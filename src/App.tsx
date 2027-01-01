@@ -3,7 +3,7 @@ import { AuthProvider } from '@/lib/auth';
 import AppErrorBoundary from '@/components/AppErrorBoundary';
 import { supabase } from '@/lib/supabase';
 import { getUnreadTotal } from '@/lib/messages';
-import { countMyUnreadMatchNotifications } from '@/lib/matches';
+import { countMyUnreadActivityNotifications } from '@/lib/activity';
 import { useAuth } from '@/lib/authContext';
 import { Loader2 } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
@@ -22,17 +22,89 @@ const EventsPage = lazy(() => import('@/components/EventsPage'));
 const MatchesPage = lazy(() => import('@/components/MatchesPage'));
 const ProfilePage = lazy(() => import('@/components/ProfilePage'));
 const ModerationPage = lazy(() => import('@/components/ModerationPage'));
+const ActivityPage = lazy(() => import('@/components/ActivityPage'));
 
-function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTab: Tab }) {
+type SafetyRole = 'operator' | 'appeal_reviewer' | 'none' | 'conflict';
+
+function AppShell({ isModerator, safetyRole, initialTab }: { isModerator: boolean; safetyRole: SafetyRole; initialTab: Tab }) {
   const { user } = useAuth();
   // Direct /admin navigation is supported, while the moderator UI remains role-gated.
   const [tab, setTab] = useState<Tab>(initialTab);
   const [peopleInitialSport, setPeopleInitialSport] = useState<string | null>(null);
   const [chatWith, setChatWith] = useState<string | null>(null);
+  const [chatInitialMessageId, setChatInitialMessageId] = useState<string | null>(null);
+  const [communityInitialGroupId, setCommunityInitialGroupId] = useState<string | null>(null);
+  const [communityInitialMessageId, setCommunityInitialMessageId] = useState<string | null>(null);
   const [newReportCount, setNewReportCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState<number | null>(null);
-  const [unreadMatchNotificationsCount, setUnreadMatchNotificationsCount] = useState<number | null>(null);
-  const clearInitialChat = useCallback(() => setChatWith(null), []);
+  const [unreadActivityCount, setUnreadActivityCount] = useState<number | null>(null);
+  const clearInitialChat = useCallback(() => {
+    setChatWith(null);
+    setChatInitialMessageId(null);
+  }, []);
+  const clearInitialGroup = useCallback(() => {
+    setCommunityInitialGroupId(null);
+    setCommunityInitialMessageId(null);
+  }, []);
+
+  const refreshActivityCount = useCallback(async () => {
+    if (!user?.id) {
+      setUnreadActivityCount(0);
+      setUnreadMessagesCount(0);
+      return;
+    }
+
+    try {
+      const activityCount = await countMyUnreadActivityNotifications();
+      setUnreadActivityCount(activityCount);
+    } catch {
+      setUnreadActivityCount(null);
+      console.warn('Could not refresh the unread activity counter');
+    }
+
+    try {
+      const messageCount = await getUnreadTotal();
+      setUnreadMessagesCount(messageCount);
+    } catch {
+      setUnreadMessagesCount(null);
+      console.warn('Could not refresh the unread message counter');
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    setUnreadActivityCount(null);
+    setUnreadMessagesCount(null);
+    if (!user?.id) {
+      setUnreadActivityCount(0);
+      setUnreadMessagesCount(0);
+      return;
+    }
+    let active = true;
+    let inFlight = false;
+    const refresh = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      await refreshActivityCount();
+      inFlight = false;
+    };
+    void refresh();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refresh();
+    }, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [refreshActivityCount, user?.id]);
+
+  // A role revocation must also close an already-open moderation view.
+  useEffect(() => {
+    if (isModerator || tab !== 'moderation') return;
+    setTab('home');
+    if (window.location.pathname === '/admin' || window.location.pathname === '/admin/') {
+      window.history.replaceState(null, '', '/');
+    }
+  }, [isModerator, tab]);
 
   // A lightweight in-app reminder for signed-in moderators. This is not a
   // substitute for a staffed duty rota or an external alerting channel.
@@ -72,69 +144,6 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
     };
   }, [isModerator, user?.id]);
 
-  useEffect(() => {
-    if (!user?.id) {
-      setUnreadMessagesCount(0);
-      return;
-    }
-
-    let active = true;
-    let inFlight = false;
-    // null means the initial count for this signed-in account is not known yet.
-    // Never carry another account's count across a session switch.
-    setUnreadMessagesCount(null);
-    const refreshUnreadCount = async () => {
-      if (inFlight) return;
-      inFlight = true;
-      try {
-        const count = await getUnreadTotal();
-        if (active) setUnreadMessagesCount(count);
-      } catch {
-        if (active) setUnreadMessagesCount(null);
-        console.warn('Could not refresh the unread message counter');
-      } finally {
-        inFlight = false;
-      }
-    };
-
-    void refreshUnreadCount();
-    const timer = window.setInterval(() => { void refreshUnreadCount(); }, 30000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    // null means the server count is not known yet (or the request failed).
-    // Never present an unavailable count as a misleading zero.
-    setUnreadMatchNotificationsCount(null);
-    if (!user?.id) return;
-
-    let active = true;
-    let inFlight = false;
-    const refreshMatchNotificationCount = async () => {
-      if (inFlight) return;
-      inFlight = true;
-      try {
-        const count = await countMyUnreadMatchNotifications();
-        if (active) setUnreadMatchNotificationsCount(count);
-      } catch {
-        if (active) setUnreadMatchNotificationsCount(null);
-        console.warn('Could not refresh the unread match notification counter');
-      } finally {
-        inFlight = false;
-      }
-    };
-
-    void refreshMatchNotificationCount();
-    const timer = window.setInterval(() => { void refreshMatchNotificationCount(); }, 30000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [user?.id]);
-
   const navigateTo = (nextTab: Tab) => {
     setTab(nextTab);
     if (nextTab !== 'people') setPeopleInitialSport(null);
@@ -150,14 +159,21 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
     setTab('people');
   };
 
-  const openChat = (userId: string) => {
+  const openChat = (userId: string, messageId: string | null = null) => {
     setChatWith(userId);
+    setChatInitialMessageId(messageId);
     navigateTo('chats');
+  };
+
+  const openGroup = (groupId: string, messageId: string | null = null) => {
+    setCommunityInitialGroupId(groupId);
+    setCommunityInitialMessageId(messageId);
+    navigateTo('communities');
   };
 
   return (
     <div className="relative min-h-screen bg-ink-950 text-white">
-      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} unreadMatchNotificationsCount={unreadMatchNotificationsCount} />
+      <AppNav tab={tab} onChange={navigateTo} isModerator={isModerator} newReportsCount={newReportCount} unreadMessagesCount={unreadMessagesCount} unreadActivityCount={unreadActivityCount} />
       <main className="app-shell-main">
         <Suspense fallback={
           <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
@@ -166,25 +182,22 @@ function AppShell({ isModerator, initialTab }: { isModerator: boolean; initialTa
         }>
           {tab === 'home' && <HomePage onNavigate={navigateTo} onOpenChat={openChat} onSelectSport={selectSport} />}
           {tab === 'match' && <MatchPage onOpenChat={openChat} />}
-          {tab === 'matches' && (
-            <MatchesPage
-              onNotificationRead={() => setUnreadMatchNotificationsCount((current) =>
-                current === null ? null : Math.max(0, current - 1)
-              )}
-            />
-          )}
+          {tab === 'matches' && <MatchesPage onNotificationRead={() => { void refreshActivityCount(); }} />}
           {tab === 'people' && <PeoplePage onOpenChat={openChat} initialSport={peopleInitialSport} />}
           {tab === 'chats' && (
             <ChatsPage
               initialUserId={chatWith}
+              initialMessageId={chatInitialMessageId}
               onClearInitial={clearInitialChat}
               onOpenGroups={() => setTab('communities')}
+              onOpenGroup={openGroup}
             />
           )}
-          {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} />}
+          {tab === 'communities' && <GroupsPage onBack={() => setTab('people')} initialGroupId={communityInitialGroupId} initialMessageId={communityInitialMessageId} onInitialGroupHandled={clearInitialGroup} onActivityRead={refreshActivityCount} />}
           {tab === 'events' && <EventsPage />}
+          {tab === 'activity' && <ActivityPage onNavigate={navigateTo} onOpenChat={openChat} onOpenGroup={openGroup} onUnreadCountChange={refreshActivityCount} unreadTotal={unreadActivityCount} />}
           {tab === 'profile' && <ProfilePage />}
-          {tab === 'moderation' && isModerator && <ModerationPage />}
+          {tab === 'moderation' && isModerator && <ModerationPage key={safetyRole} />}
         </Suspense>
       </main>
     </div>
@@ -197,6 +210,52 @@ function Gate() {
   const [restrictionChecking, setRestrictionChecking] = useState(false);
   const [restrictionCheckError, setRestrictionCheckError] = useState(false);
   const [restrictionStatusToken, setRestrictionStatusToken] = useState<string | null>(null);
+  const moderatorClaimPresent = user?.app_metadata?.role === 'moderator';
+  const currentAccessToken = session?.access_token ?? null;
+  const [safetyRole, setSafetyRole] = useState<SafetyRole | null>(null);
+  const [safetyRoleToken, setSafetyRoleToken] = useState<string | null>(null);
+
+  // app_metadata is only a hint to decide whether to query the privileged role.
+  // The actual UI grant comes from the live owner-controlled assignment ledger.
+  useEffect(() => {
+    setSafetyRole(null);
+    setSafetyRoleToken(null);
+    if (!currentAccessToken || loading || recovery || !moderatorClaimPresent) return;
+
+    let active = true;
+    let inFlight = false;
+    const refreshSafetyRole = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      try {
+        const { data, error } = await supabase.rpc('get_my_safety_role');
+        if (!active) return;
+        const verifiedRole: SafetyRole =
+          data === 'operator' || data === 'appeal_reviewer' || data === 'conflict'
+            ? data
+            : 'none';
+        setSafetyRole(error ? 'none' : verifiedRole);
+        setSafetyRoleToken(currentAccessToken);
+      } catch {
+        if (active) {
+          // A failed role lookup must never grant the moderation interface.
+          setSafetyRole('none');
+          setSafetyRoleToken(currentAccessToken);
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void refreshSafetyRole();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void refreshSafetyRole();
+    }, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [currentAccessToken, loading, recovery, moderatorClaimPresent]);
 
   useEffect(() => {
     let active = true;
@@ -360,8 +419,24 @@ function Gate() {
     );
   }
 
-  const isModerator = user?.app_metadata?.role === 'moderator';
-  const isAdminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin';
+  const safetyRoleVerified = Boolean(currentAccessToken && safetyRoleToken === currentAccessToken);
+  const isModerator = Boolean(
+    moderatorClaimPresent && safetyRoleVerified
+      && (safetyRole === 'operator' || safetyRole === 'appeal_reviewer')
+  );
+  const isAdminRoute = window.location.pathname === '/admin' || window.location.pathname === '/admin/';
+
+  if (isAdminRoute && moderatorClaimPresent && !safetyRoleVerified) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-ink-950 px-5 text-white">
+        <section className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-6 text-center">
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-white/60" />
+          <h1 className="mt-4 font-display text-lg font-bold">Проверяем права безопасности</h1>
+          <p role="status" className="mt-2 text-sm text-white/55">Доступ к служебному разделу проверяется по актуальному назначению.</p>
+        </section>
+      </main>
+    );
+  }
 
   if (isAdminRoute && !isModerator) {
     return (
@@ -377,7 +452,7 @@ function Gate() {
     );
   }
 
-  return <AppShell key={user?.id ?? 'signed-out'} isModerator={isModerator} initialTab={isAdminRoute ? 'moderation' : 'home'} />;
+  return <AppShell key={user?.id ?? 'signed-out'} isModerator={isModerator} safetyRole={safetyRole ?? 'none'} initialTab={isAdminRoute ? 'moderation' : 'home'} />;
 }
 
 export default function App() {

@@ -72,14 +72,18 @@ test('hosted staging config audit is read-only and blocks missing Auth/schema pr
 
 const migrationsJob = workflow.split('  staging-migrations:\n')[1]?.split('\n  staging-edge-functions:\n')[0] ?? '';
 
-test('staging migrations can be deployed manually without creating test accounts', () => {
+test('staging migrations use only the pinned staging database pooler and do not require project-admin API scope', () => {
   assert.ok(workflow.includes('deploy_staging_migrations:'));
   assert.ok(migrationsJob.includes("github.event_name == 'workflow_dispatch' && inputs.deploy_staging_migrations == true"));
-  assert.ok(migrationsJob.includes('secrets.SUPABASE_ACCESS_TOKEN'));
   assert.ok(migrationsJob.includes('secrets.ISKRA_STAGING_DB_PASSWORD'));
+  assert.equal(migrationsJob.includes('secrets.SUPABASE_ACCESS_TOKEN'), false);
   assert.ok(migrationsJob.includes('gukdrvrqjcffgtyzaqpn'));
-  assert.ok(migrationsJob.includes('supabase db push --linked --yes'));
-  assert.ok(migrationsJob.includes('supabase migration list --linked'));
+  assert.ok(migrationsJob.includes('postgres.gukdrvrqjcffgtyzaqpn'));
+  assert.ok(migrationsJob.includes('aws-1-eu-west-1.pooler.supabase.com'));
+  assert.ok(migrationsJob.includes('supabase db push --db-url "$DATABASE_URL" --dry-run'));
+  assert.ok(migrationsJob.includes('supabase db push --db-url "$DATABASE_URL" --yes'));
+  assert.ok(migrationsJob.includes('supabase migration list --db-url "$DATABASE_URL"'));
+  assert.equal(migrationsJob.includes('supabase link --project-ref'), false);
   assert.equal(migrationsJob.includes('ISKRA_TEST_USER_A_EMAIL'), false);
   assert.equal(migrationsJob.includes('ISKRA_TEST_USER_B_EMAIL'), false);
   assert.equal(migrationsJob.includes('exvtakhkwvfqhdsuajzk'), true);

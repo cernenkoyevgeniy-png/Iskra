@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogFocus } from '@/lib/dialogFocus';
 import { useAuth } from '@/lib/authContext';
 import {
   listMyGroups, createGroup, getGroup, listGroupMembers, addGroupMember,
-  removeGroupMember, setGroupAdmin, leaveGroup, fetchGroupMessages, sendGroupMessage,
+  removeGroupMember, setGroupAdmin, leaveGroup, fetchGroupMessages, fetchGroupMessagesAround,
+  fetchGroupMessagesAfter, markMyGroupMessagesRead, sendGroupMessage,
   searchPublicGroups, joinGroup, type PublicGroup,
   listMyInvitations, acceptInvitation, declineInvitation, type GroupInvitation,
 } from '@/lib/groups';
@@ -26,7 +28,21 @@ function getErrorMessage(error: unknown, fallback: string): string {
 
 type View = 'my' | 'discover' | 'invites';
 
-export default function GroupsPage({ onBack }: { onBack: () => void }) {
+type GroupsPageProps = {
+  onBack: () => void;
+  initialGroupId?: string | null;
+  initialMessageId?: string | null;
+  onInitialGroupHandled?: () => void;
+  onActivityRead?: () => void | Promise<void>;
+};
+
+export default function GroupsPage({
+  onBack,
+  initialGroupId = null,
+  initialMessageId = null,
+  onInitialGroupHandled,
+  onActivityRead,
+}: GroupsPageProps) {
   const { profile } = useAuth();
   const launchCity = profile?.city?.trim() || LAUNCH_CITY;
   const [view, setView] = useState<View>('my');
@@ -40,8 +56,10 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   const [isPublic, setIsPublic] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [activeGroup, setActiveGroup] = useState<Group | null>(null);
+  const [activeInitialMessageId, setActiveInitialMessageId] = useState<string | null>(null);
   const [openingGroupId, setOpeningGroupId] = useState<string | null>(null);
   const [invitations, setInvitations] = useState<GroupInvitation[]>([]);
+  const initialOpenHandledRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,20 +91,27 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
 
   useEffect(() => { void load(); }, [load]);
 
-  const handleOpenGroup = async (groupId: string) => {
+  const handleOpenGroup = useCallback(async (groupId: string, messageId: string | null = null) => {
     if (openingGroupId) return;
     setOpeningGroupId(groupId);
     setErr(null);
     try {
       const full = await getGroup(groupId);
       if (!full) throw new Error('Сообщество больше недоступно.');
+      setActiveInitialMessageId(messageId);
       setActiveGroup(full);
     } catch (error) {
       setErr(getErrorMessage(error, 'Не удалось открыть сообщество. Проверь подключение и повтори попытку.'));
     } finally {
       setOpeningGroupId(null);
     }
-  };
+  }, [openingGroupId]);
+
+  useEffect(() => {
+    if (!initialGroupId || initialOpenHandledRef.current === initialGroupId) return;
+    initialOpenHandledRef.current = initialGroupId;
+    void handleOpenGroup(initialGroupId, initialMessageId).finally(() => onInitialGroupHandled?.());
+  }, [handleOpenGroup, initialGroupId, initialMessageId, onInitialGroupHandled]);
 
   const handleCreate = async () => {
     const groupName = name.trim();
@@ -114,7 +139,14 @@ export default function GroupsPage({ onBack }: { onBack: () => void }) {
   };
 
   if (activeGroup) {
-    return <GroupChatView group={activeGroup} onBack={() => { setActiveGroup(null); load(); }} />;
+    return (
+      <GroupChatView
+        group={activeGroup}
+        initialMessageId={activeInitialMessageId}
+        onBack={() => { setActiveGroup(null); setActiveInitialMessageId(null); load(); }}
+        onActivityRead={onActivityRead}
+      />
+    );
   }
 
   return (
@@ -451,11 +483,23 @@ function mergeGroupMessage(
   );
 }
 
-function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) {
+function GroupChatView({
+  group,
+  initialMessageId = null,
+  onBack,
+  onActivityRead,
+}: {
+  group: Group;
+  initialMessageId?: string | null;
+  onBack: () => void;
+  onActivityRead?: () => void | Promise<void>;
+}) {
   const { user } = useAuth();
   const [messages, setMessages] = useState<(GroupMessage & { sender_nickname: string })[]>([]);
   const [hasOlder, setHasOlder] = useState(false);
+  const [hasNewer, setHasNewer] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [loadingNewer, setLoadingNewer] = useState(false);
   const suppressScrollRef = useRef(false);
   const [members, setMembers] = useState<(GroupMemberLite & { nickname: string; avatar_url: string | null })[]>([]);
   const memberNamesRef = useRef<Map<string, string>>(new Map());
@@ -468,9 +512,20 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   const [showMembers, setShowMembers] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const targetScrollAttemptedRef = useRef(false);
   const refreshRequestId = useRef(0);
   const pendingMessageIds = useRef(new Map<string, string>());
   const sendingRef = useRef(false);
+
+  const markVisibleMessagesRead = useCallback(async () => {
+    if (!user?.id || document.visibilityState === 'hidden') return;
+    try {
+      const marked = await markMyGroupMessagesRead(group.id);
+      if (marked > 0) void onActivityRead?.();
+    } catch {
+      setErr('Сообщения загружены, но не удалось обновить отметки прочтения. Попробуй обновить чат.');
+    }
+  }, [group.id, onActivityRead, user?.id]);
 
   const me = members.find((m) => m.user_id === user?.id);
   const isAdmin = !!me?.is_admin;
@@ -482,9 +537,17 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
   const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
+    targetScrollAttemptedRef.current = false;
     try {
+      const messageRequest = initialMessageId
+        ? fetchGroupMessagesAround(group.id, initialMessageId)
+        : fetchGroupMessages(group.id).then((messages) => ({
+            messages,
+            hasOlder: messages.length === 50,
+            hasNewer: false,
+          }));
       const [messagesResult, membersResult] = await Promise.allSettled([
-        fetchGroupMessages(group.id),
+        messageRequest,
         listGroupMembers(group.id),
       ]);
 
@@ -492,7 +555,8 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         throw messagesResult.reason;
       }
 
-      const msgs = messagesResult.value;
+      const messageWindow = messagesResult.value;
+      const msgs = messageWindow.messages;
       const mems = membersResult.status === 'fulfilled' ? membersResult.value : [];
       const memMap = new Map(mems.map((m) => [m.user_id, m.nickname]));
       memberNamesRef.current = memMap;
@@ -508,7 +572,8 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
         );
       });
-      setHasOlder(msgs.length === 50);
+      setHasOlder(messageWindow.hasOlder);
+      setHasNewer(messageWindow.hasNewer);
       setMembers(mems.map((m) => ({
         user_id: m.user_id,
         is_admin: m.is_admin,
@@ -516,15 +581,52 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
         avatar_url: m.avatar_url,
       })));
 
+      const warnings: string[] = [];
       if (membersResult.status === 'rejected') {
-        setErr(`История сообщений загружена, но список участников недоступен: ${getErrorMessage(membersResult.reason, 'ошибка загрузки')}.`);
+        warnings.push(`История сообщений загружена, но список участников недоступен: ${getErrorMessage(membersResult.reason, 'ошибка загрузки')}.`);
       }
+      try {
+        const marked = await markMyGroupMessagesRead(group.id);
+        if (marked > 0) void onActivityRead?.();
+      } catch {
+        warnings.push('Сообщения загружены, но не удалось обновить отметки прочтения.');
+      }
+      setErr(warnings.length > 0 ? warnings.join(' ') : null);
     } catch (e) {
       setErr(getErrorMessage(e, 'Не удалось загрузить сообщения сообщества.'));
     } finally {
       setLoading(false);
     }
-  }, [group.id]);
+  }, [group.id, initialMessageId, onActivityRead]);
+
+  const loadNewer = async () => {
+    const last = messages[messages.length - 1];
+    if (!last || loadingNewer) return;
+    setLoadingNewer(true);
+    setErr(null);
+    try {
+      const newer = await fetchGroupMessagesAfter(group.id, last);
+      const names = new Map(members.map((member) => [member.user_id, member.nickname]));
+      suppressScrollRef.current = true;
+      setMessages((prev) => {
+        const merged = new Map(prev.map((message) => [message.id, message]));
+        for (const message of newer) {
+          merged.set(message.id, {
+            ...message,
+            sender_nickname: names.get(message.sender_id) ?? 'Участник',
+          });
+        }
+        return [...merged.values()].sort((a, b) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+        );
+      });
+      setHasNewer(newer.length === 50);
+    } catch (error) {
+      setErr(getErrorMessage(error, 'Не удалось загрузить следующие сообщения группы.'));
+    } finally {
+      setLoadingNewer(false);
+    }
+  };
 
   const loadOlder = async () => {
     const first = messages[0];
@@ -568,6 +670,9 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
           );
         });
+        if (latest.some((row) => row.sender_id !== user?.id && row.message_type === 'user')) {
+          void markVisibleMessagesRead();
+        }
       } catch (error) {
         if (active && requestId === refreshRequestId.current) {
           setErr(getErrorMessage(error, 'Не удалось обновить сообщения сообщества.'));
@@ -586,7 +691,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       fallbackTimer = null;
     };
     const handleVisibilityChange = () => {
-      if (!document.hidden && fallbackTimer !== null) void refreshVisibleMessages();
+      if (!document.hidden) void refreshVisibleMessages();
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     // Realtime is primary. Poll at a low rate only while the channel is unhealthy.
@@ -600,6 +705,9 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           const m = payload.new as GroupMessage;
           const nickname = memberNamesRef.current.get(m.sender_id) ?? 'Участник';
           setMessages((prev) => mergeGroupMessage(prev, m, nickname));
+          if (m.sender_id !== user?.id && m.message_type === 'user') {
+            void markVisibleMessagesRead();
+          }
         },
       )
       .on(
@@ -625,15 +733,26 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       void supabase.removeChannel(channel);
     };
-  }, [group.id]);
+  }, [group.id, markVisibleMessagesRead, user?.id]);
 
   useEffect(() => {
+    if (initialMessageId) {
+      if (!targetScrollAttemptedRef.current && !loading) {
+        const target = document.getElementById(`group-message-${initialMessageId}`);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          targetScrollAttemptedRef.current = true;
+        }
+      }
+      suppressScrollRef.current = false;
+      return;
+    }
     if (suppressScrollRef.current) {
       suppressScrollRef.current = false;
       return;
     }
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, loading, initialMessageId]);
 
   const handleSend = async () => {
     if (sendingRef.current || sending || !text.trim()) return;
@@ -705,6 +824,13 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
               </button>
             </div>
           )}
+          {hasNewer && !loading && (
+            <div className="flex justify-center">
+              <button onClick={loadNewer} disabled={loadingNewer} className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/70 disabled:opacity-50">
+                {loadingNewer ? 'Загрузка…' : 'Загрузить следующие сообщения'}
+              </button>
+            </div>
+          )}
           {loading && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>}
           {err && (
             <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
@@ -722,7 +848,7 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
           {messages.map((m) => {
             if (m.message_type === 'system') {
               return (
-                <div key={m.id} className="flex justify-center py-1">
+                <div id={`group-message-${m.id}`} key={m.id} className="flex justify-center py-1">
                   <span className="max-w-[90%] rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-center text-xs text-white/50">
                     {m.body}
                   </span>
@@ -731,9 +857,9 @@ function GroupChatView({ group, onBack }: { group: Group; onBack: () => void }) 
             }
             const mine = m.sender_id === user?.id;
             return (
-              <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+              <div id={`group-message-${m.id}`} key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                 <div className="max-w-[80%]">
-                  <div className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${mine ? 'rounded-tr-sm bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
+                  <div className={`iskra-chat-bubble rounded-2xl px-3.5 py-2.5 text-sm ${m.id === initialMessageId ? 'ring-2 ring-spark-300 shadow-lg shadow-spark-500/10' : ''} ${mine ? 'rounded-tr-sm bg-gradient-to-br from-[#ff852e] to-[#f35d00] text-white' : 'rounded-tl-sm bg-white/10 text-white'}`}>
                     {!mine && <p className="mb-0.5 text-[11px] font-semibold text-spark-300">{m.sender_nickname}</p>}
                     <p className="whitespace-pre-wrap break-words">{m.body}</p>
                     <p className={`mt-1 text-[10px] ${mine ? 'text-white/70' : 'text-white/45'}`}>
@@ -823,6 +949,7 @@ function MembersPanel({
 }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
 
   const handleRemove = async (uid: string) => {
     if (uid === meId || busyAction) return;
@@ -864,11 +991,17 @@ function MembersPanel({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
-      <div className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      role="presentation"
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="group-members-dialog-title" tabIndex={-1}
+        className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h2 className="font-display text-lg font-bold">Участники ({members.length})</h2>
+            <h2 id="group-members-dialog-title" className="font-display text-lg font-bold">Участники ({members.length})</h2>
             {group.is_public ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-spark-500/15 px-2 py-0.5 text-[11px] font-semibold text-spark-200">
                 <Globe className="h-3 w-3" /> Публичная
@@ -944,6 +1077,7 @@ function InviteModal({
   const [inviting, setInviting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
 
   const search = useCallback(async () => {
     const currentRequest = ++requestId.current;
@@ -987,10 +1121,16 @@ function InviteModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
-      <div className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      role="presentation"
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="group-invite-dialog-title" tabIndex={-1}
+        className="mobile-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold">Пригласить в сообщество</h2>
+          <h2 id="group-invite-dialog-title" className="font-display text-lg font-bold">Пригласить в сообщество</h2>
           <button onClick={onClose} className="rounded-full p-1.5 text-white/55 hover:bg-white/10"><X className="h-5 w-5" /></button>
         </div>
         <div className="relative mt-4">

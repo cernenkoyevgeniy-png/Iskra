@@ -11,13 +11,19 @@ const auth = await readFile(
   'utf8',
 );
 
-test('feature pull requests run CI and only the explicit staging branch runs migration deployment', () => {
-  assert.match(workflow, /push:\s*\n\s+branches:\s*\[main, 'iskra\/audit-remediation-2026-12-27'\]/);
+test('feature pull requests run CI and only explicitly gated staging branches can deploy migrations', () => {
+  const pushBranches = workflow.match(/push:\s*\n\s+branches:\s*\[([^\]]+)\]/)?.[1] ?? '';
+  assert.ok(pushBranches.includes("'iskra/audit-remediation-2026-12-27'"), 'retain the reviewed staging branch');
+  assert.ok(pushBranches.includes("'iskra/ui-safety-role-gating-2026-12-31'"), 'include this isolated staging release branch');
   assert.match(workflow, /pull_request:\s*\n\s+branches:\s*\[main, 'iskra\/\*\*'\]/);
+
   const migrationsJob = workflow.split('  staging-migrations:\n')[1]?.split('\n  staging-edge-functions:\n')[0] ?? '';
+  assert.ok(migrationsJob.includes("github.event_name == 'workflow_dispatch'"));
   assert.ok(migrationsJob.includes("github.event_name == 'push'"));
   assert.ok(migrationsJob.includes("github.ref == 'refs/heads/iskra/audit-remediation-2026-12-27'"));
+  assert.ok(migrationsJob.includes("github.ref == 'refs/heads/iskra/ui-safety-role-gating-2026-12-31'"));
   assert.ok(migrationsJob.includes("startsWith(github.event.head_commit.message, 'deploy-stage:')"));
+  assert.doesNotMatch(migrationsJob, /github\.event_name\s*==\s*'pull_request'/);
 });
 
 test('full dependency audit fails closed on invalid output and moderate-or-higher advisories', () => {

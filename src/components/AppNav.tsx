@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { Users, MessageCircle, User, ShieldCheck, Search, CalendarDays, House, Handshake, Trophy, MoreHorizontal } from 'lucide-react';
+import { Users, MessageCircle, User, ShieldCheck, Search, CalendarDays, House, Handshake, Trophy, MoreHorizontal, Bell } from 'lucide-react';
 import SparkMark from '@/components/SparkMark';
 
-export type Tab = 'home' | 'match' | 'matches' | 'people' | 'communities' | 'events' | 'chats' | 'profile' | 'moderation';
+export type Tab = 'home' | 'match' | 'matches' | 'people' | 'communities' | 'events' | 'chats' | 'activity' | 'profile' | 'moderation';
 
 type NavItem = { key: Tab; label: string; icon: typeof Users };
 
-const PRIMARY_MOBILE_TABS: Tab[] = ['home', 'people', 'matches', 'chats', 'profile'];
+const PRIMARY_MOBILE_TABS: Tab[] = ['home', 'people', 'match', 'matches', 'chats', 'activity'];
 
 function countLabel(value: number): string {
   return value > 99 ? '99+' : String(value);
 }
 
 export default function AppNav({
-  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0, unreadMatchNotificationsCount = null,
+  tab, onChange, isModerator = false, newReportsCount = 0, unreadMessagesCount = 0, unreadActivityCount = null,
 }: {
   tab: Tab;
   onChange: (t: Tab) => void;
   isModerator?: boolean;
   newReportsCount?: number;
   unreadMessagesCount?: number | null;
-  unreadMatchNotificationsCount?: number | null;
+  unreadActivityCount?: number | null;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
@@ -47,6 +47,7 @@ export default function AppNav({
     { key: 'communities', label: 'Сообщества', icon: Users },
     { key: 'events', label: 'События', icon: CalendarDays },
     { key: 'chats', label: 'Чаты', icon: MessageCircle },
+    { key: 'activity', label: 'Активность', icon: Bell },
     { key: 'profile', label: 'Профиль', icon: User },
     ...(isModerator ? [{ key: 'moderation' as Tab, label: 'Модерация', icon: ShieldCheck }] : []),
   ];
@@ -61,9 +62,9 @@ export default function AppNav({
     if (key === 'chats' && typeof unreadMessagesCount === 'number' && unreadMessagesCount > 0) {
       return `Чаты, непрочитанных сообщений: ${unreadMessagesCount}`;
     }
-    if (key === 'matches' && unreadMatchNotificationsCount === null) return 'Матчи, количество непрочитанных уведомлений временно недоступно';
-    if (key === 'matches' && typeof unreadMatchNotificationsCount === 'number' && unreadMatchNotificationsCount > 0) {
-      return `Матчи, новых уведомлений: ${unreadMatchNotificationsCount}`;
+    if (key === 'activity' && unreadActivityCount === null) return 'Активность, количество новых уведомлений временно недоступно';
+    if (key === 'activity' && typeof unreadActivityCount === 'number' && unreadActivityCount > 0) {
+      return `Активность, новых уведомлений: ${unreadActivityCount}`;
     }
     return undefined;
   };
@@ -110,25 +111,19 @@ export default function AppNav({
         </span>
       );
     }
-    if (key === 'matches' && unreadMatchNotificationsCount === null) {
+    if (key === 'activity' && unreadActivityCount === null) {
       return (
-        <span
-          title="Не удалось загрузить количество непрочитанных уведомлений"
-          aria-hidden="true"
-          className={mobile
-            ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold leading-none text-ink-950'
-            : 'rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold leading-none text-ink-950'}
-        >
-          ?
-        </span>
+        <span title="Не удалось загрузить количество новых событий" aria-hidden="true" className={mobile
+          ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold leading-none text-ink-950'
+          : 'rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold leading-none text-ink-950'}>?</span>
       );
     }
-    if (key === 'matches' && typeof unreadMatchNotificationsCount === 'number' && unreadMatchNotificationsCount > 0) {
+    if (key === 'activity' && typeof unreadActivityCount === 'number' && unreadActivityCount > 0) {
       return (
         <span className={mobile
-          ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-sky-500 px-1 text-[9px] font-bold leading-none text-white'
-          : 'rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white'}>
-          {countLabel(unreadMatchNotificationsCount)}
+          ? 'absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-spark-500 px-1 text-[9px] font-bold leading-none text-white'
+          : 'rounded-full bg-spark-500 px-2 py-0.5 text-[10px] font-bold leading-none text-white'}>
+          {countLabel(unreadActivityCount)}
         </span>
       );
     }
@@ -143,7 +138,7 @@ export default function AppNav({
             <SparkMark className="h-7 w-7" />
             <span className="font-display text-lg font-extrabold tracking-tight">ISKRA <span className="text-spark-500">SPORT</span></span>
           </div>
-          <nav aria-label="Основная навигация" className="flex items-center gap-1">
+          <nav aria-label="Основная навигация" className="flex min-w-0 max-w-[calc(100vw-16rem)] items-center gap-1 overflow-x-auto">
             {items.map((item) => (
               <button
                 key={item.key}
@@ -151,7 +146,7 @@ export default function AppNav({
                 aria-current={tab === item.key ? 'page' : undefined}
                 aria-label={accessibleLabel(item.key)}
                 onClick={() => onChange(item.key)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === item.key ? 'bg-spark-500 text-white shadow-lg shadow-spark-500/20' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spark-400 ${tab === item.key ? 'bg-spark-500 text-white shadow-lg shadow-spark-500/20' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}
               >
                 <item.icon className="h-4 w-4" aria-hidden="true" />
                 {item.label}
@@ -214,7 +209,7 @@ export default function AppNav({
           tabIndex={-1}
           aria-label="Закрыть дополнительную навигацию"
           onClick={closeMoreMenu}
-          className="fixed inset-0 z-[39] bg-transparent"
+          className="fixed inset-0 z-[39] bg-transparent lg:hidden"
         />
       )}
       <nav

@@ -146,3 +146,19 @@ test('AuthProvider never exposes or logs raw Supabase profile/session errors', (
   assert.equal(authProvider.includes("console.error('session load failed', error)"), false);
   assert.equal(authProvider.includes("console.error('profile load failed after auth change', error)"), false);
 });
+
+test('moderation navigation follows the live owner-controlled safety role, not a stale JWT claim', () => {
+  assert.match(gate, /supabase\.rpc\('get_my_safety_role'\)/);
+  assert.match(gate, /safetyRoleToken === currentAccessToken/);
+  assert.match(gate, /safetyRole === 'operator' \|\| safetyRole === 'appeal_reviewer'/);
+  assert.match(gate, /window\.setInterval[\s\S]*?15000/);
+  assert.match(gate, /if \(isModerator \|\| tab !== 'moderation'\) return;/);
+  assert.doesNotMatch(gate, /const isModerator = user\?\.app_metadata\?\.role/);
+});
+
+
+test('moderation view state is isolated when the verified safety role changes', () => {
+  assert.match(gate, /safetyRole: SafetyRole/);
+  assert.match(gate, /<ModerationPage key=\{safetyRole\} \/>/);
+  assert.match(gate, /safetyRole=\{safetyRole \?\? 'none'\}/);
+});

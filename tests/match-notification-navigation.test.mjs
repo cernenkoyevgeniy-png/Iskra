@@ -4,34 +4,34 @@ import { readFile } from 'node:fs/promises';
 
 const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const nav = await readFile(new URL('../src/components/AppNav.tsx', import.meta.url), 'utf8');
-const matches = await readFile(new URL('../src/lib/matches.ts', import.meta.url), 'utf8');
+const activity = await readFile(new URL('../src/lib/activity.ts', import.meta.url), 'utf8');
 const matchesPage = await readFile(new URL('../src/components/MatchesPage.tsx', import.meta.url), 'utf8');
 
-test('unread match notices refresh per signed-in user and count only unread notices', () => {
-  assert.match(matches, /export async function countMyUnreadMatchNotifications\(/);
-  assert.match(matches, /supabase\.rpc\('count_my_unread_match_notifications'/);
-  assert.match(app, /import \{ countMyUnreadMatchNotifications \} from '@\/lib\/matches'/);
-  assert.match(app, /await countMyUnreadMatchNotifications\(\)/);
-  assert.doesNotMatch(app, /listMyMatchNotifications/);
-  assert.match(app, /setInterval\(\(\) => \{ void refreshMatchNotificationCount\(\); \}, 30000\)/);
-  assert.match(app, /useState<number \| null>\(null\)/);
-  assert.match(app, /setUnreadMatchNotificationsCount\(null\);\s*if \(!user\?\.id\) return;/);
+test('unread activity refreshes per signed-in user and uses exact server-side unread RPCs', () => {
+  assert.match(activity, /supabase\.rpc\('count_my_unread_activity_notifications'/);
+  assert.match(app, /import \{ countMyUnreadActivityNotifications \} from '@\/lib\/activity'/);
+  assert.match(app, /await countMyUnreadActivityNotifications\(\)/);
+  assert.match(app, /await getUnreadTotal\(\)/);
+  assert.match(app, /setInterval\(\(\) => \{\s*if \(document\.visibilityState !== 'hidden'\) void refresh\(\);\s*\}, 30000\)/);
+  assert.match(app, /setUnreadActivityCount\(null\)/);
+  assert.match(app, /if \(!user\?\.id\) \{\s*setUnreadActivityCount\(0\)/);
+  assert.doesNotMatch(app, /countMyUnreadMatchNotifications/);
 });
 
-test('desktop and mobile navigation show an accessible badge on the Matches tab', () => {
-  assert.match(app, /unreadMatchNotificationsCount=\{unreadMatchNotificationsCount\}/);
-  assert.match(nav, /unreadMatchNotificationsCount\?: number \| null/);
-  assert.match(nav, /Матчи, новых уведомлений:/);
-  assert.match(nav, /if \(key === 'matches' && unreadMatchNotificationsCount === null\)/);
-  assert.match(nav, /Матчи, количество непрочитанных уведомлений временно недоступно/);
-  assert.match(nav, /if \(key === 'matches' && typeof unreadMatchNotificationsCount === 'number' && unreadMatchNotificationsCount > 0\)/);
-  assert.match(nav, /Не удалось загрузить количество непрочитанных уведомлений/);
+test('desktop and mobile navigation show the unified Activity badge', () => {
+  assert.match(app, /unreadActivityCount=\{unreadActivityCount\}/);
+  assert.match(nav, /unreadActivityCount\?: number \| null/);
+  assert.match(nav, /Активность, новых уведомлений:/);
+  assert.match(nav, /if \(key === 'activity' && unreadActivityCount === null\)/);
+  assert.match(nav, /Активность, количество новых уведомлений временно недоступно/);
+  assert.match(nav, /if \(key === 'activity' && typeof unreadActivityCount === 'number' && unreadActivityCount > 0\)/);
+  assert.match(nav, /Не удалось загрузить количество новых событий/);
   assert.match(nav, /renderBadge\(item\.key\)/);
   assert.match(nav, /renderBadge\(item\.key, true\)/);
   assert.match(nav, /value > 99 \? '99\+' : String\(value\)/);
-  assert.match(nav, /countLabel\(unreadMatchNotificationsCount\)/);
+  assert.match(nav, /countLabel\(unreadActivityCount\)/);
   assert.match(nav, /aria-current=\{tab === item\.key \? 'page' : undefined\}/);
-  assert.match(nav, /const PRIMARY_MOBILE_TABS: Tab\[\] = \['home', 'people', 'matches', 'chats', 'profile'\]/);
+  assert.match(nav, /const PRIMARY_MOBILE_TABS: Tab\[\] = \['home', 'people', 'match', 'matches', 'chats', 'activity'\]/);
   assert.match(nav, /firstMoreItemRef\.current\?\.focus\(\)/);
   assert.match(nav, /event\.key === 'Escape'/);
   assert.match(nav, /moreTriggerRef\.current\?\.focus\(\)/);
@@ -39,14 +39,13 @@ test('desktop and mobile navigation show an accessible badge on the Matches tab'
   assert.match(nav, /aria-controls="iskra-mobile-more-menu"/);
 });
 
-
-test('marking a match notification read immediately updates the navigation badge', () => {
-  assert.match(app, /onNotificationRead=\{\(\) => setUnreadMatchNotificationsCount/);
+test('marking a match notification read immediately refreshes the unified activity badge', () => {
+  assert.match(app, /onNotificationRead=\{\(\) => \{ void refreshActivityCount\(\); \}\}/);
   assert.match(matchesPage, /onNotificationRead\?: \(\) => void/);
   assert.match(matchesPage, /setMatchNotifications\([\s\S]*?onNotificationRead\?\.\(\)/);
 });
 
-test('unread badges return to an unknown state after a later refresh fails', () => {
-  assert.match(app, /if \(active\) setUnreadMessagesCount\(null\)/);
-  assert.match(app, /if \(active\) setUnreadMatchNotificationsCount\(null\)/);
+test('all affected badges return to an unknown state after a later refresh fails', () => {
+  assert.match(app, /setUnreadActivityCount\(null\)/);
+  assert.match(app, /setUnreadMessagesCount\(null\)/);
 });

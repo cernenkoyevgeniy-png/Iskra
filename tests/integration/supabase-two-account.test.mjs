@@ -92,6 +92,9 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
   let blockCreated = false;
   let originalDmPrivacy;
   let originalHiddenFromMatch;
+  let originalCityB;
+  let publicGroupAId;
+  let publicGroupBId;
 
   const ensureNoError = (error, context) => {
     assert.equal(error, null, `${context}: ${error?.message ?? 'unexpected error'}`);
@@ -170,10 +173,127 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     assert.ok(userB?.id, 'Account B must be authenticated');
     assert.notEqual(userA.id, userB.id, 'Integration accounts must be different users');
 
+    // The legacy three-argument overload has no city constraint and must not
+    // remain callable. Only the authenticated four-argument RPC is supported.
+    const legacyCitylessSearch = await accountA.rpc('search_profiles', {
+      nick_query: '',
+      interest_filter: null,
+      limit_count: 10,
+    });
+    assert.ok(
+      legacyCitylessSearch.error,
+      'The city-less profile search overload must be denied to authenticated clients',
+    );
+
+    const cityScopedSearch = await accountA.rpc('search_profiles', {
+      nick_query: '',
+      interest_filter: null,
+      limit_count: 10,
+      city_filter: '__iskra_ci_no_such_city__',
+    });
+    ensureNoError(cityScopedSearch.error, 'Call city-scoped profile search');
+    assert.deepEqual(
+      cityScopedSearch.data ?? [],
+      [],
+      'The city-scoped profile search must honour its explicit city filter',
+    );
+
+    // The legacy one-argument Match-card RPC omits city scope and must be denied.
+    const legacyCitylessMatchCards = await accountA.rpc('get_match_cards', {
+      limit_count: 10,
+    });
+    assert.ok(
+      legacyCitylessMatchCards.error,
+      'The city-less sports partner-card RPC must be denied to authenticated clients',
+    );
+
+    const cityScopedMatchCards = await accountA.rpc('get_match_cards', {
+      limit_count: 10,
+      city_filter: '__iskra_ci_no_such_city__',
+    });
+    ensureNoError(cityScopedMatchCards.error, 'Call city-scoped sports partner-card RPC');
+    assert.deepEqual(
+      cityScopedMatchCards.data ?? [],
+      [],
+      'The city-scoped sports partner-card RPC must honour its explicit city filter',
+    );
+
+    // The legacy one-argument recommendations RPC has no city constraint.
+    const legacyCitylessRecommendations = await accountA.rpc('list_recommended', {
+      limit_count: 10,
+    });
+    assert.ok(
+      legacyCitylessRecommendations.error,
+      'The city-less recommendations RPC must be denied to authenticated clients',
+    );
+
+    const cityScopedRecommendations = await accountA.rpc('list_recommended', {
+      limit_count: 10,
+      city_filter: '__iskra_ci_no_such_city__',
+    });
+    ensureNoError(cityScopedRecommendations.error, 'Call city-scoped recommendations RPC');
+    assert.deepEqual(
+      cityScopedRecommendations.data ?? [],
+      [],
+      'The city-scoped recommendations RPC must honour its explicit city filter',
+    );
+
     const profileB = await accountB.rpc('get_profile_visible', { target_id: userB.id });
     ensureNoError(profileB.error, 'Load Account B privacy settings');
     originalDmPrivacy = profileB.data?.dm_privacy ?? 'all';
     originalHiddenFromMatch = profileB.data?.hidden_from_match ?? false;
+
+    const profileA = await accountA.rpc('get_profile_visible', { target_id: userA.id });
+    ensureNoError(profileA.error, 'Load Account A city');
+    const cityA = profileA.data?.city?.trim() || 'Москва';
+    originalCityB = profileB.data?.city?.trim() || 'Москва';
+    const otherCity = `__iskra_other_city_${randomUUID().slice(0, 8)}`;
+
+    const setAccountBCity = await accountB
+      .from('profiles')
+      .update({ city: otherCity })
+      .eq('id', userB.id);
+    ensureNoError(setAccountBCity.error, 'Set Account B test city');
+
+    const [publicGroupA, publicGroupB] = await Promise.all([
+      accountA.rpc('create_sport_community', {
+        p_name: `City scope A ${randomUUID().slice(0, 8)}`,
+        p_description: 'Temporary city-scope integration fixture',
+        p_is_public: true,
+        p_sport_key: 'volleyball',
+        p_city: cityA,
+      }),
+      accountB.rpc('create_sport_community', {
+        p_name: `City scope B ${randomUUID().slice(0, 8)}`,
+        p_description: 'Temporary city-scope integration fixture',
+        p_is_public: true,
+        p_sport_key: 'volleyball',
+        p_city: otherCity,
+      }),
+    ]);
+    ensureNoError(publicGroupA.error, 'Create Account A public sport community');
+    ensureNoError(publicGroupB.error, 'Create Account B public sport community');
+    publicGroupAId = publicGroupA.data?.id ?? publicGroupA.data?.[0]?.id;
+    publicGroupBId = publicGroupB.data?.id ?? publicGroupB.data?.[0]?.id;
+    assert.ok(publicGroupAId, 'Account A sport community fixture must be created');
+    assert.ok(publicGroupBId, 'Account B sport community fixture must be created');
+
+    const blankCityCommunitySearch = await accountA.rpc('search_sport_communities', {
+      p_query: '',
+      p_limit: 50,
+      p_city: null,
+      p_sport_key: null,
+    });
+    ensureNoError(blankCityCommunitySearch.error, 'Search public sport communities with an omitted city');
+    const blankCityCommunityIds = (blankCityCommunitySearch.data ?? []).map((group) => group.id);
+    assert.ok(
+      blankCityCommunityIds.includes(publicGroupAId),
+      'A blank city filter must default to the caller city and include same-city groups',
+    );
+    assert.ok(
+      !blankCityCommunityIds.includes(publicGroupBId),
+      'A blank city filter must never expose public groups from another city',
+    );
 
     const hideBFromMatch = await accountB
       .from('profiles')
@@ -192,6 +312,56 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .update({ hidden_from_match: originalHiddenFromMatch, dm_privacy: 'all' })
       .eq('id', userB.id);
     ensureNoError(restoreMatchVisibility.error, 'Restore Account B Match privacy');
+
+    const firstLike = await accountA.rpc('record_swipe', {
+      p_target_id: userB.id,
+      p_action: 'like',
+    });
+    ensureNoError(firstLike.error, 'Account A likes Account B');
+    assert.equal(firstLike.data?.matched, false, 'A one-sided like must not create a mutual Match');
+
+    const reciprocalLike = await accountB.rpc('record_swipe', {
+      p_target_id: userA.id,
+      p_action: 'like',
+    });
+    ensureNoError(reciprocalLike.error, 'Account B reciprocates the Match');
+    assert.equal(reciprocalLike.data?.matched, true, 'A reciprocal like must create a mutual Match');
+    const mutualMatchId = reciprocalLike.data?.match_id;
+    assert.ok(typeof mutualMatchId === 'string' && mutualMatchId, 'The mutual Match must return its ID');
+
+    const [matchesForA, matchesForB] = await Promise.all([
+      accountA.rpc('list_my_matches'),
+      accountB.rpc('list_my_matches'),
+    ]);
+    ensureNoError(matchesForA.error, 'List Match results for Account A');
+    ensureNoError(matchesForB.error, 'List Match results for Account B');
+    assert.ok(
+      (matchesForA.data ?? []).some((item) => item.id === userB.id && item.match_id === mutualMatchId),
+      'Account A must see Account B in the mutual Match list',
+    );
+    assert.ok(
+      (matchesForB.data ?? []).some((item) => item.id === userA.id && item.match_id === mutualMatchId),
+      'Account B must see Account A in the mutual Match list',
+    );
+
+    const [activityForA, activityForB] = await Promise.all([
+      accountA.rpc('list_my_activity_notifications', { p_limit: 100, p_category: 'matches' }),
+      accountB.rpc('list_my_activity_notifications', { p_limit: 100, p_category: 'matches' }),
+    ]);
+    ensureNoError(activityForA.error, 'Load Match activity for Account A');
+    ensureNoError(activityForB.error, 'Load Match activity for Account B');
+    assert.ok(
+      (activityForA.data ?? []).some(
+        (item) => item.kind === 'mutual_sports_match' && item.entity_id === userB.id,
+      ),
+      'Account A must receive a private Activity notification about the mutual Match',
+    );
+    assert.ok(
+      (activityForB.data ?? []).some(
+        (item) => item.kind === 'mutual_sports_match' && item.entity_id === userA.id,
+      ),
+      'Account B must receive a private Activity notification about the mutual Match',
+    );
 
     const groupName = `Integration ${randomUUID().slice(0, 8)}`;
     const createdGroup = await accountA.rpc('create_group', {
@@ -265,7 +435,7 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     const groupMessagePayload = {
       group_id: groupId,
       sender_id: userB.id,
-      body: 'integration group message',
+      body: 'Волейбол тренировка в субботу',
       client_message_id: groupClientMessageId,
     };
     const groupMessage = await accountB
@@ -274,7 +444,7 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .select('id,body,client_message_id')
       .single();
     ensureNoError(groupMessage.error, 'Send group message after joining');
-    assert.equal(groupMessage.data.body, 'integration group message');
+    assert.equal(groupMessage.data.body, groupMessagePayload.body);
     assert.equal(groupMessage.data.client_message_id, groupClientMessageId);
 
     const groupReplay = await accountB
@@ -317,7 +487,109 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .eq('id', groupMessage.data.id)
       .single();
     ensureNoError(persistedGroupMessage.error, 'Reload group message history');
-    assert.equal(persistedGroupMessage.data.body, 'integration group message');
+    assert.equal(persistedGroupMessage.data.body, groupMessagePayload.body);
+
+    // Search must find the signed-in user's current group history.
+    const groupHistorySearch = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'group',
+      p_limit: 20,
+    });
+    ensureNoError(groupHistorySearch.error, 'Search current group message history');
+    assert.ok(
+      (groupHistorySearch.data ?? []).some(
+        (item) => item.message_id === groupMessage.data.id && item.group_id === groupId,
+      ),
+      'Group search must return a user-authored message from a group the account belongs to',
+    );
+
+    // A group conversation appears as one synthetic Activity row, not one row per message.
+    const groupActivityBeforeRead = await accountA.rpc('list_my_activity_notifications', {
+      p_limit: 100,
+      p_category: 'communities',
+    });
+    ensureNoError(groupActivityBeforeRead.error, 'Load community activity before reading the group message');
+    const unreadGroupActivity = (groupActivityBeforeRead.data ?? []).find(
+      (item) => item.kind === 'group_message_conversation' && item.entity_id === groupId,
+    );
+    assert.ok(unreadGroupActivity, 'Unread group messages must appear in the Activity center');
+    assert.equal(Number(unreadGroupActivity.unread_count), 1, 'Group Activity row must aggregate the unread message count');
+
+    const markGroupActivityRead = await accountA.rpc('mark_my_activity_notification_read', {
+      p_notification_id: unreadGroupActivity.notification_id,
+      p_kind: unreadGroupActivity.kind,
+    });
+    ensureNoError(markGroupActivityRead.error, 'Mark group Activity row as read');
+
+    const groupActivityAfterRead = await accountA.rpc('list_my_activity_notifications', {
+      p_limit: 100,
+      p_category: 'communities',
+    });
+    ensureNoError(groupActivityAfterRead.error, 'Reload community activity after reading the group message');
+    assert.equal(
+      (groupActivityAfterRead.data ?? []).filter(
+        (item) => item.kind === 'group_message_conversation' && item.entity_id === groupId,
+      ).length,
+      0,
+      'A group conversation must leave unread Activity after its messages are marked read',
+    );
+
+    // Incoming direct messages must appear as an unread conversation and be searchable.
+    const incomingSearchMessage = await accountB
+      .from('direct_messages')
+      .insert({
+        sender_id: userB.id,
+        recipient_id: userA.id,
+        body: 'Волейбол личная тренировка поиск',
+      })
+      .select('id,body')
+      .single();
+    ensureNoError(incomingSearchMessage.error, 'Send searchable direct message from Account B to Account A');
+
+    const directHistorySearch = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'direct',
+      p_limit: 20,
+    });
+    ensureNoError(directHistorySearch.error, 'Search direct message history');
+    assert.ok(
+      (directHistorySearch.data ?? []).some(
+        (item) => item.message_id === incomingSearchMessage.data.id
+          && item.other_user_id === userB.id
+          && item.message_type === 'direct',
+      ),
+      'Direct search must include a searchable incoming message from the conversation peer',
+    );
+
+    const dmActivityBeforeRead = await accountA.rpc('list_my_activity_notifications', {
+      p_limit: 100,
+      p_category: 'messages',
+    });
+    ensureNoError(dmActivityBeforeRead.error, 'Load unread direct-message Activity');
+    const unreadDmActivity = (dmActivityBeforeRead.data ?? []).find(
+      (item) => item.kind === 'message_conversation' && item.actor_id === userB.id,
+    );
+    assert.ok(unreadDmActivity, 'Incoming direct messages must appear in Activity');
+    assert.equal(Number(unreadDmActivity.unread_count), 1, 'Direct-message Activity row must aggregate unread messages');
+
+    const markDmActivityRead = await accountA.rpc('mark_my_activity_notification_read', {
+      p_notification_id: unreadDmActivity.notification_id,
+      p_kind: unreadDmActivity.kind,
+    });
+    ensureNoError(markDmActivityRead.error, 'Mark direct-message Activity row as read');
+
+    const dmActivityAfterRead = await accountA.rpc('list_my_activity_notifications', {
+      p_limit: 100,
+      p_category: 'messages',
+    });
+    ensureNoError(dmActivityAfterRead.error, 'Reload direct-message Activity after reading');
+    assert.equal(
+      (dmActivityAfterRead.data ?? []).filter(
+        (item) => item.kind === 'message_conversation' && item.actor_id === userB.id,
+      ).length,
+      0,
+      'A direct conversation must leave unread Activity after messages are marked read',
+    );
 
     // An admin can remove a regular member. The affected row must be returned,
     // a system event must be recorded, and the removed account must lose chat access.
@@ -396,6 +668,17 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     ensureNoError(formerCreatorMembership.error, 'Verify former creator membership is gone');
     assert.equal(formerCreatorMembership.data, null, 'Former creator must be removed after leaving');
 
+    const formerMemberGroupSearch = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'group',
+      p_limit: 20,
+    });
+    ensureNoError(formerMemberGroupSearch.error, 'Search after leaving a group');
+    assert.ok(
+      !(formerMemberGroupSearch.data ?? []).some((item) => item.message_id === groupMessage.data.id),
+      'A former group member must lose the ability to search the old group history',
+    );
+
     const successorMembership = await accountB
       .from('group_members')
       .select('is_admin')
@@ -441,7 +724,7 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
     const directMessagePayload = {
       sender_id: userA.id,
       recipient_id: userB.id,
-      body: 'integration direct message',
+      body: 'Волейбол личное сообщение автора',
       client_message_id: clientMessageId,
     };
     const dm = await accountA
@@ -451,6 +734,21 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .single();
     ensureNoError(dm.error, 'Send direct message');
     assert.equal(dm.data.client_message_id, clientMessageId);
+
+    const outgoingHistorySearch = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'direct',
+      p_limit: 20,
+    });
+    ensureNoError(outgoingHistorySearch.error, 'Search a direct message sent by the current account');
+    assert.ok(
+      (outgoingHistorySearch.data ?? []).some(
+        (item) => item.message_id === dm.data.id
+          && item.sender_id === userA.id
+          && item.other_user_id === userB.id,
+      ),
+      'Direct search must include a searchable outgoing message from the current user',
+    );
 
     // Replaying the same logical send with the same idempotency key must be
     // rejected by the unique constraint, then reconciled to the original row.
@@ -519,6 +817,17 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .eq('id', dm.data.id);
     ensureNoError(softDelete.error, 'Sender may soft-delete a message once');
 
+    const deletedHistorySearch = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'direct',
+      p_limit: 20,
+    });
+    ensureNoError(deletedHistorySearch.error, 'Search after soft-deleting a direct message');
+    assert.ok(
+      !(deletedHistorySearch.data ?? []).some((item) => item.message_id === dm.data.id),
+      'A soft-deleted direct message must no longer appear in message history search',
+    );
+
     const restoreAttempt = await accountA
       .from('direct_messages')
       .update({ body: 'restored integration message', deleted_at: null })
@@ -581,6 +890,54 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       .from('direct_messages')
       .insert({ sender_id: userB.id, recipient_id: userA.id, body: 'must also be denied' });
     assert.ok(blockedSendReverse.error, 'The blocked account must not send new DMs either');
+
+    const blockedHistorySearchA = await accountA.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'direct',
+      p_limit: 20,
+    });
+    ensureNoError(blockedHistorySearchA.error, 'Search direct history after blocking the peer');
+    assert.ok(
+      !(blockedHistorySearchA.data ?? []).some((item) => item.other_user_id === userB.id),
+      'Direct-message search must hide conversations when the current user blocked the peer',
+    );
+
+    const blockedHistorySearchB = await accountB.rpc('search_my_messages', {
+      p_query: 'волейбол',
+      p_scope: 'direct',
+      p_limit: 20,
+    });
+    ensureNoError(blockedHistorySearchB.error, 'Search direct history as the blocked peer');
+    assert.ok(
+      !(blockedHistorySearchB.data ?? []).some((item) => item.other_user_id === userA.id),
+      'Direct-message search must also hide conversations when the current user is blocked by the peer',
+    );
+
+    const matchesAfterBlockA = await accountA.rpc('list_my_matches');
+    ensureNoError(matchesAfterBlockA.error, 'Reload Match list for the blocker');
+    assert.ok(
+      !(matchesAfterBlockA.data ?? []).some((item) => item.id === userB.id),
+      'An existing Match must disappear from the blocker’s list after blocking the peer',
+    );
+
+    const matchesAfterBlockB = await accountB.rpc('list_my_matches');
+    ensureNoError(matchesAfterBlockB.error, 'Reload Match list for the blocked account');
+    assert.ok(
+      !(matchesAfterBlockB.data ?? []).some((item) => item.id === userA.id),
+      'An existing Match must also disappear from the blocked account’s list',
+    );
+
+    const swipeAfterBlockA = await accountA.rpc('record_swipe', {
+      p_target_id: userB.id,
+      p_action: 'like',
+    });
+    assert.ok(swipeAfterBlockA.error, 'A blocked user must not create or renew a Match swipe');
+
+    const swipeAfterBlockB = await accountB.rpc('record_swipe', {
+      p_target_id: userA.id,
+      p_action: 'like',
+    });
+    assert.ok(swipeAfterBlockB.error, 'The blocked account must not create or renew a Match swipe');
   } finally {
     if (userA && userB && blockCreated) {
       await accountA
@@ -596,12 +953,20 @@ test('Supabase two-account integration: private-schema isolation, groups, DMs, p
       await groupOwnerClient.from('groups').delete().eq('id', groupId);
     }
 
+    if (publicGroupAId) {
+      await accountA.from('groups').delete().eq('id', publicGroupAId);
+    }
+    if (publicGroupBId) {
+      await accountB.from('groups').delete().eq('id', publicGroupBId);
+    }
+
     if (userB && originalHiddenFromMatch !== undefined) {
       await accountB
         .from('profiles')
         .update({
           hidden_from_match: originalHiddenFromMatch,
           dm_privacy: originalDmPrivacy ?? 'all',
+          ...(originalCityB !== undefined ? { city: originalCityB } : {}),
         })
         .eq('id', userB.id);
     }
